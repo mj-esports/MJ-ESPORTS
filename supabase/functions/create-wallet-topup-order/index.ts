@@ -1,5 +1,5 @@
 // Supabase Edge Function: create-wallet-topup-order
-// Authoritative creation of Razorpay orders for wallet top-ups (Phase 9.2)
+// Authoritative creation of FamGateway API v2 orders for wallet top-ups (Phase 8H)
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -27,8 +27,11 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-    const razorpayKeyId = (Deno.env.get('RAZORPAY_KEY_ID') || '').trim()
-    const razorpayKeySecret = (Deno.env.get('RAZORPAY_KEY_SECRET') || '').trim()
+    const famgatewayApiKey = (Deno.env.get('FAMGATEWAY_API_KEY') || '').trim()
+    const famgatewayApiUrl = (Deno.env.get('FAMGATEWAY_API_URL') || 'https://famgateway.in/api').trim()
+
+    // Phase 8H Guarded Feature Flag: defaults to false (disabled)
+    const famgatewayWalletEnabled = (Deno.env.get('FAMGATEWAY_WALLET_ENABLED') || 'false').trim().toLowerCase() === 'true'
 
     // 1. Authenticate caller strictly
     const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
@@ -43,20 +46,60 @@ serve(async (req: Request) => {
       )
     }
 
-    // 2. Parse request payload
+    // 2. Server-Side Guard: Reject top-ups when feature flag is disabled
+    if (!famgatewayWalletEnabled) {
+      return new Response(
+        JSON.stringify({
+          error: 'Online wallet top-up is currently undergoing compliance review and is temporarily disabled. Please pay entry fees directly via UPI during tournament slot booking.',
+          error_code: 'WALLET_TOPUP_DISABLED',
+        }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 3. Fail-closed credential check: Reject missing, empty, or whitespace-only API keys
+    if (!famgatewayApiKey) {
+      console.error('[create-wallet-topup-order] FAMGATEWAY_API_KEY is not configured in Supabase Edge Function Secrets')
+      return new Response(
+        JSON.stringify({
+          error: 'Payment gateway is temporarily misconfigured. Please contact support.',
+          error_code: 'GATEWAY_SECRET_NOT_CONFIGURED',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 4. Validate gateway API URL format
+    try {
+      const parsedApiUrl = new URL(famgatewayApiUrl)
+      if (parsedApiUrl.protocol !== 'http:' && parsedApiUrl.protocol !== 'https:') {
+        throw new Error('Invalid protocol')
+      }
+    } catch {
+      console.error('[create-wallet-topup-order] FAMGATEWAY_API_URL is invalid:', famgatewayApiUrl)
+      return new Response(
+        JSON.stringify({
+          error: 'Payment gateway service configuration is invalid. Please contact support.',
+          error_code: 'GATEWAY_CONFIG_INVALID',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 5. Parse request payload
     let body: any
     try {
       body = await req.json()
     } catch {
       return new Response(
-        JSON.stringify({ error: 'Invalid JSON body' }),
+        JSON.stringify({ error: 'Invalid JSON request payload' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
     const { amount, client_idempotency_key } = body
 
-    // 3. Validate client_idempotency_key
+    // 6. Validate client_idempotency_key
     if (!client_idempotency_key || typeof client_idempotency_key !== 'string' || client_idempotency_key.trim().length === 0) {
       return new Response(
         JSON.stringify({ error: 'client_idempotency_key is required and must be a non-empty string' }),
@@ -71,9 +114,7 @@ serve(async (req: Request) => {
       )
     }
 
-    // 4. Phase 9.4: Validate amount precision and range
-    // Amount must be whole rupees only (no decimals/paise) and between 1 and 200 INR.
-    // Legacy Phase 9.2 bounds (numericAmount < 10.00, numericAmount > 10000.00) are superseded by Phase 9.4 limit.
+    // 7. Validate amount precision and range: whole INR rupees only, ₹1 to ₹200
     if (amount === undefined || amount === null) {
       return new Response(
         JSON.stringify({ error: 'amount is required' }),
@@ -98,21 +139,12 @@ serve(async (req: Request) => {
       )
     }
 
-    // Amount in integer paise safely
-    const amountInPaise = numericAmount * 100
-    if (amountInPaise < 100 || amountInPaise > 20000) {
-      return new Response(
-        JSON.stringify({ error: 'amount in paise is out of valid bounds' }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    // 5. Ensure user has a wallet via get_or_create_wallet() & verify ₹200 balance ceiling
+    // 8. Ensure user has a wallet via get_or_create_wallet() & verify ₹200 balance ceiling
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
     const { data: walletData, error: walletError } = await supabaseClient.rpc('get_or_create_wallet')
 
     if (walletError || !walletData?.success || !walletData?.wallet?.id) {
-      console.error('[create-wallet-topup-order] Failed to ensure wallet:', walletError || walletData)
+      console.error('[create-wallet-topup-order] Failed to access user wallet:', walletError || walletData)
       return new Response(
         JSON.stringify({ error: 'Failed to access user wallet' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -121,7 +153,6 @@ serve(async (req: Request) => {
     const walletId = walletData.wallet.id
     const currentBalance = Number(walletData.wallet.balance || 0.0)
 
-    // Phase 9.4: Check that current balance + topup amount does not exceed ₹200
     if ((currentBalance + numericAmount) > 200.0) {
       const maxAllowed = Math.max(0, 200 - Math.floor(currentBalance))
       return new Response(
@@ -135,10 +166,10 @@ serve(async (req: Request) => {
       )
     }
 
-    // 6. Check for existing top-up order with this client_idempotency_key
+    // 9. Check for existing top-up order with this client_idempotency_key
     const { data: existingTopup, error: existingError } = await supabaseAdmin
       .from('wallet_topups')
-      .select('id, razorpay_order_id, amount, currency, status, client_idempotency_key')
+      .select('id, provider, provider_order_id, razorpay_order_id, amount, currency, status, client_idempotency_key, metadata')
       .eq('user_id', user.id)
       .eq('client_idempotency_key', cleanIdempotencyKey)
       .maybeSingle()
@@ -153,14 +184,17 @@ serve(async (req: Request) => {
 
     if (existingTopup) {
       if (existingTopup.status === 'PENDING') {
-        // Return existing order without creating a duplicate Razorpay order
+        const meta = existingTopup.metadata || {}
         return new Response(
           JSON.stringify({
             success: true,
-            order_id: existingTopup.razorpay_order_id,
-            key_id: razorpayKeyId,
-            amount: Math.round(Number(existingTopup.amount) * 100),
-            currency: existingTopup.currency,
+            order_id: existingTopup.provider_order_id || existingTopup.razorpay_order_id,
+            amount: Number(existingTopup.amount),
+            payable_amount: meta.payable_amount || Number(existingTopup.amount),
+            currency: existingTopup.currency || 'INR',
+            upi_intent: meta.upi_intent || null,
+            qr_url: meta.qr_url || null,
+            checkout_url: meta.checkout_url || null,
             topup_id: existingTopup.id,
             idempotent_replay: true,
           }),
@@ -181,52 +215,162 @@ serve(async (req: Request) => {
       }
     }
 
-    // 7. Create Razorpay order
-    // Receipt must be <= 40 characters
-    const receipt = `top_${user.id.replace(/-/g, '').slice(0, 12)}_${Date.now().toString(36)}`.slice(0, 40)
-
+    // 10. Call FamGateway API v2: POST /api/create-order.php
     let orderId: string
-    if (razorpayKeyId && razorpayKeySecret) {
-      const basicAuth = btoa(`${razorpayKeyId}:${razorpayKeySecret}`)
-      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${basicAuth}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          amount: amountInPaise,
-          currency: 'INR',
-          receipt,
-          notes: {
-            purpose: 'wallet_topup',
-            user_id: user.id,
-            wallet_id: walletId,
-            client_idempotency_key: cleanIdempotencyKey,
-          },
-        }),
-      })
+    let payableAmount: number = numericAmount
+    let upiIntent: string | null = null
+    let qrUrl: string | null = null
+    let checkoutUrl: string | null = null
+    let expiresAt: string | null = null
 
-      if (!rzpRes.ok) {
-        const errorData = await rzpRes.json().catch(() => ({}))
-        console.error('[Razorpay Topup Order Error]:', errorData)
-        return new Response(
-          JSON.stringify({
-            error: 'Failed to create payment order with payment gateway',
-            gateway_error: errorData?.error?.description || errorData?.error?.code || 'Order creation rejected',
-          }),
-          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
+    const cleanName = String(user.user_metadata?.full_name || user.email?.split('@')[0] || 'MJ Player').slice(0, 60)
+    const cleanEmail = String(user.email || '').trim().slice(0, 100)
+    const cleanPhone = String(user.phone || user.user_metadata?.phone || '').replace(/[^0-9]/g, '').slice(-10)
+
+    let redirectUrl = 'https://mjesports.in/wallet'
+    const famgatewayRedirectEnv = (Deno.env.get('FAMGATEWAY_REDIRECT_URL') || '').trim()
+    const requestOrigin = (req.headers.get('origin') || req.headers.get('referer') || '').trim()
+    const candidateRedirect = famgatewayRedirectEnv || requestOrigin
+    if (candidateRedirect) {
+      try {
+        const parsed = new URL(candidateRedirect)
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          redirectUrl = `${parsed.origin}/wallet`
+        }
+      } catch {
+        redirectUrl = 'https://mjesports.in/wallet'
       }
-
-      const rzpData = await rzpRes.json()
-      orderId = rzpData.id
-    } else {
-      // Mock order for test environments when Razorpay keys are not configured
-      orderId = `order_topup_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`
     }
 
-    // 8. Insert top-up record in public.wallet_topups
+    let webhookUrl = ''
+    if (supabaseUrl) {
+      try {
+        const parsedWebhook = new URL(`${supabaseUrl.replace(/\/+$/, '')}/functions/v1/famgateway-webhook`)
+        if (parsedWebhook.protocol === 'http:' || parsedWebhook.protocol === 'https:') {
+          webhookUrl = parsedWebhook.toString()
+        }
+      } catch {
+        webhookUrl = ''
+      }
+    }
+
+    const fgPayload: Record<string, any> = {
+      api_key: famgatewayApiKey,
+      amount: numericAmount,
+      customer_name: cleanName,
+      customer_email: cleanEmail,
+      redirect_url: redirectUrl,
+    }
+    if (cleanPhone.length === 10) {
+      fgPayload.customer_phone = cleanPhone
+    }
+    if (webhookUrl) {
+      fgPayload.webhook_url = webhookUrl
+    }
+
+    let orderEndpoint = `${famgatewayApiUrl.replace(/\/+$/, '')}/create-order.php`
+    if (famgatewayApiUrl.endsWith('/create-order.php') || famgatewayApiUrl.endsWith('/create-order')) {
+      orderEndpoint = famgatewayApiUrl
+    }
+
+    const fgRes = await fetch(orderEndpoint, {
+      method: 'POST',
+      headers: {
+        'X-Api-Key': famgatewayApiKey,
+        'Content-Type': 'application/json',
+        'User-Agent': 'MJ-Esports-Backend/1.0',
+      },
+      body: JSON.stringify(fgPayload),
+    })
+
+    if (!fgRes.ok) {
+      let rawErrorText = ''
+      let upstreamMessage = 'Gateway rejected wallet top-up order request'
+      try {
+        rawErrorText = await fgRes.text()
+        const parsed = JSON.parse(rawErrorText)
+        upstreamMessage = parsed.message || parsed.error || parsed.status || rawErrorText
+      } catch {
+        upstreamMessage = rawErrorText.slice(0, 200) || 'Unknown gateway error'
+      }
+
+      console.error(`[create-wallet-topup-order] Upstream FamGateway error [HTTP ${fgRes.status}]: ${upstreamMessage.slice(0, 150)}`)
+
+      let errorCode = 'GATEWAY_ERROR'
+      let userMessage = 'Failed to initialize wallet top-up session with payment gateway'
+
+      if (fgRes.status === 401) {
+        errorCode = 'GATEWAY_AUTH_ERROR'
+        userMessage = 'Payment gateway authentication failed. Please contact support.'
+      } else if (fgRes.status === 403) {
+        errorCode = 'GATEWAY_ACCESS_DENIED'
+        userMessage = 'Payment gateway access denied. Please contact support.'
+      } else if (fgRes.status === 400) {
+        errorCode = 'GATEWAY_INVALID_REQUEST'
+        userMessage = 'Payment gateway rejected order parameters.'
+      } else if (fgRes.status === 429) {
+        errorCode = 'GATEWAY_RATE_LIMITED'
+        userMessage = 'Payment gateway rate limit reached. Please try again in a moment.'
+      } else if (fgRes.status >= 500) {
+        errorCode = 'GATEWAY_UPSTREAM_UNAVAILABLE'
+        userMessage = 'Payment gateway service is currently unavailable. Please try again later.'
+      }
+
+      return new Response(
+        JSON.stringify({ error: userMessage, error_code: errorCode }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    let fgData: any = {}
+    try {
+      fgData = await fgRes.json()
+    } catch {
+      console.error('[create-wallet-topup-order] Gateway returned non-JSON response')
+      return new Response(
+        JSON.stringify({ error: 'Gateway returned non-JSON response', error_code: 'GATEWAY_MALFORMED_RESPONSE' }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const orderData = fgData?.data || fgData
+    orderId = orderData.order_id
+    if (!orderId) {
+      console.error('[create-wallet-topup-order] Gateway response missing order_id')
+      return new Response(
+        JSON.stringify({ error: 'Gateway returned empty order reference', error_code: 'GATEWAY_EMPTY_ORDER_ID' }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    payableAmount = orderData.payable_amount ? parseFloat(orderData.payable_amount) : numericAmount
+    upiIntent = orderData.upi_intent || null
+    qrUrl = orderData.qr_url || null
+    checkoutUrl = orderData.checkout_url || null
+    expiresAt = orderData.expires_at_ist || null
+
+    // 11. Register order in shared public.payment_orders registry (Phase 8J)
+    const { error: regError } = await supabaseAdmin
+      .from('payment_orders')
+      .upsert({
+        provider: 'FAMGATEWAY',
+        provider_order_id: orderId,
+        category: 'WALLET',
+        user_id: user.id,
+        amount: numericAmount,
+        currency: 'INR',
+        status: 'PENDING',
+        metadata: {
+          payable_amount: payableAmount,
+          client_idempotency_key: cleanIdempotencyKey,
+        },
+      }, { onConflict: 'provider,provider_order_id' })
+
+    if (regError) {
+      console.warn('[create-wallet-topup-order] Payment order registry notice:', regError.message)
+    }
+
+    // 12. Record PENDING top-up in public.wallet_topups
     const { data: newTopup, error: insertError } = await supabaseAdmin
       .from('wallet_topups')
       .insert({
@@ -235,58 +379,40 @@ serve(async (req: Request) => {
         amount: numericAmount,
         currency: 'INR',
         client_idempotency_key: cleanIdempotencyKey,
-        razorpay_order_id: orderId,
+        provider: 'FAMGATEWAY',
+        provider_order_id: orderId,
         status: 'PENDING',
         metadata: {
-          receipt,
+          payable_amount: payableAmount,
+          upi_intent: upiIntent,
+          qr_url: qrUrl,
+          checkout_url: checkoutUrl,
+          expires_at_ist: expiresAt,
           source: 'create-wallet-topup-order',
         },
       })
-      .select('id, razorpay_order_id, amount, currency, status')
+      .select('id, provider, provider_order_id, amount, currency, status')
       .single()
 
     if (insertError) {
-      // Handle race condition: check if duplicate key violation occurred
-      if (insertError.code === '23505') {
-        const { data: racedTopup } = await supabaseAdmin
-          .from('wallet_topups')
-          .select('id, razorpay_order_id, amount, currency, status')
-          .eq('user_id', user.id)
-          .eq('client_idempotency_key', cleanIdempotencyKey)
-          .maybeSingle()
-
-        if (racedTopup) {
-          return new Response(
-            JSON.stringify({
-              success: true,
-              order_id: racedTopup.razorpay_order_id,
-              key_id: razorpayKeyId,
-              amount: Math.round(Number(racedTopup.amount) * 100),
-              currency: racedTopup.currency,
-              topup_id: racedTopup.id,
-              idempotent_replay: true,
-            }),
-            { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          )
-        }
-      }
-
       console.error('[Database wallet_topups Insertion Error]:', insertError)
       return new Response(
-        JSON.stringify({ error: 'Failed to record pending top-up' }),
+        JSON.stringify({ error: 'Failed to record pending top-up in database' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    // 9. Return safe response (never expose secret)
     return new Response(
       JSON.stringify({
         success: true,
         order_id: orderId,
-        key_id: razorpayKeyId,
-        amount: amountInPaise,
-        display_amount: numericAmount,
+        amount: numericAmount,
+        payable_amount: payableAmount,
         currency: 'INR',
+        upi_intent: upiIntent,
+        qr_url: qrUrl,
+        checkout_url: checkoutUrl,
+        expires_at: expiresAt,
         topup_id: newTopup.id,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
