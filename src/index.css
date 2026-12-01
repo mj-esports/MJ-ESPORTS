@@ -16,68 +16,73 @@
   --radius-4xl: 0px;
   --radius-full: 0px;
 
-  /* Approved Brand Color Palette: Black, White, Yellow, Orange */
-  --color-background: #000000;
-  --color-surface: #111215;
-  --color-surface-dim: #000000;
-  --color-surface-bright: #18181b;
-  --color-surface-elevated: #18181b;
+  /* 2026 Figma Concept Theme Palette: Carbon Black, Charcoal, Gold, Amber */
+  --color-bg: #090909;
+  --color-background: #090909;
+  --color-card: #141414;
+  --color-surface: #141414;
+  --color-surface-dim: #090909;
+  --color-surface-bright: #181818;
+  --color-surface-elevated: #181818;
   --color-surface-stroke: #27272a;
-  --color-surface-container-lowest: #000000;
-  --color-surface-container-low: #0c0d11;
-  --color-surface-container: #111215;
-  --color-surface-container-high: #18181b;
+  --color-surface-container-lowest: #090909;
+  --color-surface-container-low: #0f0f0f;
+  --color-surface-container: #141414;
+  --color-surface-container-high: #181818;
   --color-surface-container-highest: #27272a;
 
-  --color-primary: #ffb900;
-  --color-on-primary: #000000;
-  --color-primary-container: #ffb900;
-  --color-on-primary-container: #000000;
-  --color-primary-fixed: #ffc933;
-  --color-primary-fixed-dim: #e6a700;
+  --color-primary: #f5c518;
+  --color-on-primary: #080808;
+  --color-primary-container: #f5c518;
+  --color-on-primary-container: #080808;
+  --color-primary-fixed: #ffdc4b;
+  --color-primary-fixed-dim: #d9ac12;
 
-  --color-secondary: #ff8c00;
-  --color-on-secondary: #000000;
-  --color-secondary-container: #ff8c00;
-  --color-on-secondary-container: #000000;
-  --color-secondary-fixed: #ffa033;
-  --color-secondary-fixed-dim: #e57d00;
+  --color-secondary: #f29a38;
+  --color-on-secondary: #080808;
+  --color-secondary-container: #f29a38;
+  --color-on-secondary-container: #080808;
+  --color-secondary-fixed: #ffb057;
+  --color-secondary-fixed-dim: #d68224;
 
-  --color-tertiary: #ff8c00;
-  --color-on-tertiary: #000000;
-  --color-tertiary-container: #ff8c00;
-  --color-on-tertiary-container: #000000;
+  --color-tertiary: #f29a38;
+  --color-on-tertiary: #080808;
+  --color-tertiary-container: #f29a38;
+  --color-on-tertiary-container: #080808;
 
   --color-on-surface: #ffffff;
-  --color-on-surface-variant: #a1a1aa;
+  --color-on-surface-variant: #a3a3a3;
   --color-outline: #27272a;
   --color-outline-variant: #27272a;
 
   --color-success: #10b981;
-  --color-warning: #ffb900;
+  --color-warning: #f5c518;
   --color-error: #ef4444;
   --color-error-container: #7f0000;
 
-  /* Typography Fonts */
-  --font-headline: "Hanken Grotesk", "Geist", system-ui, -apple-system, sans-serif;
+  /* 2026 Typography Tokens */
+  --font-headline: "Barlow Condensed", "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-body: "Inter", system-ui, -apple-system, sans-serif;
-  --font-label: "Inter", "Geist", system-ui, -apple-system, sans-serif;
+  --font-label: "Inter", "Barlow Condensed", system-ui, -apple-system, sans-serif;
 }
 
 @import "./styles/designSystem.css";
 
 @layer base {
   :root {
-    --bg-surface: #111215;
-    --bg-dark: #000000;
-    --surface-elevated: #18181b;
+    --color-bg: #090909;
+    --bg-dark: #090909;
+    --bg-surface: #141414;
+    --surface-elevated: #181818;
     --surface-stroke: #27272a;
-    --surface-container: #111215;
-    --surface-container-high: #18181b;
-    --surface-container-low: #000000;
-    --primary-amber: #ffb900;
-    --primary-container: #ffb900;
-    --secondary-orange: #ff8c00;
+    --surface-container: #141414;
+    --surface-container-high: #181818;
+    --surface-container-low: #090909;
+    --line: rgba(255, 255, 255, 0.12);
+    --primary-amber: #f5c518;
+    --primary-container: #f5c518;
+    --secondary-orange: #f29a38;
   }
 
   html {
@@ -88,9 +93,9 @@
   }
 
   body {
-    background-color: #000000;
+    background-color: #090909;
     color: #ffffff;
-    font-family: var(--font-body);
+    font-family: var(--font-sans);
     overflow-x: hidden;
     margin: 0;
     padding: 0;
@@ -262,7 +267,7 @@ progress,
 }
 
 ::-webkit-scrollbar-track {
-  background: #000000;
+  background: #090909;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -271,5 +276,5 @@ progress,
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #ffb900;
+  background: #f5c518;
 }

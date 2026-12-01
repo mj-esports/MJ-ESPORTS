@@ -53,11 +53,11 @@ function formatRelativeTime(dateInput) {
 function getNotificationIcon(type) {
   switch (type) {
     case 'room':
-      return <Key className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+      return <Key className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
     case 'prize':
-      return <Trophy className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+      return <Trophy className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
     case 'warning':
-      return <AlertTriangle className="w-3.5 h-3.5 text-[#FF6200] shrink-0" />
+      return <AlertTriangle className="w-3.5 h-3.5 text-[#f29a38] shrink-0" />
     case 'success':
       return <CheckCircle2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
     case 'error':
@@ -66,18 +66,18 @@ function getNotificationIcon(type) {
       return <CreditCard className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
     case 'info':
     default:
-      return <Info className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+      return <Info className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
   }
 }
 
 export default function Navbar() {
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
+  const [logoutConfirmPath, setLogoutConfirmPath] = useState(null)
   const [isSigningOut, setIsSigningOut] = useState(false)
-  const [userDropdownOpen, setUserDropdownOpen] = useState(false)
-  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [userDropdownPath, setUserDropdownPath] = useState(null)
+  const [notificationsPath, setNotificationsPath] = useState(null)
   const [notifications, setNotifications] = useState([])
-  const [avatarError, setAvatarError] = useState(false)
-  
+  const [avatarErrorUrl, setAvatarErrorUrl] = useState(null)
+
   const location = useLocation()
   const navigate = useNavigate()
   const { user, profile, isAuthenticated, isAdmin, signOut } = useAuth()
@@ -88,14 +88,38 @@ export default function Navbar() {
   const [profileAvatar, setProfileAvatar] = useState(null)
   const [profileUsername, setProfileUsername] = useState(null)
 
+  const showLogoutConfirm = logoutConfirmPath === location.pathname
+  const userDropdownOpen = userDropdownPath === location.pathname
+  const notificationsOpen = notificationsPath === location.pathname
+
+  const setShowLogoutConfirm = (next) => {
+    setLogoutConfirmPath((prev) => {
+      const isOpen = prev === location.pathname
+      const resolved = typeof next === 'function' ? next(isOpen) : next
+      return resolved ? location.pathname : null
+    })
+  }
+  const setUserDropdownOpen = (next) => {
+    setUserDropdownPath((prev) => {
+      const isOpen = prev === location.pathname
+      const resolved = typeof next === 'function' ? next(isOpen) : next
+      return resolved ? location.pathname : null
+    })
+  }
+  const setNotificationsOpen = (next) => {
+    setNotificationsPath((prev) => {
+      const isOpen = prev === location.pathname
+      const resolved = typeof next === 'function' ? next(isOpen) : next
+      return resolved ? location.pathname : null
+    })
+  }
+
   // Phase 9.4: Authoritative public.wallets.balance Synchronization
   const [navWalletBalance, setNavWalletBalance] = useState(getAuthoritativeWalletBalance())
   const [isWalletLoading, setIsWalletLoading] = useState(getAuthoritativeWalletBalance() === null)
 
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
-      setNavWalletBalance(null)
-      setIsWalletLoading(false)
       return
     }
 
@@ -134,31 +158,35 @@ export default function Navbar() {
 
   // Fetch live profile avatar and username from profiles table
   useEffect(() => {
-    if (isAuthenticated && user?.id && isSupabaseConfigured) {
-      supabase
-        .from('profiles')
-        .select('avatar_url, username')
-        .eq('id', user.id)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (data?.avatar_url) {
-            setProfileAvatar(data.avatar_url)
-          }
-          if (data?.username) {
-            setProfileUsername(data.username)
-          }
-        })
-        .catch((err) => console.warn('[Navbar profile fetch warn]:', err))
-    } else {
-      setProfileAvatar(null)
-      setProfileUsername(null)
+    if (!isAuthenticated || !user?.id || !isSupabaseConfigured) {
+      return
+    }
+
+    let isMounted = true
+    supabase
+      .from('profiles')
+      .select('avatar_url, username')
+      .eq('id', user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!isMounted) return
+        if (data?.avatar_url) {
+          setProfileAvatar(data.avatar_url)
+        }
+        if (data?.username) {
+          setProfileUsername(data.username)
+        }
+      })
+      .catch((err) => console.warn('[Navbar profile fetch warn]:', err))
+
+    return () => {
+      isMounted = false
     }
   }, [isAuthenticated, user?.id])
 
   // Real-time Notification Subscription & Initial Bounded Fetch
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
-      setNotifications([])
       return
     }
 
@@ -193,10 +221,10 @@ export default function Navbar() {
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setUserDropdownOpen(false)
+        setUserDropdownPath(null)
       }
       if (notifRef.current && !notifRef.current.contains(event.target)) {
-        setNotificationsOpen(false)
+        setNotificationsPath(null)
       }
     }
     document.addEventListener('mousedown', handleClickOutside)
@@ -220,28 +248,20 @@ export default function Navbar() {
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         if (!isSigningOut) {
-          setShowLogoutConfirm(false)
+          setLogoutConfirmPath(null)
         }
-        setUserDropdownOpen(false)
-        setNotificationsOpen(false)
+        setUserDropdownPath(null)
+        setNotificationsPath(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [isSigningOut])
 
-  // Auto-close confirmation dialog and dropdowns on route navigation
-  useEffect(() => {
-    setUserDropdownOpen(false)
-    setNotificationsOpen(false)
-    setShowLogoutConfirm(false)
-  }, [location.pathname])
-
   const navLinks = [
-    { name: 'Home', path: '/' },
-    { name: 'Tournaments', path: '/tournaments' },
-    { name: 'Leaderboard', path: '/leaderboard' },
-    ...(!isAuthenticated ? [{ name: 'Login', path: '/login' }] : []),
+    { name: 'HOME', path: '/' },
+    { name: 'TOURNAMENTS', path: '/tournaments' },
+    { name: 'LEADERBOARD', path: '/leaderboard' },
   ]
 
   const isActive = (path) => location.pathname === path
@@ -324,57 +344,63 @@ export default function Navbar() {
     }
   }
 
-  const userDisplayName = user?.user_metadata?.username || profile?.username || profileUsername || user?.email?.split('@')[0] || 'Player'
-  const userAvatarUrl = profile?.avatar_url || profileAvatar || user?.user_metadata?.avatar_url || user?.user_metadata?.avatarUrl || ''
+  const effectiveWalletBalance = isAuthenticated && user?.id ? navWalletBalance : null
+  const effectiveWalletLoading = isAuthenticated && user?.id ? isWalletLoading : false
+  const effectiveNotifications = isAuthenticated && user?.id ? notifications : []
+  const userDisplayName = user?.user_metadata?.username || profile?.username || (isAuthenticated ? profileUsername : null) || user?.email?.split('@')[0] || 'Player'
+  const userAvatarUrl = profile?.avatar_url || (isAuthenticated ? profileAvatar : null) || user?.user_metadata?.avatar_url || user?.user_metadata?.avatarUrl || ''
+  const avatarError = Boolean(userAvatarUrl) && avatarErrorUrl === userAvatarUrl
   const userInitial = (userDisplayName || 'M').charAt(0).toUpperCase()
-  const unreadNotificationsCount = notifications.filter((n) => !n.is_read).length
+  const unreadNotificationsCount = effectiveNotifications.filter((n) => !n.is_read).length
 
   return (
-    <nav className="sticky top-0 z-50 bg-[#000000]/95 backdrop-blur-md border-b border-[#27272A] shadow-[0_8px_24px_rgba(0,0,0,0.6)]">
+    <nav className="sticky top-0 z-50 bg-[#090909]/90 backdrop-blur-md border-b border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.65)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[#FFB900] focus:text-[#000000] focus:font-headline focus:font-bold focus:rounded-none shadow-lg text-xs"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[#f5c518] focus:text-[#090909] focus:font-headline focus:font-bold focus:rounded-none shadow-lg text-xs"
       >
         Skip to main content
       </a>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] h-16 sm:h-20">
+        <div className="flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] h-16 sm:h-20 gap-2 sm:gap-3">
           
           {/* Logo (LEFT) */}
           <Link
             to="/"
-            className={`flex items-center gap-2 sm:gap-3 group shrink min-w-0 flex-1 ${isAuthenticated ? 'max-w-[calc(100%-56px)]' : 'max-w-full'} md:flex-initial md:max-w-none md:justify-self-start`}
+            className={`flex items-center gap-2.5 sm:gap-3 group shrink min-w-0 flex-1 ${isAuthenticated ? 'max-w-[calc(100%-56px)]' : 'max-w-[calc(100%-132px)] sm:max-w-full'} md:flex-initial md:max-w-none md:justify-self-start`}
             aria-label="MJ ESPORTS Home"
           >
-            <picture className="shrink-0 flex items-center justify-center">
-              <source type="image/webp" srcSet="/mj-esports-logo.webp" />
-              <img
-                src="/mj-esports-logo.png"
-                alt="MJ ESPORTS"
-                className="w-8 h-8 xs:w-9 xs:h-9 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-none object-contain shrink-0 group-hover:scale-105 transition-transform duration-200 shadow-sm"
-              />
-            </picture>
-            <div className="min-w-0 flex flex-col justify-center">
-              <span className="font-headline text-xs xs:text-sm sm:text-xl font-extrabold tracking-wider text-white truncate block uppercase leading-tight">
-                MJ <span className="text-[#FFB900]">ESPORTS</span>
+            <span
+              className="relative w-9 h-9 sm:w-11 sm:h-11 grid place-items-center bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black text-xl sm:text-[23px] leading-none tracking-[-2px] text-[#f5c518] shrink-0 group-hover:border-[#f5c518] transition-colors rounded-none"
+              aria-hidden="true"
+            >
+              <span className="absolute -left-[4px] bottom-[5px] w-[3px] h-5 sm:h-6 bg-[#f5c518]" />
+              <span className="inline-flex items-center skew-x-6 select-none">
+                <span>M</span>
+                <span className="text-white -ml-[2px]">J</span>
               </span>
-              <span className="text-[9.5px] xs:text-[11px] sm:text-xs font-bold tracking-wider text-[#FF8C00] font-headline truncate block uppercase leading-tight mt-0.5">
-                Free Fire India Arena
+            </span>
+            <div className="min-w-0 flex flex-col justify-center leading-none">
+              <span className="font-headline text-base sm:text-xl font-extrabold tracking-[1.5px] text-white truncate block uppercase leading-none">
+                MJ <span className="text-[#f5c518]">ESPORTS</span>
+              </span>
+              <span className="text-[9.5px] xs:text-[10px] sm:text-[10px] font-bold tracking-[1.8px] sm:tracking-[3px] text-[#f5c518] font-sans truncate block uppercase leading-tight mt-1">
+                FREE FIRE INDIA ARENA
               </span>
             </div>
           </Link>
 
           {/* Navigation Links (CENTER) */}
-          <div className="hidden md:flex items-center justify-center justify-self-center gap-6 lg:gap-8">
+          <div className="hidden md:flex items-center justify-center justify-self-center gap-7 lg:gap-10">
             {navLinks.map((link) => (
               <Link
                 key={`nav-desktop-${link.name}`}
                 to={link.path}
-                className={`py-2 text-xs font-headline font-bold uppercase tracking-wider transition-all duration-200 relative ${
+                className={`py-2 text-sm font-headline font-bold uppercase tracking-[0.14em] transition-colors duration-200 relative ${
                   isActive(link.path)
-                    ? 'text-[#FFB900] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[2px] after:bg-[#FFB900]'
-                    : 'text-[#A1A1AA] hover:text-[#FFB900]'
+                    ? 'text-white after:absolute after:bottom-0 after:left-1/2 after:-translate-x-1/2 after:w-5 after:h-[2px] after:bg-[#f5c518]'
+                    : 'text-[#A3A3A3] hover:text-white'
                 }`}
               >
                 {link.name}
@@ -393,15 +419,15 @@ export default function Navbar() {
                   className={`flex items-center px-3.5 py-1.5 gap-2 rounded-none border text-xs font-mono font-bold transition-all duration-200 shadow-sm ${
                     isActive('/wallet')
                       ? 'bg-[#10b981]/10 border-[#10b981]/40 text-[#10b981]'
-                      : 'bg-[#111215] border-[#27272A] text-[#FF8C00] hover:border-[#FF8C00]'
+                      : 'bg-[#141414] border-[#27272A] text-[#f29a38] hover:border-[#f29a38]'
                   }`}
                   title="Esports Authoritative Wallet Balance"
                 >
-                  <Wallet className="w-3.5 h-3.5 text-[#FF8C00]" />
-                  {isWalletLoading || navWalletBalance === null ? (
-                    <span className="inline-block w-8 h-3.5 bg-[#2A2A30] animate-pulse rounded-none my-0.5"></span>
+                  <Wallet className={`w-3.5 h-3.5 ${isActive('/wallet') ? 'text-[#10b981]' : 'text-[#f29a38]'}`} />
+                  {effectiveWalletLoading || effectiveWalletBalance === null ? (
+                    <span className="inline-block w-8 h-3.5 bg-[#27272A] animate-pulse rounded-none my-0.5"></span>
                   ) : (
-                    <span>₹{Math.floor(navWalletBalance)}</span>
+                    <span>₹{Math.floor(effectiveWalletBalance)}</span>
                   )}
                 </Link>
 
@@ -411,14 +437,15 @@ export default function Navbar() {
                     onClick={() => setNotificationsOpen(!notificationsOpen)}
                     className={`p-2 rounded-none border text-xs transition-all duration-200 shadow-sm cursor-pointer ${
                       notificationsOpen
-                        ? 'bg-[#FFB900]/20 border-[#FFB900] text-[#FFB900]'
-                        : 'bg-[#111215] border-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] hover:border-[#FFB900]/50'
+                        ? 'bg-[#f5c518]/15 border-[#f5c518] text-[#f5c518]'
+                        : 'bg-[#141414] border-[#27272A] text-[#A3A3A3] hover:text-[#f5c518] hover:border-[#f5c518]/50'
                     }`}
                     title="Alert Feed"
+                    aria-label="Alert Feed"
                   >
                     <Bell className="w-4 h-4" />
                     {unreadNotificationsCount > 0 && (
-                      <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 rounded-none bg-[#FF0000] text-[8.5px] font-black text-white flex items-center justify-center px-1 animate-pulse border border-[#000000]">
+                      <span className="absolute -top-1 -right-1 min-w-[15px] h-3.5 rounded-none bg-[#FF0000] text-[8.5px] font-black text-white flex items-center justify-center px-1 animate-pulse border border-[#090909]">
                         {unreadNotificationsCount}
                       </span>
                     )}
@@ -426,15 +453,15 @@ export default function Navbar() {
 
                   {/* Notification Dropdown Feed */}
                   {notificationsOpen && (
-                    <div className="absolute right-0 mt-2.5 w-80 rounded-none bg-[#111215] border border-[#27272A] shadow-2xl p-4 space-y-3 z-50 text-xs font-mono backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="absolute right-0 mt-2.5 w-80 rounded-none bg-[#141414] border border-[#27272A] shadow-2xl p-4 space-y-3 z-50 text-xs font-mono backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
                       <div className="flex items-center justify-between border-b border-[#27272A] pb-2">
                         <span className="font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                          <Bell className="w-3.5 h-3.5 text-[#FFB900]" /> Alerts ({unreadNotificationsCount})
+                          <Bell className="w-3.5 h-3.5 text-[#f5c518]" /> Alerts ({unreadNotificationsCount})
                         </span>
                         {unreadNotificationsCount > 0 && (
                           <button
                             onClick={handleMarkAllRead}
-                            className="text-[9px] text-[#FFB900] hover:underline uppercase font-bold cursor-pointer"
+                            className="text-[9px] text-[#f5c518] hover:underline uppercase font-bold cursor-pointer"
                           >
                             Mark Read
                           </button>
@@ -442,20 +469,20 @@ export default function Navbar() {
                       </div>
                       
                       <div className="max-h-72 overflow-y-auto space-y-2 pr-1 scrollbar-thin">
-                        {notifications.length === 0 ? (
-                          <div className="py-8 text-center text-[#A1A1AA] font-sans">
+                        {effectiveNotifications.length === 0 ? (
+                          <div className="py-8 text-center text-[#A3A3A3] font-sans">
                             No notifications on log.
                           </div>
                         ) : (
-                          notifications.slice(0, 8).map((n) => (
+                          effectiveNotifications.slice(0, 8).map((n) => (
                             <button
                               key={`notif-card-${n.id}`}
                               type="button"
                               onClick={() => handleNotificationClick(n)}
                               className={`w-full text-left p-2.5 rounded-none border text-[11px] leading-relaxed transition-all cursor-pointer ${
                                 n.is_read
-                                  ? 'bg-[#18181B]/40 border-[#27272A]/60 text-[#A1A1AA] hover:bg-[#18181B]'
-                                  : 'bg-[#FFB900]/5 border-[#FFB900]/30 text-white hover:bg-[#FFB900]/10'
+                                  ? 'bg-[#181818]/70 border-[#27272A]/70 text-[#A3A3A3] hover:bg-[#181818]'
+                                  : 'bg-[#f5c518]/5 border-[#f5c518]/30 text-white hover:bg-[#f5c518]/10'
                               }`}
                             >
                               <div className="flex items-start gap-2">
@@ -466,15 +493,15 @@ export default function Navbar() {
                                   <div className="flex justify-between items-start font-bold gap-2">
                                     <span className="truncate">{n.title}</span>
                                     <div className="flex items-center gap-1.5 shrink-0">
-                                      <span className="text-[9px] text-[#A1A1AA] font-normal">
+                                      <span className="text-[9px] text-[#A3A3A3] font-normal">
                                         {formatRelativeTime(n.created_at)}
                                       </span>
                                       {!n.is_read && (
-                                        <span className="w-1.5 h-1.5 rounded-none bg-[#FFB900] shrink-0"></span>
+                                        <span className="w-1.5 h-1.5 rounded-none bg-[#f5c518] shrink-0"></span>
                                       )}
                                     </div>
                                   </div>
-                                  <p className="text-[10px] text-[#A1A1AA] mt-0.5 font-sans line-clamp-2">{n.message}</p>
+                                  <p className="text-[10px] text-[#A3A3A3] mt-0.5 font-sans line-clamp-2">{n.message}</p>
                                 </div>
                               </div>
                             </button>
@@ -491,54 +518,63 @@ export default function Navbar() {
                     onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                     className={`flex items-center gap-2 px-3 py-1.5 rounded-none border transition-all duration-200 shadow-sm cursor-pointer ${
                       userDropdownOpen
-                        ? 'bg-[#FFB900]/10 border-[#FFB900]/60'
-                        : 'bg-[#111215] border-[#27272A] hover:border-[#FFB900]/50'
+                        ? 'bg-[#f5c518]/10 border-[#f5c518]/60'
+                        : 'bg-[#141414] border-[#27272A] hover:border-[#f5c518]/50'
                     }`}
                   >
-                    <div className="w-5.5 h-5.5 rounded-none bg-[#FFB900]/20 border border-[#FFB900]/35 overflow-hidden flex items-center justify-center shrink-0">
+                    <div className="w-5.5 h-5.5 rounded-none bg-[#f5c518]/15 border border-[#f5c518]/40 overflow-hidden flex items-center justify-center shrink-0">
                       {userAvatarUrl && !avatarError ? (
                         <img
                           src={userAvatarUrl}
                           alt={`${userDisplayName} profile photo`}
                           className="w-full h-full object-cover rounded-none"
-                          onError={() => setAvatarError(true)}
+                          onError={() => setAvatarErrorUrl(userAvatarUrl)}
                         />
                       ) : (
-                        <span className="text-[11px] font-headline font-bold text-[#FFB900] uppercase leading-none select-none" aria-hidden="true">
+                        <span className="text-[11px] font-headline font-bold text-[#f5c518] uppercase leading-none select-none" aria-hidden="true">
                           {userInitial}
                         </span>
                       )}
                     </div>
                     <span className="text-xs font-bold text-[#FFFFFF] uppercase font-label-bold">{userDisplayName}</span>
-                    <ChevronDown className={`w-3.5 h-3.5 text-[#A1A1AA] transition-transform duration-200 ${userDropdownOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-3.5 h-3.5 text-[#A3A3A3] transition-transform duration-200 ${userDropdownOpen ? 'rotate-180' : ''}`} />
                   </button>
 
                   {/* Dropdown Menu overlay */}
                   {userDropdownOpen && (
-                    <div className="absolute right-0 mt-2.5 w-48 rounded-none bg-[#111215] border border-[#27272A] shadow-2xl p-2 z-50 text-xs font-label-bold backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="absolute right-0 mt-2.5 w-52 rounded-none bg-[#141414] border border-[#27272A] shadow-2xl p-2 z-50 text-xs font-label-bold backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
                       
                       <Link
                         to="/profile"
                         onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A1A1AA] hover:text-[#FFB900] hover:bg-[#18181B] transition-colors uppercase tracking-wider"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A3A3A3] hover:text-[#f5c518] hover:bg-[#181818] transition-colors uppercase tracking-wider"
                       >
-                        <User className="w-4 h-4 text-[#FFB900]" />
+                        <User className="w-4 h-4 text-[#f5c518]" />
                         <span>My Profile</span>
                       </Link>
 
                       <Link
                         to="/profile/team"
                         onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A1A1AA] hover:text-[#FFB900] hover:bg-[#18181B] transition-colors uppercase tracking-wider"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A3A3A3] hover:text-[#f5c518] hover:bg-[#181818] transition-colors uppercase tracking-wider"
                       >
-                        <Users className="w-4 h-4 text-[#FFB900]" />
+                        <Users className="w-4 h-4 text-[#f5c518]" />
                         <span>My Team</span>
+                      </Link>
+
+                      <Link
+                        to="/profile/history"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A3A3A3] hover:text-[#f5c518] hover:bg-[#181818] transition-colors uppercase tracking-wider"
+                      >
+                        <Trophy className="w-4 h-4 text-[#f5c518]" />
+                        <span>My Matches</span>
                       </Link>
 
                       <Link
                         to="/wallet"
                         onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A1A1AA] hover:text-[#10b981] hover:bg-[#18181B] transition-colors uppercase tracking-wider"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A3A3A3] hover:text-[#10b981] hover:bg-[#181818] transition-colors uppercase tracking-wider"
                       >
                         <Wallet className="w-4 h-4 text-[#10b981]" />
                         <span>Wallet Ledger</span>
@@ -547,9 +583,9 @@ export default function Navbar() {
                       <Link
                         to="/settings"
                         onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A1A1AA] hover:text-white hover:bg-[#18181B] transition-colors uppercase tracking-wider"
+                        className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors uppercase tracking-wider"
                       >
-                        <Settings className="w-4 h-4 text-[#A1A1AA]" />
+                        <Settings className="w-4 h-4 text-[#A3A3A3]" />
                         <span>Settings</span>
                       </Link>
 
@@ -558,9 +594,9 @@ export default function Navbar() {
                         <Link
                           to="/admin"
                           onClick={() => setUserDropdownOpen(false)}
-                          className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#FF8C00] hover:text-[#FFA500] hover:bg-[#FF8C00]/10 border border-[#FF8C00]/20 my-1 transition-colors uppercase tracking-wider"
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-none text-[#f29a38] hover:text-[#f5c518] hover:bg-[#f29a38]/10 border border-[#f29a38]/25 my-1 transition-colors uppercase tracking-wider"
                         >
-                          <Shield className="w-4 h-4 text-[#FF8C00]" />
+                          <Shield className="w-4 h-4 text-[#f29a38]" />
                           <span>Admin Console</span>
                         </Link>
                       )}
@@ -571,10 +607,10 @@ export default function Navbar() {
                         type="button"
                         onClick={() => handleSignOut('/')}
                         disabled={isSigningOut}
-                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-none text-[#A1A1AA] hover:text-white hover:bg-[#18181B] transition-colors uppercase tracking-wider font-bold text-xs cursor-pointer group disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-none text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors uppercase tracking-wider font-bold text-xs cursor-pointer group disabled:opacity-50 disabled:cursor-not-allowed"
                         aria-label="Log Out of MJ ESPORTS"
                       >
-                        <LogOut className="w-4 h-4 text-[#FF8C00] group-hover:text-[#FFB900] transition-colors shrink-0" />
+                        <LogOut className="w-4 h-4 text-[#f29a38] group-hover:text-[#f5c518] transition-colors shrink-0" />
                         <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
                       </button>
 
@@ -584,16 +620,42 @@ export default function Navbar() {
 
               </div>
             ) : (
-              <div className="flex items-center justify-end">
+              <div className="flex items-center justify-end gap-5">
+                <Link
+                  to="/login"
+                  className={`text-xs font-headline font-bold uppercase tracking-[0.14em] transition-colors px-2 py-2 ${
+                    isActive('/login') ? 'text-[#f5c518]' : 'text-[#D4D4D8] hover:text-[#f5c518]'
+                  }`}
+                >
+                  Login
+                </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-2 text-xs font-headline font-bold uppercase tracking-wider bg-[#FFB900] hover:bg-[#FFA500] text-[#000000] rounded-none transition-all active:scale-95"
+                  className="px-5 py-2.5 text-xs font-headline font-bold uppercase tracking-[0.14em] bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] rounded-none transition-all active:scale-95"
                 >
                   Register
                 </Link>
               </div>
             )}
           </div>
+
+          {/* Mobile Unauthenticated Login / Register CTAs (RIGHT - Mobile Only) */}
+          {!isAuthenticated && (
+            <div className="flex md:hidden items-center gap-1.5 shrink-0 ml-2">
+              <Link
+                to="/login"
+                className="px-2 py-2 text-[11px] font-headline font-bold uppercase tracking-wider text-[#D4D4D8] hover:text-[#f5c518] transition-colors min-h-[40px] flex items-center"
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="px-3 py-2 text-[11px] font-headline font-bold uppercase tracking-wider bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] rounded-none transition-all active:scale-95 min-h-[40px] flex items-center"
+              >
+                Register
+              </Link>
+            </div>
+          )}
 
           {/* Dedicated Mobile Header Logout Button (RIGHT - Mobile Only, Authenticated Only) */}
           {isAuthenticated && (
@@ -602,12 +664,12 @@ export default function Navbar() {
                 type="button"
                 onClick={() => setShowLogoutConfirm(true)}
                 disabled={isSigningOut}
-                className="p-2 rounded-none bg-[#111215] border border-[#27272A] text-[#FFB900] hover:text-white hover:border-[#FFB900] focus:outline-none focus:ring-2 focus:ring-[#FFB900] transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 active:scale-95 shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
+                className="p-2 rounded-none bg-[#111215] border border-[#27272A] text-[#FFB900] hover:bg-[#141414] hover:text-white hover:border-[#f5c518] focus:outline-none focus:ring-2 focus:ring-[#f5c518] transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 active:scale-95 shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
                 aria-label="Log Out of MJ ESPORTS"
                 title="Log Out"
                 id="mobile-header-logout-btn"
               >
-                <LogOut className="w-5 h-5 text-[#FFB900] shrink-0" />
+                <LogOut className="w-5 h-5 text-[#f5c518] shrink-0" />
               </button>
             </div>
           )}
@@ -629,26 +691,26 @@ export default function Navbar() {
             aria-modal="true"
             aria-labelledby="logout-dialog-title"
             aria-describedby="logout-dialog-desc"
-            className="bg-[#111215] border border-[#27272A] shadow-2xl rounded-none w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-200 select-none"
+            className="bg-[#141414] border border-[#27272A] shadow-2xl rounded-none w-full max-w-sm p-5 space-y-4 animate-in zoom-in-95 duration-200 select-none"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Dialog Header */}
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center shrink-0">
-                <LogOut className="w-5 h-5 text-[#FFB900]" />
+              <div className="w-9 h-9 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 flex items-center justify-center shrink-0">
+                <LogOut className="w-5 h-5 text-[#f5c518]" />
               </div>
               <div>
                 <h3 id="logout-dialog-title" className="text-sm font-headline font-bold text-white uppercase tracking-wider">
                   Confirm Logout
                 </h3>
-                <span className="text-[10px] text-[#A1A1AA] font-mono uppercase block">
+                <span className="text-[10px] text-[#A3A3A3] font-mono uppercase block">
                   Session Termination
                 </span>
               </div>
             </div>
 
             {/* Dialog Body */}
-            <p id="logout-dialog-desc" className="text-xs text-[#A1A1AA] font-sans leading-relaxed">
+            <p id="logout-dialog-desc" className="text-xs text-[#A3A3A3] font-sans leading-relaxed">
               Are you sure you want to log out?
             </p>
 
@@ -658,7 +720,7 @@ export default function Navbar() {
                 type="button"
                 onClick={() => setShowLogoutConfirm(false)}
                 disabled={isSigningOut}
-                className="flex-1 py-2.5 px-4 bg-[#18181B] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-colors cursor-pointer min-h-[44px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex-1 py-2.5 px-4 bg-[#181818] hover:bg-[#27272A] text-[#A3A3A3] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-colors cursor-pointer min-h-[44px] flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
@@ -667,9 +729,9 @@ export default function Navbar() {
                 type="button"
                 onClick={() => handleSignOut('/login')}
                 disabled={isSigningOut}
-                className="flex-1 py-2.5 px-4 bg-[#FFB900] hover:bg-[#FFA500] text-[#000000] border border-[#FFB900] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-all cursor-pointer min-h-[44px] flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed group font-black"
+                className="flex-1 py-2.5 px-4 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] border border-[#f5c518] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-all cursor-pointer min-h-[44px] flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed group font-black"
               >
-                <LogOut className="w-4 h-4 text-[#000000] shrink-0" />
+                <LogOut className="w-4 h-4 text-[#090909] shrink-0" />
                 <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
               </button>
             </div>

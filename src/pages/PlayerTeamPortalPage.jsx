@@ -1,28 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Shield,
-  Users,
   Plus,
-  Crown,
   AlertCircle,
-  Loader2,
   RefreshCw,
-  Sparkles,
   ArrowLeft,
   ChevronRight,
-  LogOut,
-  Mail,
   X,
-  CheckCircle2,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import {
   getMyTeamPortalData,
-  createPlayerTeam,
-  updatePlayerTeam,
-  inviteTeamMember,
   respondTeamInvitation,
   cancelTeamInvitation,
   removeTeamMember,
@@ -37,6 +27,7 @@ import TeamInvitationsTray from '../components/team/TeamInvitationsTray'
 import CreateTeamModal from '../components/team/CreateTeamModal'
 import TeamSettingsModal from '../components/team/TeamSettingsModal'
 import TeamInviteModal from '../components/team/TeamInviteModal'
+import PlayerHubNav from '../components/profile/PlayerHubNav'
 
 /**
  * Player Team Management / Squad Portal Page (/profile/team).
@@ -76,34 +67,70 @@ export default function PlayerTeamPortalPage() {
     onConfirm: null,
   })
 
+  const applyPortalResult = useCallback((res) => {
+    if (res.success) {
+      setLoadError(null)
+      setPortalData({
+        has_team: Boolean(res.has_team),
+        team: res.team || null,
+        members: Array.isArray(res.members) ? res.members : [],
+        outgoing_invitations: Array.isArray(res.outgoing_invitations) ? res.outgoing_invitations : [],
+        incoming_invitations: Array.isArray(res.incoming_invitations) ? res.incoming_invitations : [],
+        is_captain: Boolean(res.is_captain),
+      })
+    } else {
+      setLoadError(res.error || 'Unable to load squad portal data. Please try again.')
+    }
+  }, [])
+
   // Load canonical portal data from server
   const loadPortalData = useCallback(async () => {
-    setLoadError(null)
     try {
       const res = await getMyTeamPortalData()
-      if (res.success) {
-        setPortalData({
-          has_team: Boolean(res.has_team),
-          team: res.team || null,
-          members: Array.isArray(res.members) ? res.members : [],
-          outgoing_invitations: Array.isArray(res.outgoing_invitations) ? res.outgoing_invitations : [],
-          incoming_invitations: Array.isArray(res.incoming_invitations) ? res.incoming_invitations : [],
-          is_captain: Boolean(res.is_captain),
-        })
-      } else {
-        setLoadError(res.error || 'Unable to load squad portal data. Please try again.')
-      }
+      applyPortalResult(res)
     } catch (err) {
       console.error('[PlayerTeamPortalPage] loadPortalData exception:', err)
       setLoadError('Failed to load squad portal. Please check your connection and retry.')
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [applyPortalResult])
 
   useEffect(() => {
-    loadPortalData()
-  }, [loadPortalData])
+    let isMounted = true
+
+    async function initPortal() {
+      try {
+        const res = await getMyTeamPortalData()
+        if (isMounted) applyPortalResult(res)
+      } catch (err) {
+        console.error('[PlayerTeamPortalPage] initPortal exception:', err)
+        if (isMounted) {
+          setLoadError('Failed to load squad portal. Please check your connection and retry.')
+        }
+      } finally {
+        if (isMounted) setIsLoading(false)
+      }
+    }
+
+    initPortal()
+    return () => {
+      isMounted = false
+    }
+  }, [applyPortalResult])
+
+  useEffect(() => {
+    if (!confirmModal.isOpen) return undefined
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }))
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [confirmModal.isOpen])
 
   // ==========================================================================
   // MUTATION HANDLERS (All strictly route through teamService.js)
@@ -111,19 +138,19 @@ export default function PlayerTeamPortalPage() {
 
   // 1. Team Created
   const handleTeamCreated = (res) => {
-    showSuccess('Free Fire squad created successfully!')
+    showSuccess(res?.message || 'Free Fire squad created successfully!')
     loadPortalData()
   }
 
   // 2. Team Settings Updated
   const handleTeamUpdated = (res) => {
-    showSuccess('Squad settings updated successfully!')
+    showSuccess(res?.message || 'Squad settings updated successfully!')
     loadPortalData()
   }
 
   // 3. Member Invited
   const handleInviteDispatched = (res) => {
-    showSuccess('Squad invitation dispatched successfully!')
+    showSuccess(res?.message || 'Squad invitation dispatched successfully!')
     loadPortalData()
   }
 
@@ -297,7 +324,7 @@ export default function PlayerTeamPortalPage() {
   // ==========================================================================
   if (isLoading) {
     return (
-      <div className="bg-[#000000] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
+      <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
         <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 animate-pulse">
           {/* Breadcrumb Skeleton */}
           <div className="h-6 w-48 bg-[#18181B] rounded-none" />
@@ -320,31 +347,38 @@ export default function PlayerTeamPortalPage() {
   const defaultUid = profile?.game_uid || user?.user_metadata?.game_uid || ''
 
   return (
-    <div className="bg-[#000000] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
+    <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
       <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 sm:space-y-7">
         {/* ==================================================================== */}
         {/* 1. BREADCRUMBS & SECTION TITLE                                       */}
         {/* ==================================================================== */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#A1A1AA]">
-            <Link to="/profile" className="hover:text-white transition-colors flex items-center gap-1">
+            <Link
+              to="/profile"
+              className="min-h-[44px] inline-flex items-center gap-1.5 hover:text-[#FFB900] transition-colors font-semibold uppercase tracking-wider"
+            >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Profile</span>
             </Link>
-            <ChevronRight className="w-3 h-3 text-[#27272A]" />
-            <span className="text-[#FFB900] font-headline font-semibold">Squad Management</span>
+            <ChevronRight className="w-3 h-3 text-[#52525B]" />
+            <span className="text-[#FFB900] font-['Barlow_Condensed',sans-serif] font-black uppercase tracking-[0.06em] text-sm">
+              Squad Management
+            </span>
           </nav>
 
           <button
             type="button"
             onClick={loadPortalData}
             aria-label="Refresh squad data"
-            className="min-h-[38px] px-3 py-1.5 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-white hover:border-[#FFB900]/40 text-xs font-headline font-semibold flex items-center gap-1.5 transition-colors"
+            className="min-h-[44px] px-3.5 py-2 rounded-none bg-[#111215] border border-[#27272A] text-[#e5e2e3] hover:text-white hover:border-[#FFB900]/50 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 text-[#FFB900]" />
-            <span className="hidden sm:inline">Refresh Data</span>
+            <span>Refresh</span>
           </button>
         </div>
+
+        <PlayerHubNav />
 
         {/* ==================================================================== */}
         {/* 2. ERROR BANNERS                                                     */}
@@ -352,10 +386,10 @@ export default function PlayerTeamPortalPage() {
         {loadError && (
           <div
             role="alert"
-            className="p-4 rounded-none bg-red-950/40 border border-red-500/40 text-red-200 text-xs flex items-start justify-between gap-3 animate-fadeIn"
+            className="p-4 rounded-none bg-[#EF4444]/10 border border-[#EF4444]/40 text-red-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn"
           >
             <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
               <div>
                 <strong className="font-bold text-white block">Connection Notice</strong>
                 <span>{loadError}</span>
@@ -364,7 +398,7 @@ export default function PlayerTeamPortalPage() {
             <button
               type="button"
               onClick={loadPortalData}
-              className="px-3 py-1 bg-red-900/60 hover:bg-red-800 text-white rounded-none text-xs font-headline font-bold uppercase transition-colors shrink-0"
+              className="min-h-[44px] px-4 py-2 bg-[#EF4444] hover:bg-[#dc2626] text-white rounded-none text-xs font-headline font-bold uppercase transition-colors shrink-0 cursor-pointer"
             >
               Retry
             </button>
@@ -374,17 +408,17 @@ export default function PlayerTeamPortalPage() {
         {globalError && (
           <div
             role="alert"
-            className="p-3.5 rounded-none bg-red-950/40 border border-red-500/40 text-red-200 text-xs flex items-center justify-between gap-3 animate-fadeIn"
+            className="p-3.5 rounded-none bg-[#EF4444]/10 border border-[#EF4444]/40 text-red-200 text-xs flex items-center justify-between gap-3 animate-fadeIn"
           >
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-              <span>{globalError}</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-[#EF4444] shrink-0" />
+              <span className="break-words">{globalError}</span>
             </div>
             <button
               type="button"
               onClick={() => setGlobalError(null)}
               aria-label="Dismiss error"
-              className="text-red-400 hover:text-white"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-[#EF4444] hover:text-white shrink-0 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -401,10 +435,10 @@ export default function PlayerTeamPortalPage() {
           <div className="space-y-8">
             <section
               aria-label="No Squad State"
-              className="relative rounded-none bg-[#111215] border border-[#27272A] p-6 sm:p-10 text-center space-y-5  overflow-hidden"
+              className="relative rounded-none bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] p-6 sm:p-10 text-center space-y-5 overflow-hidden"
             >
               <div
-                className="absolute inset-0 pointer-events-none opacity-20"
+                className="absolute inset-0 pointer-events-none opacity-15"
                 style={{
                   backgroundImage: 'radial-gradient(#FFB900 1px, transparent 1px)',
                   backgroundSize: '24px 24px',
@@ -413,12 +447,12 @@ export default function PlayerTeamPortalPage() {
               <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-64 h-32 bg-[#FFB900]/10 rounded-none blur-3xl pointer-events-none" />
 
               <div className="relative z-10 max-w-md mx-auto space-y-4">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-none bg-[#18181B] border-2 border-[#FFB900]/40  flex items-center justify-center mx-auto text-[#FFB900]">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-none bg-[#18181B] border-2 border-[#FFB900]/50 flex items-center justify-center mx-auto text-[#FFB900]">
                   <Shield className="w-8 h-8 sm:w-10 sm:h-10" />
                 </div>
 
                 <div className="space-y-1.5">
-                  <h1 className="text-xl sm:text-2xl md:text-3xl font-headline font-bold text-white tracking-wide">
+                  <h1 className="text-xl sm:text-2xl md:text-3xl font-['Barlow_Condensed',sans-serif] font-black uppercase text-white tracking-[0.04em]">
                     You Are Not Part of a Squad Yet
                   </h1>
                   <p className="text-xs sm:text-sm text-[#A1A1AA] font-body leading-relaxed">
@@ -430,7 +464,7 @@ export default function PlayerTeamPortalPage() {
                   <button
                     type="button"
                     onClick={() => setIsCreateOpen(true)}
-                    className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#FFB900] text-[#000000] hover:bg-[#FFC933] text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all  active:scale-[0.99]"
+                    className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#FFB900] text-[#000000] hover:bg-[#FFC933] text-xs font-headline font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Free Fire Squad</span>
@@ -524,43 +558,49 @@ export default function PlayerTeamPortalPage() {
             aria-modal="true"
             aria-labelledby="confirm-modal-title"
             className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fadeIn"
+            onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
           >
             <div
-              className="relative w-full max-w-md bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6  space-y-4"
+              className={`relative w-full max-w-md bg-[#111215] border border-[#27272A] border-t-2 rounded-none p-5 sm:p-6 space-y-4 shadow-2xl ${
+                confirmModal.isDanger ? 'border-t-[#EF4444]' : 'border-t-[#FFB900]'
+              }`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start gap-3">
                 <div
                   className={`w-10 h-10 rounded-none flex items-center justify-center shrink-0 ${
                     confirmModal.isDanger
-                      ? 'bg-red-500/10 border border-red-500/30 text-red-400'
-                      : 'bg-amber-400/10 border border-amber-400/30 text-amber-400'
+                      ? 'bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444]'
+                      : 'bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900]'
                   }`}
                 >
                   <AlertCircle className="w-5 h-5" />
                 </div>
-                <div className="space-y-1">
-                  <h3 id="confirm-modal-title" className="font-headline font-bold text-white text-base">
+                <div className="space-y-1 min-w-0">
+                  <h3
+                    id="confirm-modal-title"
+                    className="font-['Barlow_Condensed',sans-serif] font-black uppercase tracking-[0.04em] text-white text-lg"
+                  >
                     {confirmModal.title}
                   </h3>
                   <p className="text-xs text-[#A1A1AA] font-body leading-relaxed">{confirmModal.message}</p>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-[#27272A]">
                 <button
                   type="button"
                   onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
-                  className="min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-white text-xs font-headline font-semibold uppercase"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-[#e5e2e3] hover:text-white hover:bg-[#27272A] text-xs font-headline font-semibold uppercase cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={confirmModal.onConfirm}
-                  className={`min-h-[44px] px-5 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all shadow-sm ${
+                  className={`w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-none text-xs font-headline font-black uppercase transition-all shadow-sm cursor-pointer ${
                     confirmModal.isDanger
-                      ? 'bg-red-600 hover:bg-red-500 text-white'
+                      ? 'bg-[#EF4444] hover:bg-[#dc2626] text-white'
                       : 'bg-[#FFB900] hover:bg-[#FFC933] text-[#000000]'
                   }`}
                 >

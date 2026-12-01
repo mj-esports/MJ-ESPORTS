@@ -4,6 +4,15 @@ import { useAuth } from '../contexts/AuthContext'
 import { useTournaments } from '../contexts/TournamentContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import {
+  createEmptyHydratedHistory,
+  hydratePlayerCompetitiveHistory,
+  classifyUserTournaments,
+  resolveAuthoritativeTournamentResult,
+  getPlayerTeamFromTournament,
+} from '../services/playerStatsService'
+import TrophyDetailsModal from '../components/profile/TrophyDetailsModal'
+import PlayerHubNav from '../components/profile/PlayerHubNav'
+import {
   Trophy,
   ArrowLeft,
   Award,
@@ -14,7 +23,6 @@ import {
   Unlock,
   Crosshair,
   Timer,
-  CheckCircle2,
   Copy,
   Check,
   AlertCircle,
@@ -28,15 +36,13 @@ export default function AchievementsPage() {
 
   const [filterTab, setFilterTab] = useState('ALL') // 'ALL' | 'UNLOCKED' | 'LOCKED'
   const [copiedUid, setCopiedUid] = useState(false)
+  const [selectedAchievement, setSelectedAchievement] = useState(null)
 
   // 1. Authoritative Verification Status (public.profiles.verification_status)
-  const [isVerified, setIsVerified] = useState(false)
+  const [verifiedState, setVerifiedState] = useState({ userId: null, isVerified: false })
 
   useEffect(() => {
-    if (!user?.id) {
-      setIsVerified(false)
-      return
-    }
+    if (!user?.id) return
 
     let isMounted = true
 
@@ -45,7 +51,10 @@ export default function AchievementsPage() {
         const metaStatus = user?.user_metadata?.verification_status
         const profStatus = profile?.verification_status
         if (isMounted) {
-          setIsVerified(metaStatus === 'Verified' || profStatus === 'Verified')
+          setVerifiedState({
+            userId: user.id,
+            isVerified: metaStatus === 'Verified' || profStatus === 'Verified',
+          })
         }
         return
       }
@@ -59,17 +68,20 @@ export default function AchievementsPage() {
 
         if (isMounted) {
           if (!error && data?.verification_status === 'Verified') {
-            setIsVerified(true)
+            setVerifiedState({ userId: user.id, isVerified: true })
           } else if (profile?.verification_status === 'Verified') {
-            setIsVerified(true)
+            setVerifiedState({ userId: user.id, isVerified: true })
           } else {
-            setIsVerified(false)
+            setVerifiedState({ userId: user.id, isVerified: false })
           }
         }
       } catch (err) {
         console.warn('[AchievementsPage verification check warn]:', err)
         if (isMounted) {
-          setIsVerified(profile?.verification_status === 'Verified')
+          setVerifiedState({
+            userId: user.id,
+            isVerified: profile?.verification_status === 'Verified',
+          })
         }
       }
     }
@@ -79,7 +91,14 @@ export default function AchievementsPage() {
     return () => {
       isMounted = false
     }
-  }, [user?.id, profile?.verification_status])
+  }, [user?.id, user?.user_metadata?.verification_status, profile?.verification_status])
+
+  const isVerified = Boolean(
+    user?.id &&
+    (verifiedState.userId === user.id
+      ? verifiedState.isVerified
+      : profile?.verification_status === 'Verified')
+  )
 
   // 2. Player Identity (Strictly Free Fire India only)
   const meta = user?.user_metadata || {}
@@ -98,13 +117,61 @@ export default function AchievementsPage() {
     setTimeout(() => setCopiedUid(false), 2000)
   }
 
-  // 3. User Registered & Completed Tournaments
-  const userRegistrations = useMemo(() => {
-    if (!Array.isArray(tournaments) || !user) return []
-    return tournaments.filter((t) =>
-      isUserRegistered(t.id, user.email || user.id || meta.username)
-    )
-  }, [tournaments, isUserRegistered, user, meta.username])
+  // 3. Hydrate Authoritative Registrations, Match Slot Results & Completed Teams Fallback
+  // Explicitly pass no-op stubs so Achievements stays strictly isolated from payment/financial lookups.
+  const [hydratedState, setHydratedState] = useState(() => createEmptyHydratedHistory())
+
+  useEffect(() => {
+    if (!user?.id || tournamentsLoading) return
+
+    let isMounted = true
+
+    async function loadHydratedTelemetry() {
+      try {
+        const hydrated = await hydratePlayerCompetitiveHistory({
+          userId: user.id,
+          user,
+          freeFireUid,
+          tournaments,
+          isUserRegistered,
+          fetchPrizeCreditsFn: async () => [],
+          fetchRefundsFn: async () => [],
+        })
+
+        if (isMounted) {
+          setHydratedState(hydrated)
+        }
+      } catch (err) {
+        console.warn('[AchievementsPage loadHydratedTelemetry exception]:', err)
+        if (isMounted) {
+          setHydratedState(createEmptyHydratedHistory(user.id))
+        }
+      }
+    }
+
+    loadHydratedTelemetry()
+
+    return () => {
+      isMounted = false
+    }
+  }, [user, freeFireUid, tournaments, isUserRegistered, tournamentsLoading])
+
+  const hydratedHistory = useMemo(
+    () => (user?.id && hydratedState.userId === user.id ? hydratedState : createEmptyHydratedHistory()),
+    [user, hydratedState]
+  )
+  const isHydrating = Boolean(user?.id && !tournamentsLoading && hydratedState.userId !== user.id)
+
+  // 4. User Registered & Completed Tournaments
+  const classifiedTournaments = useMemo(() => {
+    return classifyUserTournaments(tournaments, {
+      isUserRegistered: (id) => isUserRegistered(id, user?.email || user?.id || meta.username),
+      user,
+      registrationTournamentIds: hydratedHistory.registrationTournamentIds,
+    })
+  }, [tournaments, isUserRegistered, user, meta.username, hydratedHistory.registrationTournamentIds])
+
+  const userRegistrations = classifiedTournaments.all
 
   const completedTournaments = useMemo(() => {
     return userRegistrations.filter((t) => t.status === 'Completed')
@@ -112,67 +179,115 @@ export default function AchievementsPage() {
 
   const completedTournamentsCount = completedTournaments.length
 
-  // Helper to resolve player's team in tournament results
-  const getPlayerTeam = useCallback((tournament) => {
-    const teams = Array.isArray(tournament.teams_list)
-      ? tournament.teams_list
-      : Array.isArray(tournament.teamsList)
-      ? tournament.teamsList
-      : []
-    return teams.find(
-      (team) =>
-        (user?.id && team.userId && String(team.userId) === String(user.id)) ||
-        (user?.email && team.captain?.toLowerCase() === user.email.toLowerCase()) ||
-        (user?.email && team.email?.toLowerCase() === user.email.toLowerCase()) ||
-        (freeFireUid && team.freeFireUid && String(team.freeFireUid) === String(freeFireUid))
-    )
-  }, [user, freeFireUid])
+  // Helper to resolve player's team in tournament results fallback
+  const getPlayerTeam = useCallback(
+    (tournament) => getPlayerTeamFromTournament(tournament, { user, freeFireUid }),
+    [user, freeFireUid]
+  )
+
+  const resolvedResultByTournamentId = useMemo(() => {
+    const map = new Map()
+    completedTournaments.forEach((t) => {
+      const resolved = resolveAuthoritativeTournamentResult(t, {
+        ...hydratedHistory,
+        user,
+        freeFireUid,
+      })
+
+      if (resolved.source === 'none') {
+        const myTeam = getPlayerTeam(t)
+        if (myTeam) {
+          const fallbackRank =
+            myTeam.rank === 1 || myTeam.position === 1
+              ? 1
+              : myTeam.rank === 1 || myTeam.rank === 2 || myTeam.rank === 3
+                ? Number(myTeam.rank)
+                : Number(myTeam.rank || myTeam.position || 0) || null
+          map.set(String(t.id), {
+            ...resolved,
+            source: 'teams_list',
+            rank: fallbackRank,
+            kills: Number(myTeam?.kills || myTeam?.finishes || 0),
+            fallbackTeam: myTeam,
+          })
+          return
+        }
+      }
+
+      map.set(String(t.id), resolved)
+    })
+    return map
+  }, [completedTournaments, hydratedHistory, user, freeFireUid, getPlayerTeam])
 
   // Authoritative Telemetry Calculations
   const championshipsCount = useMemo(() => {
     return completedTournaments.filter((t) => {
+      const resolved = resolvedResultByTournamentId.get(String(t.id))
+      if (resolved && resolved.source !== 'none') {
+        return resolved.rank === 1
+      }
       const myTeam = getPlayerTeam(t)
       return myTeam && (myTeam.rank === 1 || myTeam.position === 1)
     }).length
-  }, [completedTournaments, getPlayerTeam])
+  }, [completedTournaments, resolvedResultByTournamentId, getPlayerTeam])
 
   const podiumFinishesCount = useMemo(() => {
     return completedTournaments.filter((t) => {
+      const resolved = resolvedResultByTournamentId.get(String(t.id))
+      if (resolved && resolved.source !== 'none') {
+        return resolved.rank === 1 || resolved.rank === 2 || resolved.rank === 3
+      }
       const myTeam = getPlayerTeam(t)
-      return myTeam && (myTeam.rank === 1 || myTeam.rank === 2 || myTeam.rank === 3 ||
-                         myTeam.position === 1 || myTeam.position === 2 || myTeam.position === 3)
+      return (
+        myTeam &&
+        (myTeam.rank === 1 ||
+          myTeam.rank === 2 ||
+          myTeam.rank === 3 ||
+          myTeam.position === 1 ||
+          myTeam.position === 2 ||
+          myTeam.position === 3)
+      )
     }).length
-  }, [completedTournaments, getPlayerTeam])
+  }, [completedTournaments, resolvedResultByTournamentId, getPlayerTeam])
 
   const totalKills = useMemo(() => {
     return completedTournaments.reduce((acc, t) => {
+      const resolved = resolvedResultByTournamentId.get(String(t.id))
+      if (resolved && resolved.source !== 'none') {
+        return acc + Math.max(0, Number(resolved.kills || 0))
+      }
       const myTeam = getPlayerTeam(t)
       return acc + Number(myTeam?.kills || myTeam?.finishes || 0)
     }, 0)
-  }, [completedTournaments, getPlayerTeam])
+  }, [completedTournaments, resolvedResultByTournamentId, getPlayerTeam])
 
   const highestTournamentKills = useMemo(() => {
     return completedTournaments.reduce((max, t) => {
-      const myTeam = getPlayerTeam(t)
-      const kills = Number(myTeam?.kills || myTeam?.finishes || 0)
+      const resolved = resolvedResultByTournamentId.get(String(t.id))
+      const myTeam = resolved?.fallbackTeam || getPlayerTeam(t)
+      const kills =
+        resolved && resolved.source !== 'none'
+          ? Math.max(0, Number(resolved.kills || 0))
+          : Number(myTeam?.kills || myTeam?.finishes || 0)
       return kills > max ? kills : max
     }, 0)
-  }, [completedTournaments, getPlayerTeam])
+  }, [completedTournaments, resolvedResultByTournamentId, getPlayerTeam])
 
   const hasSquadRegistration = useMemo(() => {
     return userRegistrations.some((t) => {
       const fmt = (t.format || t.mode || '').toLowerCase()
-      return fmt.includes('squad') || t.teamSize === 4
+      return fmt.includes('squad') || t.teamSize === 4 || t.team_size === 4
     })
   }, [userRegistrations])
 
-  // 4. Derived Achievements Calculation (6 defined achievements evaluated from authoritative tournament & result data)
+  // 5. Derived Achievements Calculation (6 defined achievements evaluated from authoritative tournament & result data)
   const achievements = useMemo(() => {
     return [
       {
         id: 'first-blood',
         title: 'First Blood',
         description: 'Confirm your first registered match kill in a tournament lobby.',
+        criteriaLabel: 'Reach at least 1 confirmed elimination in completed Free Fire India tournaments.',
         icon: Crosshair,
         color: 'text-[#FF8C00] border-[#FF8C00]/30 bg-[#FF8C00]/10',
         unlocked: totalKills >= 1,
@@ -185,6 +300,7 @@ export default function AchievementsPage() {
         id: 'winner-winner',
         title: 'Booyah Champion',
         description: 'Win a Free Fire India tournament.',
+        criteriaLabel: 'Finish Rank #1 in at least 1 completed Free Fire India tournament.',
         icon: Trophy,
         color: 'text-[#FFB900] border-[#FFB900]/30 bg-[#FFB900]/10',
         unlocked: championshipsCount >= 1,
@@ -197,6 +313,7 @@ export default function AchievementsPage() {
         id: 'survivalist',
         title: 'Survivalist',
         description: 'Complete your first Free Fire India tournament.',
+        criteriaLabel: 'Play and finish 1 completed Free Fire India tournament.',
         icon: Timer,
         color: 'text-[#10B981] border-[#10B981]/30 bg-[#10B981]/10',
         unlocked: completedTournamentsCount >= 1,
@@ -209,6 +326,7 @@ export default function AchievementsPage() {
         id: 'fair-play',
         title: 'Veteran Competitor',
         description: 'Complete 5 Free Fire India tournaments.',
+        criteriaLabel: 'Finish 5 completed Free Fire India tournaments.',
         icon: ShieldCheck,
         color: 'text-[#FFB900] border-[#FFB900]/30 bg-[#FFB900]/10',
         unlocked: completedTournamentsCount >= 5,
@@ -221,6 +339,7 @@ export default function AchievementsPage() {
         id: 'squad-goals',
         title: 'Squad Goals',
         description: 'Register and play a match with a full roster of 4 teammates.',
+        criteriaLabel: 'Register in a Squad-format Free Fire India tournament.',
         icon: Zap,
         color: 'text-[#a855f7] border-[#a855f7]/30 bg-[#a855f7]/10',
         unlocked: hasSquadRegistration,
@@ -233,6 +352,7 @@ export default function AchievementsPage() {
         id: 'mvp-fragger',
         title: 'MVP Fragger',
         description: 'Achieve the highest total kills in a single tournament event.',
+        criteriaLabel: 'Record 10 or more confirmed kills in a single completed Free Fire India tournament.',
         icon: Target,
         color: 'text-[#ec4899] border-[#ec4899]/30 bg-[#ec4899]/10',
         unlocked: highestTournamentKills >= 10,
@@ -271,9 +391,9 @@ export default function AchievementsPage() {
   }, [achievements, filterTab])
 
   // Loading State Skeleton
-  if (authLoading || tournamentsLoading) {
+  if (authLoading || tournamentsLoading || isHydrating) {
     return (
-      <div className="bg-[#000000] text-white min-h-screen pb-24 antialiased font-mono">
+      <div className="bg-[#090909] text-white min-h-screen pb-24 antialiased font-mono">
         <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
           <div className="h-6 w-36 bg-[#18181B] rounded-none animate-pulse" />
           <div className="h-28 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
@@ -295,7 +415,7 @@ export default function AchievementsPage() {
   // Error State fallback if tournaments data failed to load
   if (!Array.isArray(tournaments)) {
     return (
-      <div className="bg-[#000000] text-white min-h-screen pb-24 antialiased font-mono flex items-center justify-center p-4">
+      <div className="bg-[#090909] text-white min-h-screen pb-24 antialiased font-mono flex items-center justify-center p-4">
         <div className="max-w-md w-full text-center p-8 bg-[#111215] border border-[#EF4444]/30 rounded-none space-y-4">
           <AlertCircle className="w-10 h-10 text-[#EF4444] mx-auto" />
           <h2 className="text-sm font-bold uppercase tracking-wider text-white">
@@ -306,7 +426,7 @@ export default function AchievementsPage() {
           </p>
           <Link
             to="/profile"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:bg-[#18181B] transition-all"
+            className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:border-[#FFB900]/40 transition-all"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Profile</span>
@@ -317,35 +437,37 @@ export default function AchievementsPage() {
   }
 
   return (
-    <div className="bg-[#000000] text-white min-h-screen pb-24 antialiased font-mono selection:bg-[#FFB900]/20 selection:text-[#FFB900]">
+    <div className="bg-[#090909] text-white min-h-screen pb-24 antialiased font-mono selection:bg-[#FFB900]/20 selection:text-[#FFB900]">
       <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
 
         {/* ================================================== */}
         {/* 1. TOP NAVIGATION & BREADCRUMB                     */}
         {/* ================================================== */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
           <Link
             to="/profile"
-            className="inline-flex items-center gap-2 text-xs font-bold text-[#A1A1AA] hover:text-[#FFB900] uppercase tracking-wider transition-colors group"
+            className="inline-flex min-h-[44px] items-center gap-2 text-xs font-bold text-[#A1A1AA] hover:text-[#FFB900] uppercase tracking-wider transition-colors group"
           >
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
             <span>Return to Profile</span>
           </Link>
 
-          <span className="px-2 py-0.5 rounded-none text-[10px] font-extrabold uppercase tracking-widest bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/20">
+          <span className="px-2.5 py-1 rounded-none text-[10px] font-extrabold uppercase tracking-widest bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/20">
             FREE FIRE INDIA
           </span>
         </div>
+
+        <PlayerHubNav />
 
         {/* ================================================== */}
         {/* 2. PLAYER IDENTITY & PAGE TITLE HEADER             */}
         {/* ================================================== */}
         <header
           aria-label="Trophy Cabinet Header"
-          className="p-5 rounded-none bg-[#111215] border border-[#27272A] relative overflow-hidden "
+          className="p-4 sm:p-5 rounded-none bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] relative overflow-hidden"
         >
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
+            <div className="flex items-center gap-3.5 min-w-0">
               <div className="relative w-12 h-12 rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-center overflow-hidden shrink-0">
                 <img
                   src={avatarUrl}
@@ -354,48 +476,50 @@ export default function AchievementsPage() {
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="font-sans font-black text-lg sm:text-xl text-white tracking-wide uppercase">
+                  <h1 className="font-['Barlow_Condensed',sans-serif] font-black text-xl sm:text-2xl text-white tracking-[0.04em] uppercase leading-none">
                     TROPHY CABINET
                   </h1>
                   {isVerified && (
                     <span
                       title="Authoritatively Verified Player"
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30"
                     >
-                      <ShieldCheck className="w-3 h-3 text-[#FFB900]" />
+                      <ShieldCheck className="w-3 h-3 text-[#10B981]" />
                       <span>VERIFIED</span>
                     </span>
                   )}
                 </div>
 
-                <p className="text-[11px] font-mono uppercase tracking-widest text-[#A1A1AA]">
-                  ACHIEVEMENTS & COMPETITIVE MILESTONES
+                <p className="text-[11px] font-mono uppercase tracking-widest text-[#A1A1AA] truncate">
+                  ACHIEVEMENTS &amp; COMPETITIVE MILESTONES
                 </p>
               </div>
             </div>
 
             {/* Free Fire India Identity Pill */}
-            <div className="flex items-center gap-2 bg-[#18181B] border border-[#27272A] rounded-none px-3 py-2 text-xs shrink-0">
-              <div className="w-2 h-2 rounded-none bg-[#FFB900] " />
-              <div className="flex flex-col">
-                <span className="text-[9px] text-[#A1A1AA] uppercase font-bold tracking-wider">
-                  FF INDIA UID
-                </span>
-                <span className="text-white font-bold font-mono tracking-wider">
-                  {freeFireUid || 'Not Linked'}
-                </span>
+            <div className="flex items-center justify-between sm:justify-start gap-2 bg-[#18181B] border border-[#27272A] rounded-none px-3 py-1.5 text-xs shrink-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-2 h-2 rounded-none bg-[#FFB900] shrink-0" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[9px] text-[#A1A1AA] uppercase font-bold tracking-wider">
+                    FF INDIA UID
+                  </span>
+                  <span className="text-white font-bold font-mono tracking-wider tabular-nums truncate">
+                    {freeFireUid || 'Not Linked'}
+                  </span>
+                </div>
               </div>
               {freeFireUid && (
                 <button
                   type="button"
                   onClick={handleCopyUid}
                   title="Copy Free Fire India UID"
-                  className="ml-1 p-1 hover:text-[#FFB900] text-[#A1A1AA] transition-colors cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center hover:text-[#FFB900] text-[#A1A1AA] transition-colors cursor-pointer shrink-0"
                   aria-label="Copy UID"
                 >
-                  {copiedUid ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedUid ? <Check className="w-4 h-4 text-[#10B981]" /> : <Copy className="w-4 h-4" />}
                 </button>
               )}
             </div>
@@ -413,9 +537,9 @@ export default function AchievementsPage() {
           <div className="p-3 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] relative overflow-hidden group hover:border-[#FFB900]/30 transition-all">
             <div className="flex items-center justify-between text-[#A1A1AA] text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1">
               <span>UNLOCKED TROPHIES</span>
-              <Award className="w-3.5 h-3.5 text-[#FFB900]" />
+              <Award className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
             </div>
-            <div className="font-sans font-black text-base sm:text-xl text-[#FFB900] tracking-tight">
+            <div className="font-sans font-black text-base sm:text-xl text-[#FFB900] tracking-tight tabular-nums">
               {unlockedCount} <span className="text-xs text-[#A1A1AA] font-mono">/ {totalDefined}</span>
             </div>
             <div className="text-[9px] text-[#A1A1AA] font-mono mt-0.5 truncate">
@@ -427,9 +551,9 @@ export default function AchievementsPage() {
           <div className="p-3 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] relative overflow-hidden group hover:border-[#FFB900]/30 transition-all">
             <div className="flex items-center justify-between text-[#A1A1AA] text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1">
               <span>COMPLETION</span>
-              <Sparkles className="w-3.5 h-3.5 text-[#FFB900]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
             </div>
-            <div className="font-sans font-black text-base sm:text-xl text-[#FFB900] tracking-tight">
+            <div className="font-sans font-black text-base sm:text-xl text-[#FFB900] tracking-tight tabular-nums">
               {completionPercent}%
             </div>
             <div className="text-[9px] text-[#A1A1AA] font-mono mt-0.5 truncate">
@@ -441,9 +565,9 @@ export default function AchievementsPage() {
           <div className="p-3 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] relative overflow-hidden group hover:border-[#FFB900]/30 transition-all">
             <div className="flex items-center justify-between text-[#A1A1AA] text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1">
               <span>CHAMPIONSHIPS</span>
-              <Trophy className="w-3.5 h-3.5 text-[#FFB900]" />
+              <Trophy className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
             </div>
-            <div className="font-sans font-black text-base sm:text-xl text-white tracking-tight">
+            <div className="font-sans font-black text-base sm:text-xl text-white tracking-tight tabular-nums">
               {championshipsCount}
             </div>
             <div className="text-[9px] text-[#A1A1AA] font-mono mt-0.5 truncate">
@@ -455,9 +579,9 @@ export default function AchievementsPage() {
           <div className="p-3 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] relative overflow-hidden group hover:border-[#FF8C00]/30 transition-all">
             <div className="flex items-center justify-between text-[#A1A1AA] text-[10px] sm:text-[11px] uppercase font-bold tracking-wider mb-1">
               <span>PODIUM FINISHES</span>
-              <Trophy className="w-3.5 h-3.5 text-[#FF8C00]" />
+              <Trophy className="w-3.5 h-3.5 text-[#FF8C00] shrink-0" />
             </div>
-            <div className="font-sans font-black text-base sm:text-xl text-[#FF8C00] tracking-tight">
+            <div className="font-sans font-black text-base sm:text-xl text-[#FF8C00] tracking-tight tabular-nums">
               {podiumFinishesCount}
             </div>
             <div className="text-[9px] text-[#A1A1AA] font-mono mt-0.5 truncate">
@@ -478,17 +602,21 @@ export default function AchievementsPage() {
           </div>
 
           {latestUnlockedCrown ? (
-            <div className="p-4 rounded-none bg-[#111215] border border-[#FFB900]/30  flex items-center justify-between gap-4 flex-wrap">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/40 flex items-center justify-center text-[#FFB900] shrink-0 ">
+            <button
+              type="button"
+              onClick={() => setSelectedAchievement(latestUnlockedCrown)}
+              className="w-full min-h-[44px] text-left p-4 rounded-none bg-[#111215] border border-[#FFB900]/30 hover:border-[#FFB900]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FFB900]"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-12 h-12 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/40 flex items-center justify-center text-[#FFB900] shrink-0">
                   <latestUnlockedCrown.icon className="w-6 h-6" />
                 </div>
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-sm text-white uppercase tracking-wide">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-['Barlow_Condensed',sans-serif] font-black text-base sm:text-lg text-white uppercase tracking-[0.04em]">
                       {latestUnlockedCrown.title}
                     </h3>
-                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none text-[9px] font-bold bg-[#FFB900]/15 text-[#FFB900] border border-[#FFB900]/30 uppercase">
+                    <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-none text-[9px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30 uppercase">
                       <Unlock className="w-2.5 h-2.5" />
                       <span>Unlocked</span>
                     </span>
@@ -499,12 +627,16 @@ export default function AchievementsPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="px-2.5 py-1 rounded-none text-xs font-black font-mono bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30">
+              <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <span className="px-2.5 py-1 rounded-none text-xs font-black font-mono bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30 tabular-nums">
                   +{latestUnlockedCrown.points} XP
                 </span>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#FFB900]">
+                  <span>Inspect</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </span>
               </div>
-            </div>
+            </button>
           ) : (
             <div className="p-5 text-center rounded-none bg-[#111215] border border-[#27272A] space-y-1.5">
               <Award className="w-8 h-8 text-[#71717A] mx-auto" />
@@ -521,43 +653,49 @@ export default function AchievementsPage() {
         {/* ================================================== */}
         {/* 5. FILTER TABS (ALL | UNLOCKED | LOCKED)           */}
         {/* ================================================== */}
-        <div className="flex items-center justify-start bg-[#111215] p-1 rounded-none border border-[#27272A] text-xs font-bold w-fit">
-          <button
-            role="tab"
-            aria-selected={filterTab === 'ALL'}
-            onClick={() => setFilterTab('ALL')}
-            className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer uppercase tracking-wider ${
-              filterTab === 'ALL'
-                ? 'bg-[#FFB900] text-black font-extrabold '
-                : 'text-[#A1A1AA] hover:text-white'
-            }`}
+        <div className="overflow-x-auto scrollbar-none max-w-full">
+          <div
+            role="tablist"
+            aria-label="Filter Achievements"
+            className="inline-flex items-center justify-start bg-[#111215] p-1 rounded-none border border-[#27272A] text-xs font-bold min-w-max"
           >
-            All ({totalDefined})
-          </button>
-          <button
-            role="tab"
-            aria-selected={filterTab === 'UNLOCKED'}
-            onClick={() => setFilterTab('UNLOCKED')}
-            className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer uppercase tracking-wider ${
-              filterTab === 'UNLOCKED'
-                ? 'bg-[#FFB900] text-black font-extrabold '
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterTab === 'ALL'}
+              onClick={() => setFilterTab('ALL')}
+              className={`min-h-[44px] px-3.5 py-2 rounded-none transition-all cursor-pointer uppercase tracking-wider whitespace-nowrap ${filterTab === 'ALL'
+                ? 'bg-[#FFB900] text-black font-extrabold'
                 : 'text-[#A1A1AA] hover:text-white'
-            }`}
-          >
-            Unlocked ({unlockedCount})
-          </button>
-          <button
-            role="tab"
-            aria-selected={filterTab === 'LOCKED'}
-            onClick={() => setFilterTab('LOCKED')}
-            className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer uppercase tracking-wider ${
-              filterTab === 'LOCKED'
-                ? 'bg-[#FFB900] text-black font-extrabold '
+                }`}
+            >
+              All ({totalDefined})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterTab === 'UNLOCKED'}
+              onClick={() => setFilterTab('UNLOCKED')}
+              className={`min-h-[44px] px-3.5 py-2 rounded-none transition-all cursor-pointer uppercase tracking-wider whitespace-nowrap ${filterTab === 'UNLOCKED'
+                ? 'bg-[#FFB900] text-black font-extrabold'
                 : 'text-[#A1A1AA] hover:text-white'
-            }`}
-          >
-            Locked ({lockedCount})
-          </button>
+                }`}
+            >
+              Unlocked ({unlockedCount})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={filterTab === 'LOCKED'}
+              onClick={() => setFilterTab('LOCKED')}
+              className={`min-h-[44px] px-3.5 py-2 rounded-none transition-all cursor-pointer uppercase tracking-wider whitespace-nowrap ${filterTab === 'LOCKED'
+                ? 'bg-[#FFB900] text-black font-extrabold'
+                : 'text-[#A1A1AA] hover:text-white'
+                }`}
+            >
+              Locked ({lockedCount})
+            </button>
+          </div>
         </div>
 
         {/* ================================================== */}
@@ -573,8 +711,8 @@ export default function AchievementsPage() {
               {filterTab === 'UNLOCKED'
                 ? 'NO UNLOCKED ACHIEVEMENTS'
                 : filterTab === 'LOCKED'
-                ? 'NO LOCKED ACHIEVEMENTS'
-                : 'NO TROPHIES YET'}
+                  ? 'NO LOCKED ACHIEVEMENTS'
+                  : 'NO TROPHIES YET'}
             </h2>
             <p className="text-xs text-[#A1A1AA] font-sans max-w-sm mx-auto">
               {filterTab === 'UNLOCKED'
@@ -586,7 +724,7 @@ export default function AchievementsPage() {
                 <button
                   type="button"
                   onClick={() => setFilterTab('ALL')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:bg-[#18181B] transition-all cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:border-[#FFB900]/40 transition-all cursor-pointer"
                 >
                   <span>View All Badges</span>
                 </button>
@@ -601,30 +739,35 @@ export default function AchievementsPage() {
             {filteredAchievements.map((badge) => {
               const Icon = badge.icon
               const isUnlocked = badge.unlocked
+              const progressPct = Math.min(
+                100,
+                Math.round((badge.progressCurrent / Math.max(1, badge.progressTarget)) * 100)
+              )
 
               return (
-                <article
+                <button
                   key={badge.id}
-                  className={`p-4 rounded-none border transition-all relative overflow-hidden flex flex-col justify-between min-h-[160px] font-mono ${
-                    isUnlocked
-                      ? 'bg-[#111215] border-[#27272A] hover:border-[#FFB900]/40 '
-                      : 'bg-[#000000] border-[#18181B] opacity-70'
-                  }`}
+                  type="button"
+                  onClick={() => setSelectedAchievement(badge)}
+                  aria-label={`Inspect ${badge.title} achievement`}
+                  className={`w-full min-h-[168px] text-left p-4 rounded-none border transition-all relative overflow-hidden flex flex-col justify-between font-mono cursor-pointer group focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FFB900] ${isUnlocked
+                    ? 'bg-[#111215] border-[#27272A] hover:border-[#FFB900]/50'
+                    : 'bg-[#0C0D10] border-[#1E1E24] hover:border-[#27272A] opacity-80 hover:opacity-100'
+                    }`}
                 >
-                  <div className="space-y-3">
+                  <div className="space-y-3 w-full">
                     {/* Top Row: Icon & Status Badge */}
-                    <div className="flex justify-between items-start">
+                    <div className="flex justify-between items-start gap-2">
                       <div
-                        className={`w-10 h-10 rounded-none border flex items-center justify-center ${
-                          isUnlocked
-                            ? badge.color
-                            : 'text-[#71717A] border-[#27272A] bg-[#18181B]'
-                        }`}
+                        className={`w-10 h-10 rounded-none border flex items-center justify-center shrink-0 ${isUnlocked
+                          ? badge.color
+                          : 'text-[#71717A] border-[#27272A] bg-[#18181B]'
+                          }`}
                       >
                         <Icon className="w-5 h-5" />
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {isUnlocked ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
                             <Unlock className="w-2.5 h-2.5" />
@@ -641,7 +784,10 @@ export default function AchievementsPage() {
 
                     {/* Middle: Title & Description */}
                     <div className="space-y-1">
-                      <h3 className={`text-xs sm:text-sm font-bold uppercase tracking-wide ${isUnlocked ? 'text-white' : 'text-[#A1A1AA]'}`}>
+                      <h3
+                        className={`font-['Barlow_Condensed',sans-serif] text-base sm:text-lg font-black uppercase tracking-[0.04em] leading-tight ${isUnlocked ? 'text-white' : 'text-[#A1A1AA]'
+                          }`}
+                      >
                         {badge.title}
                       </h3>
                       <p className="text-[11px] text-[#A1A1AA] leading-relaxed font-sans">
@@ -650,30 +796,48 @@ export default function AchievementsPage() {
                     </div>
                   </div>
 
-                  {/* Bottom: Progress & Points */}
-                  <div className="pt-3 border-t border-[#27272A]/60 flex items-center justify-between text-[10px] mt-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[#A1A1AA]">
-                        {badge.progressText}
-                      </span>
+                  {/* Bottom: Progress Bar & Points */}
+                  <div className="w-full pt-3 mt-3 border-t border-[#27272A]/60 space-y-2 text-[10px]">
+                    <div className="w-full h-1.5 bg-[#090909] border border-[#27272A] rounded-none overflow-hidden">
+                      <div
+                        className={`h-full rounded-none transition-all duration-300 ${isUnlocked ? 'bg-[#10B981]' : 'bg-[#FFB900]'
+                          }`}
+                        style={{ width: `${progressPct}%` }}
+                      />
                     </div>
 
-                    <span
-                      className={`font-black px-2 py-0.5 rounded-none font-mono ${
-                        isUnlocked
-                          ? 'bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30'
-                          : 'bg-[#18181B] text-[#A1A1AA] border border-[#27272A]'
-                      }`}
-                    >
-                      +{badge.points} XP
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#A1A1AA] tabular-nums">
+                        {badge.progressText}
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`font-black px-2 py-0.5 rounded-none font-mono tabular-nums ${isUnlocked
+                            ? 'bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30'
+                            : 'bg-[#18181B] text-[#A1A1AA] border border-[#27272A]'
+                            }`}
+                        >
+                          +{badge.points} XP
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[9.5px] font-bold uppercase tracking-wider text-[#71717A] group-hover:text-[#FFB900] transition-colors">
+                          <span>Inspect</span>
+                          <ChevronRight className="w-3 h-3" />
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </article>
+                </button>
               )
             })}
           </section>
         )}
 
+        <TrophyDetailsModal
+          isOpen={Boolean(selectedAchievement)}
+          achievement={selectedAchievement}
+          onClose={() => setSelectedAchievement(null)}
+        />
       </main>
     </div>
   )

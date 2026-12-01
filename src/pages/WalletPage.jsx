@@ -15,10 +15,12 @@ import {
   Clock,
   ArrowDownLeft,
   Zap,
-  Lock
+  Lock,
+  Activity,
 } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
+import PlayerHubNav from '../components/profile/PlayerHubNav'
 import {
   fetchUserWallet,
   fetchWalletLedger,
@@ -32,13 +34,24 @@ import {
   verifyWalletTopup,
 } from '../services/walletService'
 
+const LEDGER_FILTERS = [
+  { id: 'ALL', label: 'All' },
+  { id: 'CREDITS', label: 'Credits (+)' },
+  { id: 'DEBITS', label: 'Debits (−)' },
+  { id: 'DEPOSITS', label: 'Deposits' },
+  { id: 'WITHDRAWALS', label: 'Withdrawals' },
+  { id: 'ENTRY_FEES', label: 'Entry Fees' },
+  { id: 'PRIZES_REFUNDS', label: 'Prizes & Refunds' },
+]
+
 export default function WalletPage() {
   const { user } = useAuth()
   const { showSuccess, showError } = useToast()
 
-  // Navigation & Filter States
-  const [activeFilter, setActiveFilter] = useState('ALL') // 'ALL' | 'CREDITS' | 'DEBITS'
+  // Navigation & Filter States: supports 'ALL' | 'CREDITS' | 'DEBITS' + granular ledger views
+  const [activeFilter, setActiveFilter] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedTxId, setSelectedTxId] = useState(null)
 
   // Modal States
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false)
@@ -61,7 +74,7 @@ export default function WalletPage() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isPageLoading, setIsPageLoading] = useState(true)
   const [isSubmittingTopup, setIsSubmittingTopup] = useState(false)
-  const [topupStatus, setTopupStatus] = useState(null) // null | 'PROCESSING' | 'SUCCESS' | 'FAILED'
+  const [topupStatus, setTopupStatus] = useState(null) // null | 'PROCESSING' | 'AWAITING_PAYMENT' | 'FAILED'
   const [topupIdempotencyKey, setTopupIdempotencyKey] = useState(null)
   const [walletError, setWalletError] = useState(null)
   const [famgatewaySession, setFamgatewaySession] = useState(null)
@@ -71,7 +84,6 @@ export default function WalletPage() {
   const isPollingInProgressRef = useRef(false)
   const pollAttemptsRef = useRef(0)
 
-  // Derived active polling state
   const isPollingActive = Boolean(famgatewaySession?.orderId && isDepositModalOpen && !isPollingExpired)
 
   // Authoritative State: Balances, Ledger & Withdrawals
@@ -82,13 +94,9 @@ export default function WalletPage() {
   const [prizeEarnings, setPrizeEarnings] = useState(null)
   const [loadingPrizeEarnings, setLoadingPrizeEarnings] = useState(true)
 
-  // Authoritative balance from Phase 9.1 wallets table via pub-sub bus
-  const userWalletBalance = dbWalletBalance !== null ? dbWalletBalance : (getAuthoritativeWalletBalance() ?? 0.0)
+  const userWalletBalance =
+    dbWalletBalance !== null ? dbWalletBalance : (getAuthoritativeWalletBalance() ?? 0.0)
   const authoritativeBalance = Math.floor(Number(userWalletBalance || 0))
-
-  // Phase 9.4/9.5A: Top-up bounds: min ₹1, max ₹200 per transaction
-  // Note: The wallet has NO lifetime balance ceiling, but per-transaction top-up is capped at ₹200.
-  // Retain compatibility constants for edge validation:
   const maxAllowedTopup = Math.max(0, 200 - authoritativeBalance)
 
   // 1. Authoritative Data Synchronization
@@ -98,7 +106,6 @@ export default function WalletPage() {
     setWalletError(null)
 
     try {
-      // Fetch authoritative wallet balance, immutable ledger entries, and withdrawal requests concurrently
       const [walletRes, ledgerData, withdrawalsRes] = await Promise.all([
         fetchUserWallet(),
         fetchWalletLedger({ limit: 100, userId: user.id }),
@@ -115,7 +122,6 @@ export default function WalletPage() {
         setUserWithdrawals([])
       }
 
-      // Map immutable ledger rows to player-facing transaction records
       const mapped = (ledgerData || []).map((t) => {
         const isCredit = t.direction === 'CREDIT'
         const amt = isCredit ? Math.abs(Number(t.amount)) : -Math.abs(Number(t.amount))
@@ -172,7 +178,7 @@ export default function WalletPage() {
     }
   }, [user])
 
-  // 2. Fetch Authoritative Prize Earnings (strictly from wallet_ledger PRIZE_CREDIT + CREDIT)
+  // 2. Fetch Authoritative Prize Earnings strictly from PRIZE_CREDIT + CREDIT
   useEffect(() => {
     if (!user?.id) return
 
@@ -234,7 +240,6 @@ export default function WalletPage() {
   const handleDepositSubmit = async (e) => {
     e.preventDefault()
 
-    // Strict Whole-Rupee and per-transaction validation
     const trimmedAmount = (amountInput || '').toString().trim()
     const wholeRupeeRegex = /^\d+$/
     if (!trimmedAmount || !wholeRupeeRegex.test(trimmedAmount)) {
@@ -243,14 +248,12 @@ export default function WalletPage() {
     }
 
     const num = parseInt(trimmedAmount, 10)
-    // Bounds: 1 <= num <= 200 per transaction
     if (isNaN(num) || num < 1 || num > 200) {
       showError('Deposit amount must be a whole rupee amount between ₹1 and ₹200.', 'Invalid Amount')
       return
     }
 
-    // Retain compatibility guard
-    if ((authoritativeBalance + num) > 200) {
+    if (authoritativeBalance + num > 200) {
       showError(
         `Top-up rejected: wallet balance cannot exceed ₹200. Current balance: ₹${authoritativeBalance}. Maximum allowed top-up: ₹${maxAllowedTopup}.`,
         'Limit Exceeded'
@@ -258,7 +261,6 @@ export default function WalletPage() {
       return
     }
 
-    // Client Idempotency Key
     const idempotencyKey = topupIdempotencyKey || generateTopupIdempotencyKey()
     if (!topupIdempotencyKey) {
       setTopupIdempotencyKey(idempotencyKey)
@@ -274,7 +276,10 @@ export default function WalletPage() {
         setIsSubmittingTopup(false)
         setTopupStatus(null)
         const msg = orderRes?.message || 'Online wallet top-up is temporarily disabled pending compliance review.'
-        showError(msg, orderRes?.error_code === 'WALLET_TOPUP_DISABLED' ? 'Top-Up Temporarily Disabled' : 'Top-Up Failed')
+        showError(
+          msg,
+          orderRes?.error_code === 'WALLET_TOPUP_DISABLED' ? 'Top-Up Temporarily Disabled' : 'Top-Up Failed'
+        )
         return
       }
 
@@ -297,7 +302,7 @@ export default function WalletPage() {
     }
   }
 
-  // 4.1. Bounded Polling for active FamGateway wallet top-up verification (Phase 8J Remediated)
+  // Bounded Polling for active FamGateway wallet top-up verification
   useEffect(() => {
     if (!famgatewaySession?.orderId || !isDepositModalOpen) {
       pollAttemptsRef.current = 0
@@ -308,7 +313,6 @@ export default function WalletPage() {
     let isMounted = true
     pollAttemptsRef.current = 0
 
-    // Maximum allowed duration: 3 minutes (60 attempts at ~3s interval)
     const MAX_POLL_ATTEMPTS = 60
     let pollTimerId = null
     let currentInterval = 3000
@@ -316,7 +320,6 @@ export default function WalletPage() {
     const executePoll = async () => {
       if (!isMounted || !isDepositModalOpen || !famgatewaySession?.orderId) return
 
-      // Expiry check: Check provider expiry timestamp if available
       if (famgatewaySession?.expiresAt) {
         const expiryDate = new Date(famgatewaySession.expiresAt)
         if (!isNaN(expiryDate.getTime()) && Date.now() > expiryDate.getTime()) {
@@ -326,13 +329,11 @@ export default function WalletPage() {
         }
       }
 
-      // Max attempts check: Bounded duration cutoff
       if (pollAttemptsRef.current >= MAX_POLL_ATTEMPTS) {
         setIsPollingExpired(true)
         return
       }
 
-      // Concurrency guard: Prevent overlapping verification requests
       if (isPollingInProgressRef.current) {
         pollTimerId = setTimeout(executePoll, currentInterval)
         return
@@ -356,7 +357,6 @@ export default function WalletPage() {
           return
         }
 
-        // Backoff handling: If rate-limited (HTTP 429), back off to 6000ms
         if (verifyRes?.error_code === 'GATEWAY_RATE_LIMITED' || verifyRes?.status === 429) {
           currentInterval = 6000
         } else {
@@ -379,7 +379,15 @@ export default function WalletPage() {
       if (pollTimerId) clearTimeout(pollTimerId)
       isPollingInProgressRef.current = false
     }
-  }, [famgatewaySession?.orderId, famgatewaySession?.amount, famgatewaySession?.expiresAt, isDepositModalOpen, showError, showSuccess, syncWalletData])
+  }, [
+    famgatewaySession?.orderId,
+    famgatewaySession?.amount,
+    famgatewaySession?.expiresAt,
+    isDepositModalOpen,
+    showError,
+    showSuccess,
+    syncWalletData,
+  ])
 
   const handleManualVerifyTopup = async () => {
     if (!famgatewaySession?.orderId) return
@@ -395,7 +403,11 @@ export default function WalletPage() {
         setAmountInput('')
         syncWalletData()
       } else {
-        showError(verifyRes?.message || 'Payment not yet confirmed by bank. Please complete payment in your UPI app and retry.', 'Awaiting Confirmation')
+        showError(
+          verifyRes?.message ||
+            'Payment not yet confirmed by bank. Please complete payment in your UPI app and retry.',
+          'Awaiting Confirmation'
+        )
       }
     } catch (err) {
       showError(err.message || 'Error checking payment status.', 'Verification Error')
@@ -404,7 +416,6 @@ export default function WalletPage() {
     }
   }
 
-  // Helper functions for masking payout details securely
   const maskUpiId = (upi) => {
     if (!upi || typeof upi !== 'string') return '—'
     const parts = upi.split('@')
@@ -433,11 +444,10 @@ export default function WalletPage() {
     return JSON.stringify(details)
   }
 
-  // 5. Handle Withdrawal Request via Secure Phase 10.1 RPC
+  // 5. Handle Withdrawal Request via Secure RPC
   const handleWithdrawSubmit = async (e) => {
     e.preventDefault()
 
-    // Whole-rupee validation
     const trimmedAmount = (withdrawAmountInput || '').toString().trim()
     const wholeRupeeRegex = /^\d+$/
     if (!trimmedAmount || !wholeRupeeRegex.test(trimmedAmount)) {
@@ -461,7 +471,6 @@ export default function WalletPage() {
       return
     }
 
-    // Validate payout details based on chosen method
     let payoutDetails = {}
     if (withdrawalPayoutMethod === 'UPI') {
       const trimmedUpi = upiIdInput.trim()
@@ -498,6 +507,7 @@ export default function WalletPage() {
         showError('Please enter the bank name.', 'Invalid Bank Name')
         return
       }
+
       payoutDetails = {
         account_number: accNum,
         ifsc_code: ifsc,
@@ -506,7 +516,8 @@ export default function WalletPage() {
       }
     }
 
-    const idempotencyKey = withdrawalIdempotencyKey || `with_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
+    const idempotencyKey =
+      withdrawalIdempotencyKey || `with_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
     if (!withdrawalIdempotencyKey) {
       setWithdrawalIdempotencyKey(idempotencyKey)
     }
@@ -526,7 +537,10 @@ export default function WalletPage() {
         }
       }
 
-      showSuccess(`Withdrawal request for ₹${num} submitted! Funds are locked pending admin review.`, 'Payout Request Submitted')
+      showSuccess(
+        `Withdrawal request for ₹${num} submitted! Funds are locked pending admin review.`,
+        'Payout Request Submitted'
+      )
       setIsWithdrawModalOpen(false)
       setWithdrawAmountInput('')
       setUpiIdInput('')
@@ -549,6 +563,16 @@ export default function WalletPage() {
     return transactions.filter((t) => {
       if (activeFilter === 'CREDITS' && t.direction !== 'CREDIT') return false
       if (activeFilter === 'DEBITS' && t.direction !== 'DEBIT') return false
+      if (activeFilter === 'DEPOSITS' && t.type !== 'DEPOSIT') return false
+      if (activeFilter === 'WITHDRAWALS' && t.type !== 'WITHDRAWAL') return false
+      if (activeFilter === 'ENTRY_FEES' && t.type !== 'ENTRY_FEE_DEBIT') return false
+      if (
+        activeFilter === 'PRIZES_REFUNDS' &&
+        t.type !== 'PRIZE_CREDIT' &&
+        t.type !== 'REFUND'
+      ) {
+        return false
+      }
 
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase()
@@ -565,46 +589,67 @@ export default function WalletPage() {
     })
   }, [transactions, activeFilter, searchQuery])
 
-  return (
-    <div className="bg-[#000000] text-[#A1A1AA] font-body min-h-screen pb-28 sm:pb-32 antialiased text-xs overflow-x-hidden">
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8 font-mono">
+  const selectedTransaction = useMemo(() => {
+    if (filteredTransactions.length === 0) return null
+    return filteredTransactions.find((tx) => tx.id === selectedTxId) || filteredTransactions[0]
+  }, [filteredTransactions, selectedTxId])
 
+  const pendingWithdrawalsSummary = useMemo(() => {
+    const activeReqs = userWithdrawals.filter(
+      (w) => w.status === 'PENDING' || w.status === 'APPROVED'
+    )
+    const totalAmount = activeReqs.reduce((acc, w) => acc + Math.floor(Number(w.amount || 0)), 0)
+    return {
+      count: activeReqs.length,
+      totalAmount,
+    }
+  }, [userWithdrawals])
+
+  return (
+    <div className="bg-[#090909] text-[#A3A3A3] font-body min-h-screen pb-28 sm:pb-32 antialiased text-xs overflow-x-hidden">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8 font-mono">
         {/* ================================================== */}
-        {/* 1. WALLET HEADER & BREADCRUMBS                     */}
+        {/* 1. WALLET HEADER, BREADCRUMB & PLAYER HUB NAV      */}
         {/* ================================================== */}
-        <section aria-label="Wallet Header" className="space-y-3">
-          <div className="flex items-center justify-between">
+        <section aria-label="Wallet Header" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Link
               to="/profile"
-              className="inline-flex items-center gap-1.5 text-xs text-[#A1A1AA] hover:text-[#FFB900] transition-colors group cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs text-[#A3A3A3] hover:text-[#f5c518] transition-colors group cursor-pointer min-h-[44px]"
             >
               <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Return to Profile</span>
             </Link>
 
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30">
-                <span className="w-1.5 h-1.5 rounded-none bg-[#10B981] animate-pulse"></span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-none text-[10px] font-bold uppercase tracking-wider bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30">
+                <span className="w-1.5 h-1.5 rounded-none bg-[#10B981] animate-pulse" />
                 <span>WALLET STATUS: LIVE</span>
               </span>
-              <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider bg-[#18181B] text-[#FFB900] border border-[#FFB900]/20">
-                <ShieldCheck className="w-3 h-3 text-[#FFB900]" />
+              <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-none text-[10px] font-bold uppercase tracking-wider bg-[#141414] text-[#f5c518] border border-white/10">
+                <ShieldCheck className="w-3 h-3 text-[#f5c518]" />
                 <span>SECURE WALLET</span>
               </span>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#27272A] pb-4">
-            <div className="space-y-1">
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight uppercase">
-                WALLET & LEDGER
+          <PlayerHubNav />
+
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-white/10 pb-5">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-[11px] font-headline font-bold uppercase tracking-[0.2em] text-[#A3A3A3]">
+                <span className="w-5 h-[2px] bg-[#f5c518]" aria-hidden="true" />
+                <span>ACCOUNT &amp; PAYMENTS</span>
+              </div>
+              <h1 className="font-headline text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight uppercase leading-none">
+                WALLET &amp; LEDGER<em className="text-[#f5c518] italic">.</em>
               </h1>
-              <p className="text-xs text-[#A1A1AA] font-sans">
-                Real-time competitive tournament finances & instant payouts
+              <p className="text-xs text-[#A3A3A3] font-sans">
+                Authoritative player balance, tournament ledger settlements, and payout requests.
               </p>
             </div>
 
-            <span className="self-start sm:self-auto px-2.5 py-1 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-bold text-[#FF8C00] tracking-wider uppercase">
+            <span className="self-start sm:self-auto px-3 py-1 rounded-none bg-[#141414] border border-[#f5c518]/35 text-[10px] font-bold text-[#f5c518] tracking-wider uppercase">
               FREE FIRE INDIA ONLY
             </span>
           </div>
@@ -621,8 +666,9 @@ export default function WalletPage() {
               </div>
             </div>
             <button
+              type="button"
               onClick={handleRefreshBalance}
-              className="px-3 py-1.5 rounded-none bg-red-900/40 hover:bg-red-900/60 text-xs font-mono font-bold text-white border border-red-700/50 cursor-pointer"
+              className="px-3 py-1.5 rounded-none bg-red-900/40 hover:bg-red-900/60 text-xs font-mono font-bold text-white border border-red-700/50 cursor-pointer min-h-[36px]"
             >
               Retry
             </button>
@@ -630,17 +676,14 @@ export default function WalletPage() {
         )}
 
         {/* ================================================== */}
-        {/* 2. AVAILABLE BALANCE & PRIZE OVERVIEW CARDS        */}
+        {/* 2. AVAILABLE BALANCE & 3 LEDGER SUMMARY CARDS      */}
         {/* ================================================== */}
-        <section aria-label="Available Balance Overview" className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6">
-
+        <section aria-label="Available Balance Overview" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Primary Balance Card */}
-          <article className="md:col-span-7 bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-7 relative overflow-hidden  flex flex-col justify-between">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-[#FFB900]/5 rounded-none blur-3xl pointer-events-none -z-10"></div>
-
+          <article className="lg:col-span-6 bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-5 sm:p-7 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-4">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#FFB900] uppercase tracking-wider bg-[#FFB900]/10 px-2.5 py-1 rounded-none border border-[#FFB900]/20">
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#f5c518] uppercase tracking-wider bg-[#f5c518]/10 px-2.5 py-1 rounded-none border border-[#f5c518]/25">
                   <Wallet className="w-3.5 h-3.5 shrink-0" />
                   <span>AVAILABLE BALANCE</span>
                 </div>
@@ -649,44 +692,48 @@ export default function WalletPage() {
                   type="button"
                   onClick={handleRefreshBalance}
                   disabled={isRefreshing}
-                  className="p-2 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] hover:border-[#FFB900]/40 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center"
+                  className="p-2 rounded-none bg-[#181818] border border-white/15 text-[#A3A3A3] hover:text-[#f5c518] hover:border-[#f5c518]/50 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center min-h-[36px] min-w-[36px]"
                   title="Synchronize Wallet Balance"
+                  aria-label="Synchronize Wallet Balance"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#FFB900]' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#f5c518]' : ''}`} />
                 </button>
               </div>
 
-              <div className="space-y-1 my-2">
+              <div className="space-y-1.5 my-2">
                 {isPageLoading ? (
-                  <div className="h-12 w-40 bg-[#18181B] animate-pulse rounded-none my-1"></div>
+                  <div className="h-12 w-40 bg-[#181818] animate-pulse rounded-none my-1" />
                 ) : walletError ? (
                   <span className="text-xl sm:text-2xl font-bold text-red-400 block tracking-tight">
                     BALANCE UNAVAILABLE
                   </span>
                 ) : (
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white block">
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="font-headline text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-white block leading-none">
                       ₹{authoritativeBalance}
                     </span>
+                    <span className="text-[11px] font-mono text-[#f5c518] uppercase font-bold">INR</span>
                   </div>
                 )}
-                <span className="text-[11px] text-[#A1A1AA] block uppercase font-sans tracking-wide">
-                  INR Player Wallet • Ready for tournament entry
+                <span className="text-[11px] text-[#A3A3A3] block uppercase font-sans tracking-wide">
+                  Authoritative Player Wallet • Ready for tournament entry
                 </span>
               </div>
             </div>
 
-            {/* Quick Balance Actions */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 mt-6 pt-4 border-t border-[#27272A]">
+            {/* Real Action Controls */}
+            <div className="grid grid-cols-1 xs:grid-cols-2 gap-3 mt-6 pt-5 border-t border-white/10">
               <button
                 type="button"
                 disabled
                 title="Online wallet top-up is temporarily disabled while backend gateway upgrades are deployed."
-                className="py-3 bg-[#18181B] text-[#71717A] border border-[#27272A] font-bold uppercase tracking-wider rounded-none text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed opacity-60 min-h-[44px]"
+                className="py-3 px-4 bg-[#181818] text-[#71717A] border border-white/10 font-headline font-bold uppercase tracking-wider rounded-none text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed opacity-70 min-h-[44px]"
               >
                 <PlusCircle className="w-4 h-4 shrink-0" />
                 <span>ADD MONEY</span>
-                <span className="text-[9px] uppercase tracking-wider text-[#A1A1AA] bg-[#27272A] px-1.5 py-0.5 rounded-none font-mono">PAUSED</span>
+                <span className="text-[9px] uppercase tracking-wider text-[#A3A3A3] bg-[#27272A] px-1.5 py-0.5 rounded-none font-mono">
+                  PAUSED
+                </span>
               </button>
 
               <button
@@ -703,83 +750,125 @@ export default function WalletPage() {
                   setWithdrawalIdempotencyKey(null)
                   setIsWithdrawModalOpen(true)
                 }}
-                className="py-3 bg-[#18181B] hover:bg-[#18181B] text-white hover:text-[#FFB900] border border-[#27272A] hover:border-[#FFB900]/40 font-bold uppercase tracking-wider rounded-none text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
+                className="py-3 px-4 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-black uppercase tracking-wider rounded-none text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
               >
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
-                <span>WITHDRAW</span>
+                <span>Withdraw Money</span>
               </button>
             </div>
           </article>
 
-          {/* Single Authoritative Prize Earnings Metric Card */}
-          <article className="md:col-span-5 bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-7 relative overflow-hidden  flex flex-col justify-between">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-[#FFB900]/5 rounded-none blur-3xl pointer-events-none -z-10"></div>
-
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#FFB900] uppercase tracking-wider bg-[#FFB900]/10 px-2.5 py-1 rounded-none border border-[#FFB900]/20 mb-4">
-                <Trophy className="w-3.5 h-3.5 shrink-0" />
-                <span>PRIZE EARNINGS</span>
-              </div>
-
-              <div className="space-y-1 my-2">
+          {/* 3 Account / Ledger Summary Cards */}
+          <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3.5">
+            {/* Summary Card 1: Authoritative Prize Earnings */}
+            <article className="bg-[#141414] border border-white/10 rounded-none p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#f5c518] uppercase tracking-wider mb-1">
+                  <Trophy className="w-3.5 h-3.5 shrink-0" />
+                  <span>PRIZE EARNINGS</span>
+                </div>
                 {loadingPrizeEarnings ? (
-                  <div className="h-10 w-32 bg-[#18181B] animate-pulse rounded-none my-1"></div>
+                  <div className="h-8 w-28 bg-[#181818] animate-pulse rounded-none my-1" />
                 ) : (
-                  <span className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-[#FFB900] block">
+                  <strong className="font-headline text-2xl sm:text-3xl font-black text-[#f5c518] block leading-none">
                     {prizeEarnings !== null && prizeEarnings > 0
                       ? `₹${Math.floor(prizeEarnings).toLocaleString('en-IN')}`
                       : '—'}
-                  </span>
+                  </strong>
                 )}
-                <span className="text-[11px] text-[#A1A1AA] block uppercase font-sans tracking-wide">
+                <p className="text-[11px] text-[#A3A3A3] font-sans mt-1 truncate">
                   Confirmed Free Fire India Tournament Winnings
-                </span>
+                </p>
               </div>
-            </div>
+              <span className="text-[10px] font-mono text-[#10B981] font-bold uppercase shrink-0">
+                Verified
+              </span>
+            </article>
 
-            <div className="pt-4 border-t border-[#27272A] mt-6">
-              <div className="flex items-center justify-between text-[11px] text-[#A1A1AA] font-sans">
-                <span>Direct Ledger Accounting</span>
-                <span className="text-[#10B981] font-mono font-bold">100% Credited</span>
+            {/* Summary Card 2: Pending Payout Activity */}
+            <article className="bg-[#141414] border border-white/10 rounded-none p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#f29a38] uppercase tracking-wider mb-1">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>PENDING PAYOUTS</span>
+                </div>
+                {loadingWithdrawals ? (
+                  <div className="h-8 w-24 bg-[#181818] animate-pulse rounded-none my-1" />
+                ) : (
+                  <strong className="font-headline text-2xl sm:text-3xl font-black text-white block leading-none">
+                    {pendingWithdrawalsSummary.count > 0
+                      ? `₹${pendingWithdrawalsSummary.totalAmount.toLocaleString('en-IN')}`
+                      : '₹0'}
+                  </strong>
+                )}
+                <p className="text-[11px] text-[#A3A3A3] font-sans mt-1 truncate">
+                  {pendingWithdrawalsSummary.count} active withdrawal{' '}
+                  {pendingWithdrawalsSummary.count === 1 ? 'request' : 'requests'}
+                </p>
               </div>
-            </div>
-          </article>
+              <span className="text-[10px] font-mono text-[#f29a38] font-bold uppercase shrink-0">
+                UPI / Bank
+              </span>
+            </article>
 
+            {/* Summary Card 3: Ledger Audit Activity */}
+            <article className="bg-[#141414] border border-white/10 rounded-none p-4 sm:p-5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#D4D4D8] uppercase tracking-wider mb-1">
+                  <Activity className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+                  <span>LEDGER LOG ACTIVITY</span>
+                </div>
+                {isPageLoading ? (
+                  <div className="h-8 w-24 bg-[#181818] animate-pulse rounded-none my-1" />
+                ) : (
+                  <strong className="font-headline text-2xl sm:text-3xl font-black text-white block leading-none">
+                    {transactions.length}
+                  </strong>
+                )}
+                <p className="text-[11px] text-[#A3A3A3] font-sans mt-1 truncate">
+                  Immutable rupee statement entries synced
+                </p>
+              </div>
+              <span className="text-[10px] font-mono text-[#10B981] font-bold uppercase shrink-0">
+                Synced
+              </span>
+            </article>
+          </div>
         </section>
 
         {/* ================================================== */}
         {/* 2.5 WITHDRAWAL REQUESTS QUEUE / HISTORY            */}
         {/* ================================================== */}
         <section aria-label="Withdrawal Requests" className="space-y-4">
-          <div className="flex items-center justify-between border-b border-[#27272A] pb-4">
+          <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base sm:text-lg font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <ArrowUpRight className="w-4 h-4 text-[#FF8C00]" />
+              <h2 className="font-headline text-lg sm:text-xl font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
+                <ArrowUpRight className="w-4 h-4 text-[#f29a38]" />
                 <span>WITHDRAWAL REQUESTS</span>
               </h2>
-              <span className="px-2 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#FF8C00]">
+              <span className="px-2 py-0.5 rounded-none bg-[#141414] border border-white/10 text-[10px] font-mono text-[#f29a38]">
                 {userWithdrawals.length} {userWithdrawals.length === 1 ? 'Request' : 'Requests'}
               </span>
             </div>
 
-            <span className="text-[10px] text-[#A1A1AA] font-sans hidden sm:inline-block">
-              Manual Admin Review & Direct Bank / UPI Disbursement
+            <span className="text-[10px] text-[#A3A3A3] font-sans hidden sm:inline-block">
+              Manual Admin Review &amp; Direct Bank / UPI Disbursement
             </span>
           </div>
 
           {loadingWithdrawals ? (
             <div className="space-y-3">
               {[1, 2].map((n) => (
-                <div key={n} className="h-20 bg-[#111215] border border-[#27272A] rounded-none animate-pulse"></div>
+                <div key={n} className="h-20 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
               ))}
             </div>
           ) : userWithdrawals.length === 0 ? (
-            <div className="py-10 text-center border border-[#27272A] bg-[#111215] rounded-none p-6 space-y-2">
+            <div className="py-10 text-center border border-white/10 bg-[#141414] rounded-none p-6 space-y-2">
               <ArrowUpRight className="w-8 h-8 text-[#71717A] mx-auto" />
               <h3 className="text-xs font-bold text-white uppercase tracking-wider">
                 NO WITHDRAWAL REQUESTS YET
               </h3>
-              <p className="text-[11px] text-[#A1A1AA] font-sans max-w-sm mx-auto">
+              <p className="text-[11px] text-[#A3A3A3] font-sans max-w-sm mx-auto">
                 When you request a payout, its live review and disbursement status will appear here.
               </p>
             </div>
@@ -800,16 +889,16 @@ export default function WalletPage() {
                 return (
                   <article
                     key={w.id}
-                    className="p-4 sm:p-5 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FF8C00]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 "
+                    className="p-4 sm:p-5 rounded-none bg-[#141414] border border-white/10 hover:border-[#f29a38]/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
-                      <div className="w-10 h-10 rounded-none border border-[#FF8C00]/30 bg-[#FF8C00]/10 text-[#FF8C00] flex items-center justify-center shrink-0 mt-0.5">
+                      <div className="w-10 h-10 rounded-none border border-[#f29a38]/35 bg-[#f29a38]/10 text-[#f29a38] flex items-center justify-center shrink-0 mt-0.5">
                         <ArrowUpRight className="w-5 h-5" />
                       </div>
 
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2 py-0.5 rounded-none text-[10px] font-black uppercase tracking-wider border bg-[#FF8C00]/10 text-[#FF8C00] border-[#FF8C00]/30">
+                          <span className="px-2 py-0.5 rounded-none text-[10px] font-black uppercase tracking-wider border bg-[#f29a38]/10 text-[#f29a38] border-[#f29a38]/35">
                             {w.payout_method === 'BANK_TRANSFER' ? 'BANK TRANSFER' : 'UPI TRANSFER'}
                           </span>
 
@@ -822,7 +911,7 @@ export default function WalletPage() {
                           {formatPayoutSummary(w.payout_method, w.payout_details)}
                         </div>
 
-                        <div className="flex items-center gap-2 text-[10px] text-[#A1A1AA] font-mono flex-wrap">
+                        <div className="flex items-center gap-2 text-[10px] text-[#A3A3A3] font-mono flex-wrap">
                           <span>Ref: {w.id.substring(0, 8)}...</span>
                           {w.payment_reference && (
                             <>
@@ -840,20 +929,20 @@ export default function WalletPage() {
                       </div>
                     </div>
 
-                    <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-[#27272A] shrink-0">
-                      <span className="text-sm sm:text-base font-black font-mono text-[#FF8C00]">
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-white/10 shrink-0">
+                      <span className="text-sm sm:text-base font-black font-mono text-[#f29a38]">
                         ₹{Math.floor(Number(w.amount || 0))}
                       </span>
 
                       <div className="mt-1">
                         {w.status === 'PENDING' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9.5px] font-bold text-[#FFB900] bg-[#FFB900]/10 border border-[#FFB900]/30 uppercase">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9.5px] font-bold text-[#f5c518] bg-[#f5c518]/10 border border-[#f5c518]/30 uppercase">
                             <Clock className="w-3 h-3" />
                             <span>PENDING REVIEW</span>
                           </span>
                         )}
                         {w.status === 'APPROVED' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9.5px] font-bold text-[#FFB900] bg-[#FFB900]/10 border border-[#FFB900]/30 uppercase">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9.5px] font-bold text-[#f5c518] bg-[#f5c518]/10 border border-[#f5c518]/30 uppercase">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>APPROVED - PROCESSING</span>
                           </span>
@@ -883,183 +972,245 @@ export default function WalletPage() {
         {/* 3. TRANSACTION HISTORY SECTION                     */}
         {/* ================================================== */}
         <section aria-label="Transaction History" className="space-y-4">
-
-          {/* Section Controls: Title, Search, Filter Tabs */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#27272A] pb-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-4">
             <div className="flex items-center gap-2.5">
-              <h2 className="text-base sm:text-lg font-bold text-white uppercase tracking-wider">
+              <h2 className="font-headline text-lg sm:text-xl font-extrabold text-white uppercase tracking-wider">
                 TRANSACTION HISTORY
               </h2>
-              <span className="px-2 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#FFB900]">
+              <span className="px-2 py-0.5 rounded-none bg-[#141414] border border-white/10 text-[10px] font-mono text-[#f5c518]">
                 {filteredTransactions.length} {filteredTransactions.length === 1 ? 'Record' : 'Records'}
               </span>
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              {/* Filter Tabs: ALL, CREDITS (+), DEBITS (-) */}
-              <div className="flex items-center p-1 bg-[#111215] border border-[#27272A] rounded-none text-[11px] font-mono font-bold">
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('ALL')}
-                  className={`px-3 py-1.5 rounded-none uppercase transition-all cursor-pointer ${
-                    activeFilter === 'ALL'
-                      ? 'bg-[#FFB900] text-[#000000] '
-                      : 'text-[#A1A1AA] hover:text-white'
-                  }`}
-                >
-                  ALL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('CREDITS')}
-                  className={`px-3 py-1.5 rounded-none uppercase transition-all cursor-pointer ${
-                    activeFilter === 'CREDITS'
-                      ? 'bg-[#10B981] text-[#000000] '
-                      : 'text-[#A1A1AA] hover:text-white'
-                  }`}
-                >
-                  CREDITS (+)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveFilter('DEBITS')}
-                  className={`px-3 py-1.5 rounded-none uppercase transition-all cursor-pointer ${
-                    activeFilter === 'DEBITS'
-                      ? 'bg-[#EF4444] text-[#000000] '
-                      : 'text-[#A1A1AA] hover:text-white'
-                  }`}
-                >
-                  DEBITS (-)
-                </button>
-              </div>
-
-              {/* Search Bar */}
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search statement..."
-                  className="w-full sm:w-48 bg-[#111215] border border-[#27272A] rounded-none pl-9 pr-3 py-1.5 text-xs text-white placeholder-[#71717A] focus:border-[#FFB900] focus:outline-none transition-colors h-[38px] font-sans"
-                />
-              </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-[#71717A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search statement or ref..."
+                className="w-full bg-[#141414] border border-white/15 rounded-none pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none transition-colors h-[40px] font-sans"
+              />
             </div>
           </div>
 
-          {/* Transactions List */}
+          {/* Filter Tabs Strip (ALL, CREDITS, DEBITS + Type Filters) */}
+          <div className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex items-center p-1 bg-[#141414] border border-white/10 rounded-none min-w-max gap-1 text-[11px] font-headline font-bold">
+              {LEDGER_FILTERS.map((f) => {
+                const isActive = activeFilter === f.id
+                return (
+                  <button
+                    type="button"
+                    key={f.id}
+                    onClick={() => setActiveFilter(f.id)}
+                    className={`px-3.5 py-2 rounded-none uppercase tracking-wider transition-colors cursor-pointer min-h-[38px] ${
+                      isActive
+                        ? f.id === 'CREDITS'
+                          ? 'bg-[#10B981] text-[#090909]'
+                          : f.id === 'DEBITS'
+                            ? 'bg-[#EF4444] text-white'
+                            : 'bg-[#f5c518] text-[#090909]'
+                        : 'text-[#A3A3A3] hover:text-white hover:bg-[#181818]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          {/* Ledger Grid + Selected Transaction Detail Panel */}
           {isPageLoading ? (
             <div className="space-y-3">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="h-20 bg-[#111215] border border-[#27272A] rounded-none animate-pulse"></div>
+                <div key={n} className="h-20 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
               ))}
             </div>
           ) : transactions.length === 0 ? (
-            /* Empty State: No Transactions Yet */
-            <div className="py-16 text-center border border-[#27272A] bg-[#111215] rounded-none p-6 space-y-3">
+            <div className="py-16 text-center border border-white/10 bg-[#141414] rounded-none p-6 space-y-3">
               <Wallet className="w-10 h-10 text-[#71717A] mx-auto" />
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
                 NO TRANSACTIONS YET
               </h3>
-              <p className="text-xs text-[#A1A1AA] font-sans max-w-sm mx-auto">
-                Add money or participate in a Free Fire India tournament to begin your wallet history.
+              <p className="text-xs text-[#A3A3A3] font-sans max-w-sm mx-auto">
+                Participate in a Free Fire India tournament or request a payout to begin your ledger statement.
               </p>
             </div>
           ) : filteredTransactions.length === 0 ? (
-            /* Filter/Search Empty State */
-            <div className="py-14 text-center border border-[#27272A] bg-[#111215] rounded-none p-6 space-y-2.5">
+            <div className="py-14 text-center border border-white/10 bg-[#141414] rounded-none p-6 space-y-2.5">
               <AlertCircle className="w-8 h-8 text-[#71717A] mx-auto" />
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
                 NO MATCHING TRANSACTIONS
               </h3>
-              <p className="text-xs text-[#A1A1AA] font-sans max-w-sm mx-auto">
+              <p className="text-xs text-[#A3A3A3] font-sans max-w-sm mx-auto">
                 No transactions match the selected filter or search query.
               </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveFilter('ALL')
+                  setSearchQuery('')
+                }}
+                className="px-4 py-2 bg-[#181818] border border-white/15 hover:border-[#f5c518] text-[#f5c518] text-xs font-headline uppercase tracking-wider rounded-none cursor-pointer min-h-[40px]"
+              >
+                Reset Filters
+              </button>
             </div>
           ) : (
-            <div className="space-y-3">
-              {filteredTransactions.map((tx) => {
-                const isCredit = tx.direction === 'CREDIT'
-                const isPrize = tx.type === 'PRIZE_CREDIT'
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div className="lg:col-span-8 space-y-2.5">
+                {filteredTransactions.map((tx) => {
+                  const isCredit = tx.direction === 'CREDIT'
+                  const isPrize = tx.type === 'PRIZE_CREDIT'
+                  const isSelected = selectedTransaction?.id === tx.id
 
-                return (
-                  <article
-                    key={tx.id}
-                    className="p-4 sm:p-5 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FFB900]/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 "
-                  >
-                    <div className="flex items-start gap-3.5 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-none border flex items-center justify-center shrink-0 mt-0.5 ${
-                          isCredit
-                            ? isPrize
-                              ? 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/30'
-                              : 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30'
-                            : 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/30'
-                        }`}
-                      >
-                        {isCredit ? (
-                          isPrize ? <Trophy className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />
-                        ) : (
-                          <ArrowUpRight className="w-5 h-5" />
-                        )}
-                      </div>
-
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-none text-[10px] font-black uppercase tracking-wider border ${
-                              isCredit
-                                ? isPrize
-                                  ? 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/30'
-                                  : 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/30'
-                                : 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/30'
-                            }`}
-                          >
-                            {tx.category}
-                          </span>
-
-                          <span className="text-[10px] text-[#71717A] font-mono">
-                            {tx.date} • {tx.time}
-                          </span>
+                  return (
+                    <article
+                      key={tx.id}
+                      onClick={() => setSelectedTxId(tx.id)}
+                      className={`p-4 sm:p-5 rounded-none bg-[#141414] border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer ${
+                        isSelected
+                          ? 'border-[#f5c518] bg-[#181818]/80'
+                          : 'border-white/10 hover:border-[#f5c518]/40'
+                      }`}
+                    >
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-none border flex items-center justify-center shrink-0 mt-0.5 ${
+                            isCredit
+                              ? isPrize
+                                ? 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/35'
+                                : 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/35'
+                              : 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/35'
+                          }`}
+                        >
+                          {isCredit ? (
+                            isPrize ? <Trophy className="w-5 h-5" /> : <ArrowDownLeft className="w-5 h-5" />
+                          ) : (
+                            <ArrowUpRight className="w-5 h-5" />
+                          )}
                         </div>
 
-                        <h3 className="text-xs sm:text-sm font-bold text-white truncate max-w-md" title={tx.description}>
-                          {tx.description}
-                        </h3>
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-none text-[10px] font-black uppercase tracking-wider border ${
+                                isCredit
+                                  ? isPrize
+                                    ? 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/35'
+                                    : 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/35'
+                                  : 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/35'
+                              }`}
+                            >
+                              {tx.category}
+                            </span>
 
-                        <div className="flex items-center gap-3 text-[10px] text-[#A1A1AA] font-mono">
-                          <span>Ref: {tx.id.substring(0, 8)}...</span>
-                          <span>&bull;</span>
-                          <span>Bal: ₹{Math.floor(tx.balanceAfter)}</span>
+                            <span className="text-[10px] text-[#71717A] font-mono">
+                              {tx.date} • {tx.time}
+                            </span>
+                          </div>
+
+                          <h3 className="text-xs sm:text-sm font-bold text-white truncate max-w-md" title={tx.description}>
+                            {tx.description}
+                          </h3>
+
+                          <div className="flex items-center gap-3 text-[10px] text-[#A3A3A3] font-mono">
+                            <span>Ref: {tx.id.substring(0, 8)}...</span>
+                            <span>&bull;</span>
+                            <span>Bal: ₹{Math.floor(tx.balanceAfter)}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-[#27272A]">
-                      <span
-                        className={`text-sm sm:text-base font-black font-mono ${
-                          isCredit
-                            ? isPrize
-                              ? 'text-[#FFB900]'
-                              : 'text-[#10B981]'
-                            : 'text-[#EF4444]'
-                        }`}
-                      >
-                        {isCredit ? '+' : '−'}₹{Math.abs(tx.amount)}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-[#10B981] uppercase">
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>COMPLETED</span>
+                      <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center border-t sm:border-t-0 pt-2 sm:pt-0 border-white/10 shrink-0">
+                        <span
+                          className={`text-sm sm:text-base font-black font-mono ${
+                            isCredit
+                              ? isPrize
+                                ? 'text-[#f5c518]'
+                                : 'text-[#10B981]'
+                              : 'text-[#EF4444]'
+                          }`}
+                        >
+                          {isCredit ? '+' : '−'}₹{Math.abs(tx.amount)}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-[#10B981] uppercase">
+                          <CheckCircle2 className="w-3 h-3" />
+                          <span>COMPLETED</span>
+                        </span>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+
+              {/* Sticky Ledger Entry Detail Sidebar (Desktop) */}
+              {selectedTransaction && (
+                <aside className="hidden lg:block lg:col-span-4 sticky top-24 bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-5 space-y-4">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                    <span className="font-headline font-bold text-sm uppercase tracking-wider text-white">
+                      TRANSACTION DETAIL
+                    </span>
+                    <span className="text-[10px] font-mono text-[#10B981] uppercase font-bold">
+                      {selectedTransaction.status}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] font-mono uppercase text-[#71717A] block">
+                      NET IMPACT
+                    </span>
+                    <strong
+                      className={`font-headline text-3xl font-black block mt-0.5 ${
+                        selectedTransaction.direction === 'CREDIT' ? 'text-[#10B981]' : 'text-[#EF4444]'
+                      }`}
+                    >
+                      {selectedTransaction.direction === 'CREDIT' ? '+' : '−'}₹
+                      {Math.abs(selectedTransaction.amount)}
+                    </strong>
+                  </div>
+
+                  <div className="space-y-2.5 pt-2 border-t border-white/10 text-xs font-mono">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#71717A]">CATEGORY:</span>
+                      <span className="text-white font-bold">{selectedTransaction.category}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#71717A]">TIMESTAMP:</span>
+                      <span className="text-white">
+                        {selectedTransaction.date} • {selectedTransaction.time}
                       </span>
                     </div>
-                  </article>
-                )
-              })}
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#71717A]">BALANCE BEFORE:</span>
+                      <span className="text-[#A3A3A3]">
+                        ₹{Math.floor(selectedTransaction.balanceBefore)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#71717A]">BALANCE AFTER:</span>
+                      <span className="text-[#f5c518] font-bold">
+                        ₹{Math.floor(selectedTransaction.balanceAfter)}
+                      </span>
+                    </div>
+                    <div className="pt-2 border-t border-white/10">
+                      <span className="text-[#71717A] block mb-1">REFERENCE ID:</span>
+                      <span className="text-white break-all text-[11px]">{selectedTransaction.id}</span>
+                    </div>
+                    <div>
+                      <span className="text-[#71717A] block mb-1">DESCRIPTION:</span>
+                      <span className="text-[#D4D4D8] font-sans text-xs leading-relaxed block">
+                        {selectedTransaction.description}
+                      </span>
+                    </div>
+                  </div>
+                </aside>
+              )}
             </div>
           )}
-
         </section>
-
       </main>
 
       {/* ================================================== */}
@@ -1067,7 +1218,7 @@ export default function WalletPage() {
       {/* ================================================== */}
       {isDepositModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md font-mono">
-          <div className="w-full max-w-md bg-[#111215] border border-[#27272A] rounded-none p-6 space-y-5 shadow-2xl relative">
+          <div className="w-full max-w-md bg-[#141414] border border-white/15 rounded-none p-6 space-y-5 shadow-2xl relative">
             <button
               type="button"
               onClick={() => {
@@ -1077,38 +1228,42 @@ export default function WalletPage() {
                 setTopupStatus(null)
               }}
               disabled={isSubmittingTopup}
-              className="absolute top-4 right-4 p-1.5 text-[#A1A1AA] hover:text-white rounded-none bg-[#18181B] border border-[#27272A] transition-colors disabled:opacity-40 cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 text-[#A3A3A3] hover:text-white rounded-none bg-[#181818] border border-white/15 transition-colors disabled:opacity-40 cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             {famgatewaySession ? (
-              /* Active FamGateway UPI Top-Up Session */
               <div className="space-y-4">
                 <div className="space-y-1">
-                  <span className="text-[10px] font-bold text-[#FFB900] uppercase tracking-wider">
+                  <span className="text-[10px] font-bold text-[#f5c518] uppercase tracking-wider">
                     FAMGATEWAY UPI CHECKOUT
                   </span>
                   <h3 className="text-lg font-black text-white uppercase tracking-wider">
                     COMPLETE UPI PAYMENT
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] font-sans">
-                    Complete your payment of <strong className="text-white">₹{famgatewaySession.payableAmount || famgatewaySession.amount}</strong> via any UPI app.
+                  <p className="text-xs text-[#A3A3A3] font-sans">
+                    Complete your payment of{' '}
+                    <strong className="text-white">
+                      ₹{famgatewaySession.payableAmount || famgatewaySession.amount}
+                    </strong>{' '}
+                    via any UPI app.
                   </p>
                 </div>
 
-                <div className="p-3 bg-[#18181B] border border-[#27272A] space-y-2 text-xs">
-                  <div className="flex justify-between items-center text-[#A1A1AA]">
+                <div className="p-3 bg-[#181818] border border-white/10 space-y-2 text-xs">
+                  <div className="flex justify-between items-center text-[#A3A3A3]">
                     <span>Order Reference:</span>
                     <span className="font-mono text-white text-[11px]">{famgatewaySession.orderId}</span>
                   </div>
-                  <div className="flex justify-between items-center text-[#A1A1AA]">
+                  <div className="flex justify-between items-center text-[#A3A3A3]">
                     <span>Amount Payable:</span>
-                    <span className="font-mono text-[#FFB900] font-bold text-sm">₹{famgatewaySession.payableAmount || famgatewaySession.amount}</span>
+                    <span className="font-mono text-[#f5c518] font-bold text-sm">
+                      ₹{famgatewaySession.payableAmount || famgatewaySession.amount}
+                    </span>
                   </div>
                 </div>
 
-                {/* Mobile Direct UPI Intent */}
                 {famgatewaySession.upiIntent && (
                   <button
                     type="button"
@@ -1117,20 +1272,19 @@ export default function WalletPage() {
                         window.location.href = famgatewaySession.upiIntent
                       }
                     }}
-                    className="w-full py-3 bg-[#FFB900] hover:bg-[#FFB900] text-[#000000] font-black uppercase text-xs tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    className="w-full py-3 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-black uppercase text-xs tracking-wider flex items-center justify-center gap-2 cursor-pointer transition-colors rounded-none"
                   >
                     <Zap className="w-4 h-4 shrink-0" />
                     <span>PAY VIA UPI APP</span>
                   </button>
                 )}
 
-                {/* Dynamic QR Toggle */}
                 {famgatewaySession.qrUrl && (
-                  <div className="space-y-2 pt-1 border-t border-[#27272A]">
+                  <div className="space-y-2 pt-1 border-t border-white/10">
                     <button
                       type="button"
                       onClick={() => setShowQrCode(!showQrCode)}
-                      className="w-full py-2 bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/40 text-[#A1A1AA] hover:text-white text-[11px] font-bold uppercase transition-all cursor-pointer"
+                      className="w-full py-2 bg-[#181818] border border-white/15 hover:border-[#f5c518]/50 text-[#A3A3A3] hover:text-white text-[11px] font-bold uppercase transition-colors cursor-pointer rounded-none"
                     >
                       {showQrCode ? 'Hide QR Code' : 'Show UPI QR Code'}
                     </button>
@@ -1141,7 +1295,9 @@ export default function WalletPage() {
                           alt="FamGateway UPI QR"
                           className="w-44 h-44 object-contain"
                         />
-                        <span className="text-[10px] text-black font-mono font-bold mt-1">Scan with any UPI App</span>
+                        <span className="text-[10px] text-black font-mono font-bold mt-1">
+                          Scan with any UPI App
+                        </span>
                       </div>
                     )}
                   </div>
@@ -1150,16 +1306,18 @@ export default function WalletPage() {
                 {isPollingExpired ? (
                   <div className="p-2.5 rounded-none bg-red-950/30 border border-red-700/50 text-red-300 text-xs flex items-center gap-2 font-sans">
                     <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-                    <span>Payment verification timed out. If money was debited, click "I Have Paid" below or contact support.</span>
+                    <span>
+                      Payment verification timed out. If money was debited, click &quot;I Have Paid&quot; below or contact support.
+                    </span>
                   </div>
                 ) : isPollingActive ? (
-                  <div className="p-2.5 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900] text-xs flex items-center gap-2 font-sans">
+                  <div className="p-2.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518] text-xs flex items-center gap-2 font-sans">
                     <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
                     <span>Awaiting payment clearance... Polling bank network.</span>
                   </div>
                 ) : null}
 
-                <div className="flex gap-2 pt-2 border-t border-[#27272A]">
+                <div className="flex gap-2 pt-2 border-t border-white/10">
                   <button
                     type="button"
                     onClick={() => {
@@ -1168,7 +1326,7 @@ export default function WalletPage() {
                       setIsSubmittingTopup(false)
                       setTopupStatus(null)
                     }}
-                    className="flex-1 py-2 bg-[#18181B] border border-[#27272A] hover:border-red-500 hover:text-red-400 text-xs font-bold uppercase transition-all cursor-pointer"
+                    className="flex-1 py-2.5 bg-[#181818] border border-white/15 hover:border-red-500 hover:text-red-400 text-xs font-bold uppercase transition-colors cursor-pointer rounded-none"
                   >
                     Cancel
                   </button>
@@ -1176,7 +1334,7 @@ export default function WalletPage() {
                     type="button"
                     onClick={handleManualVerifyTopup}
                     disabled={isVerifyingSession}
-                    className="flex-1 py-2 bg-[#FFB900] text-black font-bold text-xs uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-[#f5c518] text-[#090909] font-bold text-xs uppercase transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 rounded-none"
                   >
                     {isVerifyingSession ? (
                       <>
@@ -1192,20 +1350,19 @@ export default function WalletPage() {
             ) : (
               <form onSubmit={handleDepositSubmit} className="space-y-4">
                 <div className="space-y-1">
-                  <span className="text-[10px] font-bold text-[#FFB900] uppercase tracking-wider">
+                  <span className="text-[10px] font-bold text-[#f5c518] uppercase tracking-wider">
                     ONLINE WALLET TOP-UP
                   </span>
                   <h3 className="text-lg font-black text-white uppercase tracking-wider">
                     ADD MONEY
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] font-sans">
+                  <p className="text-xs text-[#A3A3A3] font-sans">
                     Top up your wallet balance instantly for tournament registrations. Allowed: ₹1 through ₹200 per transaction. Whole rupees only.
                   </p>
                 </div>
 
-                {/* Preset Buttons */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                  <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                     Quick Presets
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -1218,10 +1375,10 @@ export default function WalletPage() {
                           setAmountInput(preset.toString())
                           setTopupIdempotencyKey(null)
                         }}
-                        className={`py-2 rounded-none text-xs font-bold font-mono transition-all border cursor-pointer disabled:opacity-50 ${
+                        className={`py-2 rounded-none text-xs font-bold font-mono transition-colors border cursor-pointer disabled:opacity-50 ${
                           amountInput === preset.toString()
-                            ? 'bg-[#FFB900]/15 border-[#FFB900] text-[#FFB900]'
-                            : 'bg-[#18181B] border-[#27272A] text-white hover:border-[#FFB900]/40'
+                            ? 'bg-[#f5c518]/15 border-[#f5c518] text-[#f5c518]'
+                            : 'bg-[#181818] border-white/15 text-white hover:border-[#f5c518]/50'
                         }`}
                       >
                         +₹{preset}
@@ -1230,15 +1387,12 @@ export default function WalletPage() {
                   </div>
                 </div>
 
-                {/* Custom Input */}
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center text-[10px]">
-                    <label className="uppercase font-bold text-[#A1A1AA]">
+                    <label className="uppercase font-bold text-[#A3A3A3]">
                       Top-Up Amount (INR)
                     </label>
-                    <span className="text-[#FFB900] font-mono">
-                      Limit: ₹1 - ₹200
-                    </span>
+                    <span className="text-[#f5c518] font-mono">Limit: ₹1 - ₹200</span>
                   </div>
                   <div className="relative">
                     <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white font-bold text-sm">
@@ -1258,32 +1412,29 @@ export default function WalletPage() {
                       }}
                       placeholder="Enter amount (1-200)"
                       required
-                      className="w-full bg-[#18181B] border border-[#27272A] rounded-none pl-8 pr-4 py-2.5 text-sm text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                      className="w-full bg-[#181818] border border-white/15 rounded-none pl-8 pr-4 py-2.5 text-sm text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                     />
                   </div>
                 </div>
 
-                {/* Payment Gateway Options */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                  <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                     Payment Gateway
                   </label>
-                  <div className="p-2.5 bg-[#18181B] border border-[#27272A] text-xs flex items-center justify-between">
-                    <span className="text-[#A1A1AA]">Provider:</span>
-                    <span className="text-[#FFB900] font-bold uppercase">FamGateway UPI</span>
+                  <div className="p-2.5 bg-[#181818] border border-white/10 text-xs flex items-center justify-between">
+                    <span className="text-[#A3A3A3]">Provider:</span>
+                    <span className="text-[#f5c518] font-bold uppercase">FamGateway UPI</span>
                   </div>
                 </div>
 
-                {/* Status Indicator during Payment */}
                 {topupStatus === 'PROCESSING' && (
-                  <div className="p-2.5 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900] text-xs flex items-center gap-2 font-sans">
+                  <div className="p-2.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518] text-xs flex items-center gap-2 font-sans">
                     <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
                     <span>INITIALIZING TOP-UP: Connecting to payment gateway...</span>
                   </div>
                 )}
 
-                {/* Actions */}
-                <div className="flex gap-3 pt-3 border-t border-[#27272A]">
+                <div className="flex gap-3 pt-3 border-t border-white/10">
                   <button
                     type="button"
                     onClick={() => {
@@ -1293,14 +1444,14 @@ export default function WalletPage() {
                       setTopupStatus(null)
                     }}
                     disabled={isSubmittingTopup}
-                    className="flex-1 py-2.5 bg-[#18181B] border border-[#27272A] hover:border-red-500 hover:text-red-400 rounded-none text-xs font-bold uppercase transition-all cursor-pointer disabled:opacity-50"
+                    className="flex-1 py-2.5 bg-[#181818] border border-white/15 hover:border-red-500 hover:text-red-400 rounded-none text-xs font-bold uppercase transition-colors cursor-pointer disabled:opacity-50"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingTopup || !amountInput}
-                    className="flex-1 py-2.5 bg-[#FFB900] hover:bg-[#FFB900] text-[#000000] rounded-none text-xs font-black uppercase transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="flex-1 py-2.5 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] rounded-none text-xs font-black uppercase transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {isSubmittingTopup ? (
                       <>
@@ -1323,7 +1474,7 @@ export default function WalletPage() {
       {/* ================================================== */}
       {isWithdrawModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md font-mono">
-          <div className="w-full max-w-lg bg-[#111215] border border-[#27272A] rounded-none p-6 space-y-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-lg bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] rounded-none p-6 space-y-5 shadow-2xl relative max-h-[90vh] overflow-y-auto">
             <button
               type="button"
               onClick={() => {
@@ -1332,27 +1483,27 @@ export default function WalletPage() {
                 }
               }}
               disabled={isSubmittingWithdrawal}
-              className="absolute top-4 right-4 p-1.5 text-[#A1A1AA] hover:text-white rounded-none bg-[#18181B] border border-[#27272A] transition-colors cursor-pointer disabled:opacity-40"
+              className="absolute top-4 right-4 p-1.5 text-[#A3A3A3] hover:text-white rounded-none bg-[#181818] border border-white/15 transition-colors cursor-pointer disabled:opacity-40"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div className="space-y-1">
-              <span className="text-[10px] font-bold text-[#FF8C00] uppercase tracking-wider flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-[#FF8C00]" />
+              <span className="text-[10px] font-bold text-[#f29a38] uppercase tracking-wider flex items-center gap-1">
+                <ShieldCheck className="w-3 h-3 text-[#f29a38]" />
                 <span>COMPETITIVE PAYOUT DISBURSEMENT</span>
               </span>
               <h3 className="text-lg font-black text-white uppercase tracking-wider">
                 REQUEST WITHDRAWAL
               </h3>
-              <p className="text-xs text-[#A1A1AA] font-sans">
-                Transfer your tournament winnings and balance to your verified bank or UPI account. Available balance: <strong className="text-[#10B981] font-mono">₹{authoritativeBalance}</strong>.
+              <p className="text-xs text-[#A3A3A3] font-sans">
+                Transfer your tournament winnings and balance to your verified bank or UPI account. Available balance:{' '}
+                <strong className="text-[#10B981] font-mono">₹{authoritativeBalance}</strong>.
               </p>
             </div>
 
-            {/* Payout Method Selector */}
             <div className="space-y-1.5">
-              <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+              <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                 Select Disbursement Channel
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -1360,10 +1511,10 @@ export default function WalletPage() {
                   type="button"
                   onClick={() => setWithdrawalPayoutMethod('UPI')}
                   disabled={isSubmittingWithdrawal}
-                  className={`py-2.5 px-3 rounded-none border text-xs font-bold font-mono uppercase transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-none border text-xs font-bold font-mono uppercase transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                     withdrawalPayoutMethod === 'UPI'
-                      ? 'bg-[#FFB900]/15 border-[#FFB900] text-[#FFB900] '
-                      : 'bg-[#18181B] border-[#27272A] text-[#A1A1AA] hover:text-white'
+                      ? 'bg-[#f5c518]/15 border-[#f5c518] text-[#f5c518]'
+                      : 'bg-[#181818] border-white/15 text-[#A3A3A3] hover:text-white'
                   }`}
                 >
                   <Zap className="w-3.5 h-3.5" />
@@ -1374,10 +1525,10 @@ export default function WalletPage() {
                   type="button"
                   onClick={() => setWithdrawalPayoutMethod('BANK_TRANSFER')}
                   disabled={isSubmittingWithdrawal}
-                  className={`py-2.5 px-3 rounded-none border text-xs font-bold font-mono uppercase transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                  className={`py-2.5 px-3 rounded-none border text-xs font-bold font-mono uppercase transition-colors flex items-center justify-center gap-2 cursor-pointer ${
                     withdrawalPayoutMethod === 'BANK_TRANSFER'
-                      ? 'bg-[#FFB900]/15 border-[#FFB900] text-[#FFB900] '
-                      : 'bg-[#18181B] border-[#27272A] text-[#A1A1AA] hover:text-white'
+                      ? 'bg-[#f5c518]/15 border-[#f5c518] text-[#f5c518]'
+                      : 'bg-[#181818] border-white/15 text-[#A3A3A3] hover:text-white'
                   }`}
                 >
                   <Wallet className="w-3.5 h-3.5" />
@@ -1387,13 +1538,12 @@ export default function WalletPage() {
             </div>
 
             <form onSubmit={handleWithdrawSubmit} className="space-y-4">
-              {/* Amount Input */}
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-[10px]">
-                  <label className="uppercase font-bold text-[#A1A1AA]">
+                  <label className="uppercase font-bold text-[#A3A3A3]">
                     Withdrawal Amount (Whole INR)
                   </label>
-                  <span className="text-[#FF8C00] font-mono">
+                  <span className="text-[#f29a38] font-mono">
                     Min: ₹100 • Max: ₹{authoritativeBalance}
                   </span>
                 </div>
@@ -1414,15 +1564,14 @@ export default function WalletPage() {
                     }}
                     placeholder="Enter whole rupee amount (min 100)"
                     required
-                    className="w-full bg-[#18181B] border border-[#27272A] rounded-none pl-8 pr-4 py-2.5 text-sm text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                    className="w-full bg-[#181818] border border-white/15 rounded-none pl-8 pr-4 py-2.5 text-sm text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                   />
                 </div>
               </div>
 
-              {/* UPI Fields */}
               {withdrawalPayoutMethod === 'UPI' && (
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                  <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                     UPI ID / Virtual Payment Address (VPA)
                   </label>
                   <input
@@ -1432,7 +1581,7 @@ export default function WalletPage() {
                     onChange={(e) => setUpiIdInput(e.target.value)}
                     placeholder="e.g. username@okhdfcbank or 9876543210@ybl"
                     required
-                    className="w-full bg-[#18181B] border border-[#27272A] rounded-none px-4 py-2.5 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                    className="w-full bg-[#181818] border border-white/15 rounded-none px-4 py-2.5 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                   />
                   <p className="text-[10px] text-[#71717A] font-sans">
                     Must be registered with BHIM, Google Pay, PhonePe, Paytm, or your banking app.
@@ -1440,12 +1589,11 @@ export default function WalletPage() {
                 </div>
               )}
 
-              {/* Bank Transfer Fields */}
               {withdrawalPayoutMethod === 'BANK_TRANSFER' && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                      <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                         Bank Name
                       </label>
                       <input
@@ -1455,12 +1603,12 @@ export default function WalletPage() {
                         onChange={(e) => setBankName(e.target.value)}
                         placeholder="e.g. HDFC Bank, SBI"
                         required
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                        className="w-full bg-[#181818] border border-white/15 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                      <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                         Account Holder Name
                       </label>
                       <input
@@ -1470,14 +1618,14 @@ export default function WalletPage() {
                         onChange={(e) => setBankAccountHolder(e.target.value)}
                         placeholder="As on bank passbook"
                         required
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                        className="w-full bg-[#181818] border border-white/15 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                      <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                         Account Number
                       </label>
                       <input
@@ -1487,12 +1635,12 @@ export default function WalletPage() {
                         onChange={(e) => setBankAccountNumber(e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="Enter account number"
                         required
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                        className="w-full bg-[#181818] border border-white/15 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                       />
                     </div>
 
                     <div className="space-y-1">
-                      <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                      <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                         Confirm Account Number
                       </label>
                       <input
@@ -1502,13 +1650,13 @@ export default function WalletPage() {
                         onChange={(e) => setBankAccountConfirm(e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="Re-enter account number"
                         required
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono disabled:opacity-50"
+                        className="w-full bg-[#181818] border border-white/15 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                       />
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-[10px] uppercase font-bold text-[#A1A1AA]">
+                    <label className="block text-[10px] uppercase font-bold text-[#A3A3A3]">
                       Bank IFSC Code
                     </label>
                     <input
@@ -1519,16 +1667,15 @@ export default function WalletPage() {
                       onChange={(e) => setBankIfsc(e.target.value.toUpperCase())}
                       placeholder="e.g. HDFC0001234, SBIN0004567"
                       required
-                      className="w-full bg-[#18181B] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono uppercase disabled:opacity-50"
+                      className="w-full bg-[#181818] border border-white/15 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono uppercase disabled:opacity-50"
                     />
                   </div>
                 </div>
               )}
 
-              {/* Zero-Trust Security Note */}
-              <div className="p-3 rounded-none bg-[#18181B] border border-[#27272A] space-y-1 text-[11px] font-sans text-[#A1A1AA]">
-                <div className="flex items-center gap-1.5 text-[#FFB900] font-mono font-bold text-[10px] uppercase">
-                  <Lock className="w-3 h-3 text-[#FFB900]" />
+              <div className="p-3 rounded-none bg-[#181818] border border-white/10 space-y-1 text-[11px] font-sans text-[#A3A3A3]">
+                <div className="flex items-center gap-1.5 text-[#f5c518] font-mono font-bold text-[10px] uppercase">
+                  <Lock className="w-3 h-3 text-[#f5c518]" />
                   <span>Zero-Trust Payout Security</span>
                 </div>
                 <p>
@@ -1536,20 +1683,24 @@ export default function WalletPage() {
                 </p>
               </div>
 
-              {/* Actions */}
-              <div className="flex gap-3 pt-3 border-t border-[#27272A]">
+              <div className="flex gap-3 pt-3 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => setIsWithdrawModalOpen(false)}
                   disabled={isSubmittingWithdrawal}
-                  className="flex-1 py-2.5 bg-[#18181B] border border-[#27272A] hover:border-red-500 hover:text-red-400 rounded-none text-xs font-bold uppercase transition-all cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[#181818] border border-white/15 hover:border-red-500 hover:text-red-400 rounded-none text-xs font-bold uppercase transition-colors cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmittingWithdrawal || !withdrawAmountInput || parseInt(withdrawAmountInput, 10) < 100 || parseInt(withdrawAmountInput, 10) > authoritativeBalance}
-                  className="flex-1 py-2.5 bg-[#FF8C00] hover:bg-[#FF8C00] text-white rounded-none text-xs font-black uppercase transition-all  cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+                  disabled={
+                    isSubmittingWithdrawal ||
+                    !withdrawAmountInput ||
+                    parseInt(withdrawAmountInput, 10) < 100 ||
+                    parseInt(withdrawAmountInput, 10) > authoritativeBalance
+                  }
+                  className="flex-1 py-2.5 bg-[#f29a38] hover:bg-[#f5c518] text-[#090909] rounded-none text-xs font-black uppercase transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmittingWithdrawal ? (
                     <>
@@ -1565,7 +1716,6 @@ export default function WalletPage() {
           </div>
         </div>
       )}
-
     </div>
   )
 }
