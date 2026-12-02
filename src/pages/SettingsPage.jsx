@@ -30,6 +30,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import PlayerHubNav from '../components/profile/PlayerHubNav'
 
 export default function SettingsPage() {
   const { user, profile, updateUserPassword, signOut } = useAuth()
@@ -180,34 +181,40 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="bg-[#000000] text-[#A1A1AA] font-body min-h-screen pb-28 sm:pb-32 antialiased text-xs overflow-x-hidden">
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8 font-mono">
+    <div className="bg-[#090909] text-[#A3A3A3] font-body min-h-screen pb-24 antialiased text-xs overflow-x-hidden selection:bg-[#f5c518] selection:text-[#090909]">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6 font-mono">
 
         {/* ================================================== */}
         {/* 1. HEADER & BACK LINK                              */}
         {/* ================================================== */}
-        <section aria-label="Settings Header" className="space-y-3">
-          <div className="flex items-center justify-between">
+        <section aria-label="Settings Header" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
             <Link
               to="/profile"
-              className="inline-flex items-center gap-1.5 text-xs text-[#A1A1AA] hover:text-[#FFB900] transition-colors group cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs text-[#A3A3A3] hover:text-[#f5c518] transition-colors group cursor-pointer uppercase tracking-wider font-bold"
             >
               <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
               <span>Return to Profile</span>
             </Link>
 
-            <span className="px-2.5 py-1 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-bold text-[#FF8C00] tracking-wider uppercase">
+            <span className="px-2.5 py-1 rounded-none bg-[#141414] border border-[#f5c518]/35 text-[10px] font-bold text-[#f5c518] tracking-wider uppercase">
               FREE FIRE INDIA ONLY
             </span>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 border-b border-[#27272A] pb-4">
-            <div className="space-y-1">
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight uppercase">
-                PLAYER DOSSIER
+          <PlayerHubNav />
+
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-5">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-[11px] font-headline font-bold uppercase tracking-[0.2em] text-[#A3A3A3]">
+                <span className="w-5 h-[2px] bg-[#f5c518]" aria-hidden="true" />
+                <span>ACCOUNT &amp; PREFERENCES</span>
+              </div>
+              <h1 className="font-headline text-3xl sm:text-4xl font-black text-white tracking-tight uppercase leading-none">
+                PLAYER <em className="text-[#f5c518] italic">SETTINGS.</em>
               </h1>
-              <p className="text-xs text-[#A1A1AA] font-sans">
-                ACCOUNT & PREFERENCES
+              <p className="text-xs text-[#A3A3A3] font-sans">
+                Manage security credentials, privacy controls, and linked platform identity.
               </p>
             </div>
           </div>
@@ -218,28 +225,28 @@ export default function SettingsPage() {
         {/* ================================================== */}
         <section
           aria-label="Player Identity Strip"
-          className="p-4 sm:p-5 rounded-none bg-[#111215] border border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          className="p-4 sm:p-5 rounded-none bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="relative shrink-0">
               <img
                 src={avatarUrl}
                 alt={displayName}
-                className="w-12 h-12 rounded-none object-cover border border-[#27272A]"
+                className="w-12 h-12 rounded-none object-cover border border-white/15"
               />
               {isVerified && (
                 <div
                   title="Authoritative Verified Player"
-                  className="absolute -bottom-1 -right-1 p-0.5 bg-[#000000] rounded-none"
+                  className="absolute -bottom-1 -right-1 p-0.5 bg-[#090909] rounded-none"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-[#10B981] fill-[#000000]" />
+                  <CheckCircle2 className="w-4 h-4 text-[#10B981] fill-[#090909]" />
                 </div>
               )}
             </div>
 
             <div className="space-y-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-sm sm:text-base font-bold text-white truncate max-w-xs">
+                <h2 className="font-headline text-lg sm:text-xl font-black text-white uppercase tracking-tight truncate max-w-xs">
                   {displayName}
                 </h2>
 
@@ -251,14 +258,14 @@ export default function SettingsPage() {
                 )}
 
                 {isPro && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#FF8C00]/15 text-[#FF8C00] border border-[#FF8C00]/30">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#f29a38]/15 text-[#f29a38] border border-[#f29a38]/30">
                     <Zap className="w-2.5 h-2.5" />
                     <span>PRO</span>
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center gap-2 text-[10px] text-[#A1A1AA] font-mono">
+              <div className="flex items-center gap-2 text-[10px] text-[#A3A3A3] font-mono">
                 <span>FF MAX UID: {freeFireUid || 'Not registered'}</span>
                 <span>&bull;</span>
                 <span className="truncate max-w-[150px]">{emailAddress}</span>
@@ -268,7 +275,7 @@ export default function SettingsPage() {
 
           <Link
             to="/profile/edit"
-            className="self-start sm:self-auto px-4 py-2 rounded-none bg-[#18181B] hover:bg-[#27272A] text-white hover:text-[#FFB900] border border-[#27272A] hover:border-[#FFB900]/40 font-bold uppercase tracking-wider text-xs transition-all flex items-center gap-2 cursor-pointer shrink-0"
+            className="self-start sm:self-auto px-4 py-2 rounded-none bg-[#181818] hover:bg-[#f5c518] text-white hover:text-[#090909] border border-white/15 hover:border-[#f5c518] font-headline font-bold uppercase tracking-wider text-xs transition-all flex items-center gap-2 cursor-pointer shrink-0 min-h-[38px]"
           >
             <span>Edit Profile</span>
             <ExternalLink className="w-3.5 h-3.5" />
@@ -281,7 +288,7 @@ export default function SettingsPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
           {/* Navigation Tabs Bar */}
-          <nav aria-label="Settings Tabs" className="lg:col-span-4 space-y-1 font-mono text-xs">
+          <nav aria-label="Settings Tabs" className="lg:col-span-4 space-y-1.5 font-headline text-xs">
             {[
               { id: 'general', label: 'GENERAL INFO', icon: User },
               { id: 'security', label: 'SECURITY & AUTH', icon: Lock },
@@ -299,11 +306,11 @@ export default function SettingsPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-none transition-all text-left font-bold cursor-pointer border ${isSelected
+                  className={`w-full flex items-center justify-between px-4 py-3 rounded-none transition-all text-left font-bold uppercase tracking-wider cursor-pointer border min-h-[44px] ${isSelected
                     ? tab.danger
                       ? 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/40 shadow-none'
-                      : 'bg-[#FFB900] text-black border-[#FFB900] shadow-none font-black'
-                    : 'bg-[#111215] text-[#A1A1AA] hover:text-white hover:bg-[#18181B] border-[#27272A]'
+                      : 'bg-[#f5c518] text-[#090909] border-[#f5c518] shadow-none font-black'
+                    : 'bg-[#141414] text-[#A3A3A3] hover:text-white hover:bg-[#181818] border-white/10'
                     }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -317,61 +324,61 @@ export default function SettingsPage() {
           </nav>
 
           {/* Settings Content Area */}
-          <div className="lg:col-span-8 bg-[#111215] rounded-none p-5 sm:p-7 border border-[#27272A] shadow-none space-y-6">
+          <div className="lg:col-span-8 bg-[#141414] rounded-none p-5 sm:p-7 border border-white/10 border-t-2 border-t-[#f5c518] shadow-none space-y-6">
 
             {/* TAB 1: GENERAL INFO */}
             {activeTab === 'general' && (
               <div className="space-y-6">
-                <div className="border-b border-[#27272A] pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <User className="w-4 h-4 text-[#FFB900]" />
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <User className="w-4 h-4 text-[#f5c518]" />
                     <span>GENERAL INFO</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Core identity, Free Fire India game ID, and contact data.
                   </p>
                 </div>
 
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#A1A1AA] uppercase font-bold block">
+                    <span className="text-[10px] text-[#A3A3A3] uppercase font-bold block">
                       DISPLAY NAME
                     </span>
-                    <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white font-mono flex items-center justify-between">
+                    <div className="p-3 bg-[#181818] border border-white/10 rounded-none text-xs text-white font-mono flex items-center justify-between">
                       <span>{displayName}</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans">Synced from Profile</span>
+                      <span className="text-[10px] text-[#A3A3A3] font-sans">Synced from Profile</span>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#A1A1AA] uppercase font-bold block">
+                    <span className="text-[10px] text-[#A3A3A3] uppercase font-bold block">
                       EMAIL ADDRESS (READ ONLY)
                     </span>
-                    <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-[#A1A1AA] font-mono flex items-center justify-between">
+                    <div className="p-3 bg-[#181818] border border-white/10 rounded-none text-xs text-[#A3A3A3] font-mono flex items-center justify-between">
                       <span>{emailAddress}</span>
-                      <span className="text-[9.5px] px-1.5 py-0.5 rounded-none bg-[#000000] border border-[#27272A] text-[#A1A1AA] uppercase font-bold">
+                      <span className="text-[9.5px] px-1.5 py-0.5 rounded-none bg-[#090909] border border-white/10 text-[#A3A3A3] uppercase font-bold">
                         Read Only
                       </span>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#A1A1AA] uppercase font-bold block">
+                    <span className="text-[10px] text-[#A3A3A3] uppercase font-bold block">
                       PHONE NUMBER
                     </span>
-                    <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white font-mono flex items-center justify-between">
+                    <div className="p-3 bg-[#181818] border border-white/10 rounded-none text-xs text-white font-mono flex items-center justify-between">
                       <span>{phoneNumber ? `+91 ${phoneNumber}` : 'Not linked'}</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans">WhatsApp Contact</span>
+                      <span className="text-[10px] text-[#A3A3A3] font-sans">WhatsApp Contact</span>
                     </div>
                   </div>
 
                   <div className="space-y-1">
-                    <span className="text-[10px] text-[#A1A1AA] uppercase font-bold block">
+                    <span className="text-[10px] text-[#A3A3A3] uppercase font-bold block">
                       FREE FIRE INDIA UID
                     </span>
-                    <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white font-mono flex items-center justify-between">
-                      <span className="font-bold text-[#FFB900]">{freeFireUid || 'Not registered'}</span>
-                      <span className="text-[9.5px] px-2 py-0.5 rounded-none bg-[#FF8C00]/10 text-[#FF8C00] border border-[#FF8C00]/30 font-bold uppercase">
+                    <div className="p-3 bg-[#181818] border border-white/10 rounded-none text-xs text-white font-mono flex items-center justify-between">
+                      <span className="font-bold text-[#f5c518]">{freeFireUid || 'Not registered'}</span>
+                      <span className="text-[9.5px] px-2 py-0.5 rounded-none bg-[#f29a38]/10 text-[#f29a38] border border-[#f29a38]/30 font-bold uppercase">
                         FF INDIA ONLY
                       </span>
                     </div>
@@ -380,7 +387,7 @@ export default function SettingsPage() {
                   <div className="pt-2">
                     <Link
                       to="/profile/edit"
-                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#FFB900] hover:bg-[#FFC933] text-black font-black rounded-none text-xs uppercase tracking-wider transition-all shadow-none cursor-pointer"
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-black rounded-none text-xs uppercase tracking-wider transition-all shadow-none cursor-pointer min-h-[40px]"
                     >
                       <span>Edit in Profile Center</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -393,24 +400,24 @@ export default function SettingsPage() {
             {/* TAB 2: SECURITY & AUTH */}
             {activeTab === 'security' && (
               <div className="space-y-6">
-                <div className="border-b border-[#27272A] pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-[#FFB900]" />
-                    <span>SECURITY & AUTH</span>
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#f5c518]" />
+                    <span>SECURITY &amp; AUTH</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Password credentials and session protection.
                   </p>
                 </div>
 
                 {/* Change Password Form */}
                 <form onSubmit={handlePasswordChange} className="space-y-4">
-                  <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  <h3 className="font-headline text-xs font-bold text-white uppercase tracking-wider">
                     CHANGE PASSWORD
                   </h3>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-[#A1A1AA] uppercase font-bold block">
+                    <label className="text-[10px] text-[#A3A3A3] uppercase font-bold block">
                       New Password *
                     </label>
                     <div className="relative">
@@ -420,12 +427,12 @@ export default function SettingsPage() {
                         onChange={(e) => setNewPassword(e.target.value)}
                         placeholder="Minimum 6 characters"
                         required
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none pl-3.5 pr-10 py-2.5 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono"
+                        className="w-full bg-[#181818] border border-white/10 rounded-none pl-3.5 pr-10 py-2.5 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono"
                       />
                       <button
                         type="button"
                         onClick={() => setShowNewPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-[#FFB900] cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A3A3A3] hover:text-[#f5c518] cursor-pointer"
                       >
                         {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -434,12 +441,12 @@ export default function SettingsPage() {
                     {newPassword && (
                       <div className="space-y-1 pt-1">
                         <div className="flex justify-between items-center text-[10px]">
-                          <span className="text-[#A1A1AA]">Strength:</span>
-                          <span className={`font-bold ${passwordStrength.label === 'Strong' ? 'text-[#10B981]' : passwordStrength.label === 'Medium' ? 'text-[#FF8C00]' : 'text-[#EF4444]'}`}>
+                          <span className="text-[#A3A3A3]">Strength:</span>
+                          <span className={`font-bold ${passwordStrength.label === 'Strong' ? 'text-[#10B981]' : passwordStrength.label === 'Medium' ? 'text-[#f29a38]' : 'text-[#EF4444]'}`}>
                             {passwordStrength.label}
                           </span>
                         </div>
-                        <div className="w-full bg-[#18181B] h-1.5 rounded-none overflow-hidden border border-[#27272A]">
+                        <div className="w-full bg-[#181818] h-1.5 rounded-none overflow-hidden border border-white/10">
                           <div className={`h-full transition-all duration-300 ${passwordStrength.color}`} style={{ width: passwordStrength.width }}></div>
                         </div>
                       </div>
@@ -447,7 +454,7 @@ export default function SettingsPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-[10px] text-[#A1A1AA] uppercase font-bold block">
+                    <label className="text-[10px] text-[#A3A3A3] uppercase font-bold block">
                       Confirm New Password *
                     </label>
                     <div className="relative">
@@ -457,12 +464,12 @@ export default function SettingsPage() {
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Re-enter new password"
                         required
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none pl-3.5 pr-10 py-2.5 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono"
+                        className="w-full bg-[#181818] border border-white/10 rounded-none pl-3.5 pr-10 py-2.5 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono"
                       />
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-[#FFB900] cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A3A3A3] hover:text-[#f5c518] cursor-pointer"
                       >
                         {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -472,23 +479,23 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isChangingPassword}
-                    className="px-5 py-2.5 bg-[#FFB900] hover:bg-[#FFC933] text-black font-black rounded-none text-xs uppercase tracking-wider transition-all shadow-none cursor-pointer disabled:opacity-50"
+                    className="px-5 py-2.5 bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-black rounded-none text-xs uppercase tracking-wider transition-all shadow-none cursor-pointer disabled:opacity-50 min-h-[40px]"
                   >
                     {isChangingPassword ? 'Updating...' : 'Update Password'}
                   </button>
                 </form>
 
                 {/* Two-Factor Auth (Truthful Coming Soon) */}
-                <div className="pt-6 border-t border-[#27272A] space-y-4">
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                <div className="pt-6 border-t border-white/10 space-y-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-white uppercase">TWO-FACTOR AUTH (2FA)</span>
-                        <span className="px-1.5 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#FF8C00]/15 text-[#FF8C00] border border-[#FF8C00]/30">
+                        <span className="px-1.5 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#f29a38]/15 text-[#f29a38] border border-[#f29a38]/30">
                           COMING SOON
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#A1A1AA] font-sans">
+                      <p className="text-[11px] text-[#A3A3A3] font-sans">
                         TOTP mobile authenticator verification is scheduled for an upcoming security release.
                       </p>
                     </div>
@@ -496,7 +503,7 @@ export default function SettingsPage() {
                     <button
                       type="button"
                       disabled
-                      className="px-3 py-1.5 rounded-none bg-[#000000] text-[#71717A] border border-[#27272A] text-xs font-bold uppercase cursor-not-allowed opacity-60"
+                      className="px-3 py-1.5 rounded-none bg-[#090909] text-[#71717A] border border-white/10 text-xs font-bold uppercase cursor-not-allowed opacity-60"
                     >
                       Disabled
                     </button>
@@ -514,12 +521,12 @@ export default function SettingsPage() {
                       </span>
                     </div>
 
-                    <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-3">
+                    <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <Smartphone className="w-5 h-5 text-[#FFB900] shrink-0" />
+                        <Smartphone className="w-5 h-5 text-[#f5c518] shrink-0" />
                         <div>
                           <span className="text-xs font-bold text-white block">This Device</span>
-                          <span className="text-[10px] text-[#A1A1AA] font-mono block">
+                          <span className="text-[10px] text-[#A3A3A3] font-mono block">
                             Authenticated via Supabase Session
                           </span>
                         </div>
@@ -529,17 +536,17 @@ export default function SettingsPage() {
                         type="button"
                         onClick={handleSignOutCurrentDevice}
                         disabled={isSigningOut}
-                        className="px-3 py-1.5 bg-[#18181B] hover:bg-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] border border-[#27272A] hover:border-[#FFB900]/40 rounded-none text-xs font-bold uppercase transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed group"
+                        className="px-3 py-1.5 bg-[#181818] hover:bg-[#222222] text-[#A3A3A3] hover:text-[#f5c518] border border-white/15 hover:border-[#f5c518]/50 rounded-none text-xs font-bold uppercase transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed group"
                         aria-label="Log Out of current device"
                       >
-                        <LogOut className="w-3.5 h-3.5 text-[#FF8C00] group-hover:text-[#FFB900] transition-colors shrink-0" />
+                        <LogOut className="w-3.5 h-3.5 text-[#f29a38] group-hover:text-[#f5c518] transition-colors shrink-0" />
                         <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
                       </button>
                     </div>
 
-                    <div className="p-3 bg-[#18181B]/60 rounded-none border border-[#27272A] flex items-center justify-between text-[11px]">
-                      <span className="text-[#A1A1AA] font-sans">Remote multi-session revocation (Logout All Devices)</span>
-                      <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#27272A] text-[#A1A1AA]">
+                    <div className="p-3 bg-[#181818]/60 rounded-none border border-white/10 flex items-center justify-between text-[11px]">
+                      <span className="text-[#A3A3A3] font-sans">Remote multi-session revocation (Logout All Devices)</span>
+                      <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-white/10 text-[#A3A3A3]">
                         COMING SOON
                       </span>
                     </div>
@@ -551,18 +558,18 @@ export default function SettingsPage() {
             {/* TAB 3: NOTIFICATIONS */}
             {activeTab === 'notifications' && (
               <div className="space-y-6">
-                <div className="border-b border-[#27272A] pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Bell className="w-4 h-4 text-[#FFB900]" />
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <Bell className="w-4 h-4 text-[#f5c518]" />
                     <span>NOTIFICATION PREFERENCES</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Live match reminders, slot alerts, and competitive telemetry.
                   </p>
                 </div>
 
-                <div className="p-3.5 rounded-none border border-[#FFB900]/20 bg-[#FFB900]/5 text-xs text-[#A1A1AA] font-sans flex items-start gap-2.5">
-                  <Info className="w-4 h-4 text-[#FFB900] shrink-0 mt-0.5" />
+                <div className="p-3.5 rounded-none border border-[#f5c518]/25 bg-[#f5c518]/5 text-xs text-[#A3A3A3] font-sans flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
                   <span>
                     Real-time match alerts and tournament announcements are currently published in the in-app notification center. Granular push and email preference toggles are coming soon.
                   </span>
@@ -578,14 +585,14 @@ export default function SettingsPage() {
                   ].map((item) => (
                     <div
                       key={item.title}
-                      className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4"
+                      className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4"
                     >
                       <div className="space-y-0.5">
                         <span className="text-xs font-bold text-white block">{item.title}</span>
-                        <span className="text-[10px] text-[#A1A1AA] font-sans block">{item.desc}</span>
+                        <span className="text-[10px] text-[#A3A3A3] font-sans block">{item.desc}</span>
                       </div>
 
-                      <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                      <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                         COMING SOON
                       </span>
                     </div>
@@ -597,18 +604,18 @@ export default function SettingsPage() {
             {/* TAB 4: PRIVACY */}
             {activeTab === 'privacy' && (
               <div className="space-y-6">
-                <div className="border-b border-[#27272A] pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#FFB900]" />
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#f5c518]" />
                     <span>PRIVACY & VISIBILITY</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Esports profile accessibility and public telemetry controls.
                   </p>
                 </div>
 
                 <div className="space-y-4 font-mono">
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-white uppercase">Profile Visibility</span>
@@ -616,30 +623,30 @@ export default function SettingsPage() {
                           PUBLIC (ACTIVE)
                         </span>
                       </div>
-                      <p className="text-[10px] text-[#A1A1AA] font-sans">
+                      <p className="text-[10px] text-[#A3A3A3] font-sans">
                         Tournament leaderboards, match placements, and verified IGN are publicly visible to competitors.
                       </p>
                     </div>
 
-                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                       COMING SOON
                     </span>
                   </div>
 
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white uppercase">Match Telemetry & Stats</span>
+                        <span className="text-xs font-bold text-white uppercase">Match Telemetry &amp; Stats</span>
                         <span className="px-1.5 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
                           PUBLIC (ACTIVE)
                         </span>
                       </div>
-                      <p className="text-[10px] text-[#A1A1AA] font-sans">
+                      <p className="text-[10px] text-[#A3A3A3] font-sans">
                         Win rates and confirmed kill records are publicly auditable for competitive integrity.
                       </p>
                     </div>
 
-                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                       COMING SOON
                     </span>
                   </div>
@@ -650,41 +657,41 @@ export default function SettingsPage() {
             {/* TAB 5: APP PREFERENCES */}
             {activeTab === 'preferences' && (
               <div className="space-y-6">
-                <div className="border-b border-[#27272A] pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-[#FFB900]" />
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-[#f5c518]" />
                     <span>APP PREFERENCES</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Platform language and game ecosystem settings.
                   </p>
                 </div>
 
                 <div className="space-y-4 font-mono">
                   {/* Language */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white uppercase block">Platform Language</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         English (US) is the primary supported platform language.
                       </span>
                     </div>
 
-                    <span className="px-2.5 py-1 rounded-none bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30 text-xs font-bold uppercase">
+                    <span className="px-2.5 py-1 rounded-none bg-[#f5c518]/10 text-[#f5c518] border border-[#f5c518]/30 text-xs font-bold uppercase">
                       English (US)
                     </span>
                   </div>
 
                   {/* Dedicated Game */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white uppercase block">Dedicated Platform Game</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         MJ ESPORTS is exclusively optimized for Free Fire India.
                       </span>
                     </div>
 
-                    <span className="px-2.5 py-1 rounded-none bg-[#FF8C00]/10 text-[#FF8C00] border border-[#FF8C00]/30 text-xs font-bold uppercase">
+                    <span className="px-2.5 py-1 rounded-none bg-[#f29a38]/10 text-[#f29a38] border border-[#f29a38]/30 text-xs font-bold uppercase">
                       FREE FIRE INDIA
                     </span>
                   </div>
@@ -695,22 +702,22 @@ export default function SettingsPage() {
             {/* TAB 6: LINKED ACCOUNTS */}
             {activeTab === 'linked' && (
               <div className="space-y-6">
-                <div className="border-b border-[#27272A] pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Link2 className="w-4 h-4 text-[#FFB900]" />
+                <div className="border-b border-white/10 pb-4">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-white uppercase tracking-wider flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-[#f5c518]" />
                     <span>LINKED ACCOUNTS</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Connected authentication identities and social platforms.
                   </p>
                 </div>
 
                 <div className="space-y-3 font-mono">
                   {/* Google */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white block">Google</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         Single Sign-On authentication via Google OAuth.
                       </span>
                     </div>
@@ -720,50 +727,50 @@ export default function SettingsPage() {
                         CONNECTED
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-none bg-[#000000] text-[#A1A1AA] border border-[#27272A] text-xs font-bold uppercase">
+                      <span className="px-2.5 py-1 rounded-none bg-[#090909] text-[#A3A3A3] border border-white/10 text-xs font-bold uppercase">
                         NOT CONNECTED
                       </span>
                     )}
                   </div>
 
                   {/* Discord */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white block">Discord</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         Tournament room voice channels and role verification.
                       </span>
                     </div>
 
-                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                       COMING SOON
                     </span>
                   </div>
 
                   {/* YouTube */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white block">YouTube</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         Creator channel highlights and broadcast links.
                       </span>
                     </div>
 
-                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                       COMING SOON
                     </span>
                   </div>
 
                   {/* X / Twitter */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white block">X (Twitter)</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         Competitive announcements and social mentions.
                       </span>
                     </div>
 
-                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                       COMING SOON
                     </span>
                   </div>
@@ -775,26 +782,26 @@ export default function SettingsPage() {
             {activeTab === 'danger' && (
               <div className="space-y-6">
                 <div className="border-b border-[#EF4444]/20 pb-4">
-                  <h2 className="text-sm sm:text-base font-bold text-[#EF4444] uppercase tracking-wider flex items-center gap-2">
+                  <h2 className="font-headline text-base sm:text-lg font-black text-[#EF4444] uppercase tracking-wider flex items-center gap-2">
                     <AlertTriangle className="w-4 h-4 text-[#EF4444]" />
                     <span>DANGER ZONE</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-sans mt-0.5">
+                  <p className="text-xs text-[#A3A3A3] font-sans mt-0.5">
                     Irreversible account procedures and data compliance archives.
                   </p>
                 </div>
 
                 <div className="space-y-4 font-mono">
                   {/* Export My Data */}
-                  <div className="p-4 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between gap-4">
+                  <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-white uppercase block">Export My Data</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         Automated GDPR/compliance data archives are scheduled for a future update. Contact support for immediate data exports.
                       </span>
                     </div>
 
-                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#000000] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                    <span className="px-2 py-0.5 rounded-none text-[9.5px] font-bold uppercase bg-[#090909] text-[#A3A3A3] border border-white/10 shrink-0">
                       COMING SOON
                     </span>
                   </div>
@@ -803,7 +810,7 @@ export default function SettingsPage() {
                   <div className="p-4 bg-red-950/20 rounded-none border border-red-900/40 flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-[#EF4444] uppercase block">Delete Account</span>
-                      <span className="text-[10px] text-[#A1A1AA] font-sans block">
+                      <span className="text-[10px] text-[#A3A3A3] font-sans block">
                         Account termination requires identity and wallet balance review. Please contact support.
                       </span>
                     </div>

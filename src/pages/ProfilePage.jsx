@@ -28,6 +28,7 @@ import {
   Gamepad2,
   Users
 } from 'lucide-react'
+import PlayerHubNav from '../components/profile/PlayerHubNav'
 
 export default function ProfilePage() {
   const { user, profile, loading: authLoading } = useAuth()
@@ -281,17 +282,18 @@ export default function ProfilePage() {
   // 7. Loading Skeleton
   if (authLoading && !user) {
     return (
-      <div className="bg-[#000000] text-white font-body min-h-screen pb-20 antialiased">
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 animate-pulse">
-          <div className="h-44 bg-[#111215] rounded-none border border-[#27272A]"></div>
+      <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 animate-pulse">
+          <div className="h-11 bg-[#141414] rounded-none border border-white/10"></div>
+          <div className="h-44 bg-[#141414] rounded-none border border-white/10"></div>
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-20 bg-[#111215] rounded-none border border-[#27272A]"></div>
+              <div key={i} className="h-20 bg-[#141414] rounded-none border border-white/10"></div>
             ))}
           </div>
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-16 bg-[#111215] rounded-none border border-[#27272A]"></div>
+              <div key={i} className="h-16 bg-[#141414] rounded-none border border-white/10"></div>
             ))}
           </div>
         </main>
@@ -300,32 +302,34 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="bg-[#000000] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-5 sm:space-y-6">
+    <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#f5c518] selection:text-[#090909]">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-5 sm:space-y-6">
+
+        <PlayerHubNav />
 
         {/* ================================================== */}
         {/* 1. PLAYER HERO / IDENTITY SECTION                  */}
         {/* ================================================== */}
         <section
           aria-label="Player Identity"
-          className="relative rounded-none bg-[#111215] border border-[#27272A] p-5 sm:p-6  overflow-hidden"
+          className="relative rounded-none bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] p-5 sm:p-6 overflow-hidden"
         >
-          {/* Subtle Cyber Grid & Ambient Highlights */}
+          {/* Subtle Obsidian Grid & Ambient Highlights */}
           <div
-            className="absolute inset-0 pointer-events-none opacity-20"
+            className="absolute inset-0 pointer-events-none opacity-25"
             style={{
-              backgroundImage: 'radial-gradient(#FFB900 1px, transparent 1px)',
+              backgroundImage: 'linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)',
               backgroundSize: '24px 24px',
             }}
           ></div>
-          <div className="absolute top-0 right-0 w-64 h-32 bg-[#FFB900]/5 rounded-none blur-3xl pointer-events-none"></div>
-          <div className="absolute bottom-0 left-0 w-64 h-32 bg-[#FF8C00]/5 rounded-none blur-3xl pointer-events-none"></div>
+          <div className="absolute top-0 right-0 w-64 h-32 bg-[#f5c518]/10 rounded-none blur-3xl pointer-events-none"></div>
+          <div className="absolute bottom-0 left-0 w-64 h-32 bg-[#f29a38]/5 rounded-none blur-3xl pointer-events-none"></div>
 
           {/* Top Bar: Game Scope Badge + Edit Profile Action */}
-          <div className="relative z-10 flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[#27272A]/70">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900] text-[10px] font-mono font-bold uppercase tracking-widest">
-                <Gamepad2 className="w-3 h-3 text-[#FFB900]" />
+          <div className="relative z-10 flex items-center justify-between gap-3 mb-5 pb-3 border-b border-white/10">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518] text-[10px] font-mono font-bold uppercase tracking-widest">
+                <Gamepad2 className="w-3 h-3 text-[#f5c518]" />
                 <span>FREE FIRE INDIA</span>
               </span>
               {isVerified && (
@@ -342,7 +346,7 @@ export default function ProfilePage() {
             <button
               onClick={() => navigate('/profile/edit')}
               aria-label="Edit Profile"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-[#18181B] hover:bg-[#FFB900]/10 border border-[#27272A] hover:border-[#FFB900]/50 text-[#A1A1AA] hover:text-[#FFB900] text-xs font-mono font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-[#181818] hover:bg-[#f5c518] border border-white/15 hover:border-[#f5c518] text-[#A3A3A3] hover:text-[#090909] text-xs font-headline font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer min-h-[38px]"
             >
               <Edit3 className="w-3.5 h-3.5" />
               <span>Edit Profile</span>
@@ -351,17 +355,17 @@ export default function ProfilePage() {
 
           {/* Hero Content: Avatar + Player Info */}
           <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 text-center sm:text-left">
-            {/* Avatar with Status Ring & Conditional PRO Badge */}
+            {/* Avatar with Sharp Ring & Conditional PRO Badge */}
             <div className="relative flex-shrink-0">
               <img
                 src={avatarUrl}
                 alt={displayName}
-                className="w-20 h-20 sm:w-24 sm:h-24 rounded-none object-cover ring-2 ring-[#FFB900]/30 ring-offset-2 ring-offset-[#111215] "
+                className="w-20 h-20 sm:w-24 sm:h-24 rounded-none object-cover ring-2 ring-[#f5c518]/50 ring-offset-2 ring-offset-[#141414]"
               />
               {isPro && (
                 <div
                   id="profile-pro-badge"
-                  className="absolute -bottom-1 -right-1 bg-[#FFB900] text-black text-[9px] font-black font-headline px-1.5 py-0.5 rounded-none  uppercase tracking-wider border border-[#000000]"
+                  className="absolute -bottom-1 -right-1 bg-[#f5c518] text-[#090909] text-[9px] font-black font-headline px-1.5 py-0.5 rounded-none uppercase tracking-wider border border-[#090909]"
                 >
                   PRO
                 </div>
@@ -369,15 +373,15 @@ export default function ProfilePage() {
             </div>
 
             {/* Identity Text & UID */}
-            <div className="space-y-1.5 flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl font-headline font-black text-white uppercase tracking-tight truncate">
+            <div className="space-y-2 flex-1 min-w-0">
+              <h1 className="text-2xl sm:text-3xl font-headline font-black text-white uppercase tracking-tight leading-none truncate">
                 {displayName}
               </h1>
 
               {/* Free Fire India UID Pill */}
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
-                <div className="inline-flex items-center gap-2 bg-[#18181B] border border-[#27272A] rounded-none px-2.5 py-1 text-xs font-mono">
-                  <span className="text-[#FFB900] font-bold text-[11px] uppercase tracking-wider">
+                <div className="inline-flex items-center gap-2 bg-[#181818] border border-white/10 rounded-none px-3 py-1 text-xs font-mono">
+                  <span className="text-[#f5c518] font-bold text-[11px] uppercase tracking-wider">
                     UID:
                   </span>
                   <span className="text-white font-semibold tracking-wider select-all">
@@ -388,7 +392,7 @@ export default function ProfilePage() {
                       onClick={handleCopyUid}
                       aria-label="Copy Free Fire India UID"
                       title="Copy Free Fire India UID"
-                      className="text-[#A1A1AA] hover:text-[#FFB900] transition-colors p-0.5 cursor-pointer ml-1"
+                      className="text-[#A3A3A3] hover:text-[#f5c518] transition-colors p-0.5 cursor-pointer ml-1"
                     >
                       {copied ? (
                         <Check className="w-3.5 h-3.5 text-[#10B981]" />
@@ -405,7 +409,7 @@ export default function ProfilePage() {
                     href={`https://instagram.com/${instagram.replace('@', '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#18181B] hover:bg-[#18181B] border border-[#27272A] hover:border-[#FF8C00]/40 text-[#A1A1AA] hover:text-[#FF8C00] rounded-none text-[11px] font-mono transition-all"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#181818] hover:bg-[#1f1f1f] border border-white/10 hover:border-[#f29a38]/50 text-[#A3A3A3] hover:text-[#f29a38] rounded-none text-[11px] font-mono transition-all"
                   >
                     <span>@{instagram.replace('@', '')}</span>
                   </a>
@@ -415,7 +419,7 @@ export default function ProfilePage() {
                     href={whatsappChannel}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#18181B] hover:bg-[#18181B] border border-[#27272A] hover:border-[#10B981]/40 text-[#A1A1AA] hover:text-[#10B981] rounded-none text-[11px] font-mono transition-all"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#181818] hover:bg-[#1f1f1f] border border-white/10 hover:border-[#10B981]/50 text-[#A3A3A3] hover:text-[#10B981] rounded-none text-[11px] font-mono transition-all"
                   >
                     <span>WhatsApp</span>
                   </a>
@@ -424,7 +428,7 @@ export default function ProfilePage() {
 
               {/* Bio (if available) */}
               {bio && (
-                <p className="text-[#A1A1AA] text-xs font-sans italic line-clamp-2 max-w-xl pt-1">
+                <p className="text-[#A3A3A3] text-xs font-sans italic line-clamp-2 max-w-xl pt-1">
                   "{bio}"
                 </p>
               )}
@@ -435,10 +439,10 @@ export default function ProfilePage() {
         {/* ================================================== */}
         {/* 2. PLAYER OVERVIEW / TELEMETRY STRIP               */}
         {/* ================================================== */}
-        <section aria-label="Competitive Telemetry" className="space-y-2.5">
+        <section aria-label="Competitive Telemetry" className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#A1A1AA] flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-[#FFB900]" />
+            <h2 className="text-[11px] font-headline font-bold uppercase tracking-[0.18em] text-[#A3A3A3] flex items-center gap-2">
+              <Activity className="w-3.5 h-3.5 text-[#f5c518]" />
               <span>Competitive Telemetry</span>
             </h2>
             <span className="text-[10px] font-mono text-[#71717A] uppercase tracking-wider">
@@ -448,67 +452,67 @@ export default function ProfilePage() {
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3">
             {/* 1. Matches (Actual completed matches played) */}
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-3 sm:p-3.5 flex flex-col justify-between hover:border-[#FFB900]/40 transition-all group">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518]/60 rounded-none p-3.5 sm:p-4 flex flex-col justify-between hover:border-[#f5c518]/60 transition-all group">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Matches
               </span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-xl sm:text-2xl font-mono font-black text-white group-hover:text-[#FFB900] transition-colors">
+                <span className="text-2xl font-headline font-black text-white group-hover:text-[#f5c518] transition-colors">
                   {matchesPlayedCount}
                 </span>
-                <Trophy className="w-4 h-4 text-[#FF8C00]/60 group-hover:text-[#FF8C00] transition-colors" />
+                <Trophy className="w-4 h-4 text-[#f29a38]/70 group-hover:text-[#f29a38] transition-colors" />
               </div>
             </div>
 
             {/* 2. Wins (First-place finishes in completed matches) */}
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-3 sm:p-3.5 flex flex-col justify-between hover:border-[#FF8C00]/40 transition-all group">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f29a38]/60 rounded-none p-3.5 sm:p-4 flex flex-col justify-between hover:border-[#f29a38]/60 transition-all group">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Wins
               </span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-xl sm:text-2xl font-mono font-black text-white group-hover:text-[#FF8C00] transition-colors">
+                <span className="text-2xl font-headline font-black text-white group-hover:text-[#f29a38] transition-colors">
                   {winsCount}
                 </span>
-                <Flame className="w-4 h-4 text-[#FF8C00]/60 group-hover:text-[#FF8C00] transition-colors" />
+                <Flame className="w-4 h-4 text-[#f29a38]/70 group-hover:text-[#f29a38] transition-colors" />
               </div>
             </div>
 
             {/* 3. Eliminations / Kills (Aggregate kills recorded in match results) */}
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-3 sm:p-3.5 flex flex-col justify-between hover:border-[#FFB900]/40 transition-all group">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518]/60 rounded-none p-3.5 sm:p-4 flex flex-col justify-between hover:border-[#f5c518]/60 transition-all group">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Kills
               </span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-xl sm:text-2xl font-mono font-black text-white group-hover:text-[#FFB900] transition-colors">
+                <span className="text-2xl font-headline font-black text-white group-hover:text-[#f5c518] transition-colors">
                   {totalKills}
                 </span>
-                <Crosshair className="w-4 h-4 text-[#FFB900]/60 group-hover:text-[#FFB900] transition-colors" />
+                <Crosshair className="w-4 h-4 text-[#f5c518]/70 group-hover:text-[#f5c518] transition-colors" />
               </div>
             </div>
 
             {/* 4. Win Rate (Calculated percentage of completed matches won) */}
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-3 sm:p-3.5 flex flex-col justify-between hover:border-[#10B981]/40 transition-all group">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#10B981]/60 rounded-none p-3.5 sm:p-4 flex flex-col justify-between hover:border-[#10B981]/60 transition-all group">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Win Rate
               </span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-xl sm:text-2xl font-mono font-black text-white group-hover:text-[#10B981] transition-colors">
+                <span className="text-2xl font-headline font-black text-white group-hover:text-[#10B981] transition-colors">
                   {winRate}
                 </span>
-                <ShieldCheck className="w-4 h-4 text-[#10B981]/60 group-hover:text-[#10B981] transition-colors" />
+                <ShieldCheck className="w-4 h-4 text-[#10B981]/70 group-hover:text-[#10B981] transition-colors" />
               </div>
             </div>
 
             {/* 5. Earnings (Authoritative tournament prize earnings or honest '—' unavailable state) */}
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-3 sm:p-3.5 flex flex-col justify-between hover:border-[#10B981]/40 transition-all group col-span-2 sm:col-span-1">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#10B981]/60 rounded-none p-3.5 sm:p-4 flex flex-col justify-between hover:border-[#10B981]/60 transition-all group col-span-2 sm:col-span-1">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Earnings
               </span>
               <div className="mt-2 flex items-baseline justify-between">
-                <span className="text-xl sm:text-2xl font-mono font-black text-white group-hover:text-[#10B981] transition-colors">
+                <span className="text-2xl font-headline font-black text-white group-hover:text-[#10B981] transition-colors">
                   {hasEarningsData ? `₹${Math.floor(authoritativeEarnings)}` : '—'}
                 </span>
-                <Wallet className="w-4 h-4 text-[#10B981]/60 group-hover:text-[#10B981] transition-colors" />
+                <Wallet className="w-4 h-4 text-[#10B981]/70 group-hover:text-[#10B981] transition-colors" />
               </div>
             </div>
           </div>
@@ -517,9 +521,9 @@ export default function ProfilePage() {
         {/* ================================================== */}
         {/* 3. PROFILE CONTROL CENTER                          */}
         {/* ================================================== */}
-        <section aria-label="Profile Control Center" className="space-y-2.5">
+        <section aria-label="Profile Control Center" className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#A1A1AA]">
+            <h2 className="text-[11px] font-headline font-bold uppercase tracking-[0.18em] text-[#A3A3A3]">
               Profile Control Center
             </h2>
             <span className="text-[10px] font-mono text-[#71717A] uppercase tracking-wider">
@@ -527,125 +531,125 @@ export default function ProfilePage() {
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {/* 1. STATISTICS */}
             <Link
               to="/profile/statistics"
-              className="flex items-center justify-between p-3.5 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FFB900]/40 hover:from-[#18181B] hover:to-[#111215] transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between p-4 rounded-none bg-[#141414] hover:bg-[#181818] border border-white/10 hover:border-[#f5c518]/50 transition-all duration-200 group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/20 flex items-center justify-center text-[#FFB900] group-hover:scale-105 group-hover: transition-all">
+                <div className="w-10 h-10 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/25 flex items-center justify-center text-[#f5c518] group-hover:scale-105 transition-all">
                   <Activity className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-white group-hover:text-[#FFB900] transition-colors">
+                  <h3 className="text-sm sm:text-base font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#f5c518] transition-colors">
                     Statistics
                   </h3>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
-                    Performance & telemetry
+                  <p className="text-[11px] text-[#A3A3A3] font-sans">
+                    Performance &amp; telemetry
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#A1A1AA]">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]">
                   {kdRatio} K/D
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#FFB900] group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#f5c518] group-hover:translate-x-0.5 transition-all" />
               </div>
             </Link>
 
             {/* TEAM MANAGEMENT */}
             <Link
               to="/profile/team"
-              className="flex items-center justify-between p-3.5 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FFB900]/40 hover:from-[#18181B] hover:to-[#111215] transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between p-4 rounded-none bg-[#141414] hover:bg-[#181818] border border-white/10 hover:border-[#f5c518]/50 transition-all duration-200 group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/20 flex items-center justify-center text-[#FFB900] group-hover:scale-105 group-hover: transition-all">
+                <div className="w-10 h-10 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/25 flex items-center justify-center text-[#f5c518] group-hover:scale-105 transition-all">
                   <Users className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-white group-hover:text-[#FFB900] transition-colors">
+                  <h3 className="text-sm sm:text-base font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#f5c518] transition-colors">
                     Team Management
                   </h3>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
-                    Squad roster & invitations
+                  <p className="text-[11px] text-[#A3A3A3] font-sans">
+                    Squad roster &amp; invitations
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#A1A1AA]">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]">
                   Squad
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#FFB900] group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#f5c518] group-hover:translate-x-0.5 transition-all" />
               </div>
             </Link>
 
             {/* 2. MATCHES */}
             <Link
               to="/profile/history"
-              className="flex items-center justify-between p-3.5 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FF8C00]/40 hover:from-[#18181B] hover:to-[#111215] transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between p-4 rounded-none bg-[#141414] hover:bg-[#181818] border border-white/10 hover:border-[#f29a38]/50 transition-all duration-200 group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-none bg-[#FF8C00]/10 border border-[#FF8C00]/20 flex items-center justify-center text-[#FF8C00] group-hover:scale-105 group-hover: transition-all">
+                <div className="w-10 h-10 rounded-none bg-[#f29a38]/10 border border-[#f29a38]/25 flex items-center justify-center text-[#f29a38] group-hover:scale-105 transition-all">
                   <Trophy className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-white group-hover:text-[#FF8C00] transition-colors">
+                  <h3 className="text-sm sm:text-base font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#f29a38] transition-colors">
                     Matches
                   </h3>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
+                  <p className="text-[11px] text-[#A3A3A3] font-sans">
                     Tournament history
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#A1A1AA]">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]">
                   {userRegistrations.length} {userRegistrations.length === 1 ? 'Tournament' : 'Tournaments'}
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#FF8C00] group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#f29a38] group-hover:translate-x-0.5 transition-all" />
               </div>
             </Link>
 
             {/* 3. TROPHIES */}
             <Link
               to="/profile/achievements"
-              className="flex items-center justify-between p-3.5 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FFB900]/40 hover:from-[#18181B] hover:to-[#111215] transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between p-4 rounded-none bg-[#141414] hover:bg-[#181818] border border-white/10 hover:border-[#f5c518]/50 transition-all duration-200 group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/20 flex items-center justify-center text-[#FFB900] group-hover:scale-105 group-hover: transition-all">
+                <div className="w-10 h-10 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/25 flex items-center justify-center text-[#f5c518] group-hover:scale-105 transition-all">
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-white group-hover:text-[#FFB900] transition-colors">
+                  <h3 className="text-sm sm:text-base font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#f5c518] transition-colors">
                     Trophies
                   </h3>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
-                    Achievements & badges
+                  <p className="text-[11px] text-[#A3A3A3] font-sans">
+                    Achievements &amp; badges
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#A1A1AA]">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]">
                   Cabinet
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#FFB900] group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#f5c518] group-hover:translate-x-0.5 transition-all" />
               </div>
             </Link>
 
             {/* 4. WALLET */}
             <Link
               to="/wallet"
-              className="flex items-center justify-between p-3.5 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#10B981]/40 hover:from-[#18181B] hover:to-[#111215] transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between p-4 rounded-none bg-[#141414] hover:bg-[#181818] border border-white/10 hover:border-[#10B981]/50 transition-all duration-200 group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-none bg-[#10B981]/10 border border-[#10B981]/20 flex items-center justify-center text-[#10B981] group-hover:scale-105 group-hover: transition-all">
+                <div className="w-10 h-10 rounded-none bg-[#10B981]/10 border border-[#10B981]/25 flex items-center justify-center text-[#10B981] group-hover:scale-105 transition-all">
                   <Wallet className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-white group-hover:text-[#10B981] transition-colors">
+                  <h3 className="text-sm sm:text-base font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#10B981] transition-colors">
                     Wallet
                   </h3>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
+                  <p className="text-[11px] text-[#A3A3A3] font-sans">
                     Available balance
                   </p>
                 </div>
@@ -665,26 +669,26 @@ export default function ProfilePage() {
             {/* 5. SETTINGS */}
             <Link
               to="/settings"
-              className="flex items-center justify-between p-3.5 sm:p-4 rounded-none bg-[#111215] border border-[#27272A] hover:border-slate-400/40 hover:from-[#18181B] hover:to-[#111215] transition-all duration-200 group cursor-pointer"
+              className="flex items-center justify-between p-4 rounded-none bg-[#141414] hover:bg-[#181818] border border-white/10 hover:border-[#f5c518]/50 transition-all duration-200 group cursor-pointer"
             >
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-none bg-slate-400/10 border border-slate-400/20 flex items-center justify-center text-slate-400 group-hover:scale-105 group-hover: transition-all">
+                <div className="w-10 h-10 rounded-none bg-white/5 border border-white/15 flex items-center justify-center text-[#A3A3A3] group-hover:text-[#f5c518] group-hover:scale-105 transition-all">
                   <Settings className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-mono font-bold uppercase tracking-wider text-white group-hover:text-slate-300 transition-colors">
+                  <h3 className="text-sm sm:text-base font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#f5c518] transition-colors">
                     Settings
                   </h3>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
-                    Account & preferences
+                  <p className="text-[11px] text-[#A3A3A3] font-sans">
+                    Account &amp; preferences
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#18181B] border border-[#27272A] text-[10px] font-mono text-[#A1A1AA]">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]">
                   Configure
                 </span>
-                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-slate-300 group-hover:translate-x-0.5 transition-all" />
+                <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#f5c518] group-hover:translate-x-0.5 transition-all" />
               </div>
             </Link>
           </div>

@@ -35,6 +35,7 @@ import FormInput from '../components/common/FormInput'
 import AuthAlert from '../components/common/AuthAlert'
 import LoadingButton from '../components/common/LoadingButton'
 import AvatarUploadModal from '../components/common/AvatarUploadModal'
+import PlayerHubNav from '../components/profile/PlayerHubNav'
 import { isValidGameUid, isValidPhoneNumber, sanitizeString, sanitizeDigitsOnly } from '../utils/validationUtils'
 import { resolveAuthoritativeProfileIgn } from '../utils/playerIdentityUtils'
 
@@ -462,47 +463,45 @@ export default function EditProfilePage() {
   }
 
   return (
-    <div className="bg-[#000000] text-[#f5f5f5] min-h-screen pb-24 antialiased selection:bg-[#FFB900]/30 selection:text-[#FFB900]">
-      
+    <div className="bg-[#090909] text-white min-h-screen pb-24 antialiased selection:bg-[#f5c518] selection:text-[#090909]">
 
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 relative z-10 space-y-5 sm:space-y-6">
 
-      <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 relative z-10 space-y-6">
-        
         {/* Breadcrumb Navigation */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Link
             to="/profile"
-            className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#A1A1AA] hover:text-[#FFB900] uppercase tracking-wider transition-colors group"
+            className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#A3A3A3] hover:text-[#f5c518] uppercase tracking-wider transition-colors group"
           >
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
             <span>RETURN TO PROFILE</span>
           </Link>
 
-          <span className="text-[10px] font-mono font-extrabold uppercase px-2.5 py-1 bg-[#111215] border border-[#27272A] text-[#FFB900] rounded-none tracking-wider">
+          <span className="text-[10px] font-mono font-extrabold uppercase px-2.5 py-1 bg-[#141414] border border-[#f5c518]/35 text-[#f5c518] rounded-none tracking-wider">
             FREE FIRE INDIA ONLY
           </span>
         </div>
 
+        <PlayerHubNav />
+
         {/* Page Header */}
-        <div className="border-b border-[#27272A] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-2 h-2 rounded-none bg-[#FFB900] " />
-              <span className="font-mono text-[11px] font-extrabold text-[#FFB900] uppercase tracking-widest">
-                PLAYER IDENTITY
-              </span>
+        <div className="border-b border-white/10 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-[11px] font-headline font-bold uppercase tracking-[0.2em] text-[#A3A3A3]">
+              <span className="w-5 h-[2px] bg-[#f5c518]" aria-hidden="true" />
+              <span>PLAYER IDENTITY</span>
             </div>
-            <h1 className="font-headline text-xl sm:text-2xl font-black text-white uppercase tracking-wider">
-              EDIT PROFILE
+            <h1 className="font-headline text-3xl sm:text-4xl font-black text-white uppercase tracking-tight leading-none">
+              EDIT <em className="text-[#f5c518] italic">PROFILE.</em>
             </h1>
-            <p className="text-xs font-sans text-[#A1A1AA] mt-0.5">
+            <p className="text-xs font-sans text-[#A3A3A3]">
               Manage competitive handle, Free Fire India player credentials, and verified evidence.
             </p>
           </div>
 
           {/* Unsaved Changes Indicator */}
           {isDirty && (
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-[#FFB900]/10 border border-[#FFB900]/40 rounded-none text-[11px] font-mono font-bold text-[#FFB900] animate-pulse">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-[#f5c518]/10 border border-[#f5c518]/40 rounded-none text-[11px] font-mono font-bold text-[#f5c518] animate-pulse self-start sm:self-auto">
               <Sparkles className="w-3.5 h-3.5" />
               <span>UNSAVED CHANGES</span>
             </div>
@@ -516,15 +515,12 @@ export default function EditProfilePage() {
 
           {/* LEFT COLUMN: Identity Preview Card */}
           <aside className="lg:col-span-4 space-y-4">
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 relative overflow-hidden shadow-xl">
-              {/* Subtle accent line */}
-              <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#FFB900]/40 to-transparent" />
-
+            <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-5 relative overflow-hidden">
               <div className="flex flex-col items-center text-center space-y-3">
-                
+
                 {/* Avatar with Upload Action */}
                 <div className="relative group">
-                  <div className="w-24 h-24 rounded-none overflow-hidden border-2 border-[#27272A] group-hover:border-[#FFB900] transition-all bg-[#18181B] flex items-center justify-center shadow-lg">
+                  <div className="w-24 h-24 rounded-none overflow-hidden border-2 border-white/15 group-hover:border-[#f5c518] transition-all bg-[#181818] flex items-center justify-center">
                     {avatarUrl ? (
                       <img
                         src={avatarUrl}
@@ -532,29 +528,29 @@ export default function EditProfilePage() {
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-2xl font-bold font-mono text-[#FFB900] bg-[#18181B]">
+                      <div className="w-full h-full flex items-center justify-center text-2xl font-bold font-mono text-[#f5c518] bg-[#181818]">
                         {(formData.username || 'P')[0]?.toUpperCase()}
                       </div>
                     )}
                   </div>
-                  
+
                   <button
                     type="button"
                     onClick={() => setIsAvatarModalOpen(true)}
-                    className="absolute inset-0 rounded-none bg-black/70 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-1 cursor-pointer"
+                    className="absolute inset-0 rounded-none bg-[#090909]/80 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-white gap-1 cursor-pointer"
                     title="Change Avatar Photo"
                   >
-                    <Camera className="w-5 h-5 text-[#FFB900]" />
+                    <Camera className="w-5 h-5 text-[#f5c518]" />
                     <span className="text-[9px] font-mono font-bold uppercase tracking-wider">CHANGE</span>
                   </button>
                 </div>
 
                 {/* Name & Tier */}
-                <div className="space-y-1 w-full">
-                  <h2 className="font-headline text-base font-extrabold text-white uppercase tracking-wide truncate">
+                <div className="space-y-1.5 w-full">
+                  <h2 className="font-headline text-xl font-black text-white uppercase tracking-tight truncate">
                     {formData.username || 'UNNAMED PLAYER'}
                   </h2>
-                  
+
                   {/* Badges Container */}
                   <div className="flex items-center justify-center gap-1.5 flex-wrap">
                     {/* Verification Status Badge (Read-Only) */}
@@ -565,7 +561,7 @@ export default function EditProfilePage() {
                       </span>
                     )}
                     {verificationStatus === 'Pending' && (
-                      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/40 uppercase flex items-center gap-1">
+                      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-[#f5c518]/15 text-[#f5c518] border border-[#f5c518]/40 uppercase flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         PENDING
                       </span>
@@ -577,34 +573,33 @@ export default function EditProfilePage() {
                       </span>
                     )}
                     {verificationStatus === 'Unverified' && (
-                      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-[#27272A] text-[#A1A1AA] border border-[#27272A] uppercase">
+                      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-[#181818] text-[#A3A3A3] border border-white/10 uppercase">
                         UNVERIFIED
                       </span>
                     )}
 
                     {/* PRO Badge (Read-Only) */}
-                    <span className={`px-2 py-0.5 rounded-none text-[10px] font-mono font-bold uppercase ${
-                      isPro
-                        ? 'bg-[#FF8C00]/15 text-[#FF8C00] border border-[#FF8C00]/40'
-                        : 'bg-[#18181b] text-[#71717A] border border-[#27272A]'
-                    }`}>
+                    <span className={`px-2 py-0.5 rounded-none text-[10px] font-mono font-bold uppercase ${isPro
+                        ? 'bg-[#f29a38]/15 text-[#f29a38] border border-[#f29a38]/40'
+                        : 'bg-[#181818] text-[#71717A] border border-white/10'
+                      }`}>
                       {isPro ? 'PRO TIER' : 'STANDARD'}
                     </span>
                   </div>
                 </div>
 
                 {/* Identity Quick Data Strip */}
-                <div className="w-full pt-3 border-t border-[#27272A] space-y-2 text-left text-xs font-mono">
+                <div className="w-full pt-3 border-t border-white/10 space-y-2 text-left text-xs font-mono">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] text-[#71717A] uppercase">FF MAX UID</span>
-                    <span className="text-[#FFB900] font-bold tracking-wider">
+                    <span className="text-[#f5c518] font-bold tracking-wider">
                       {formData.freeFireUid || 'NOT SET'}
                     </span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] text-[#71717A] uppercase">EMAIL</span>
-                    <span className="text-[#A1A1AA] truncate max-w-[140px] text-[11px]">
+                    <span className="text-[#A3A3A3] truncate max-w-[140px] text-[11px]">
                       {user?.email || 'N/A'}
                     </span>
                   </div>
@@ -614,7 +609,7 @@ export default function EditProfilePage() {
                 <button
                   type="button"
                   onClick={() => setIsAvatarModalOpen(true)}
-                  className="w-full py-2 bg-[#18181B] hover:bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/60 text-[#FFB900] rounded-none text-[11px] font-mono font-bold uppercase transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-2.5 bg-[#181818] hover:bg-[#f5c518] border border-white/15 hover:border-[#f5c518] text-[#f5c518] hover:text-[#090909] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   <span>UPLOAD AVATAR</span>
@@ -624,9 +619,9 @@ export default function EditProfilePage() {
             </div>
 
             {/* Profile Guidelines Box */}
-            <div className="p-4 bg-[#111215] border border-[#27272A] rounded-none text-xs space-y-2 text-[#A1A1AA]">
-              <div className="flex items-center gap-1.5 text-white font-mono font-bold text-[11px] uppercase">
-                <Shield className="w-3.5 h-3.5 text-[#FFB900]" />
+            <div className="p-4 bg-[#141414] border border-white/10 rounded-none text-xs space-y-2 text-[#A3A3A3]">
+              <div className="flex items-center gap-1.5 text-white font-headline font-bold text-xs uppercase tracking-wider">
+                <Shield className="w-3.5 h-3.5 text-[#f5c518]" />
                 <span>COMPLIANCE RULES</span>
               </div>
               <ul className="list-disc list-inside space-y-1 text-[11px] font-sans">
@@ -641,13 +636,13 @@ export default function EditProfilePage() {
           {/* RIGHT COLUMN: Edit Form */}
           <div className="lg:col-span-8 space-y-6">
             <form onSubmit={handleSaveProfile} noValidate className="space-y-6">
-              
+
               {/* SECTION: GENERAL IDENTITY */}
-              <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
+              <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <div className="flex items-center gap-2">
-                    <User className="w-4 h-4 text-[#FFB900]" />
-                    <span className="font-mono text-xs font-bold text-white uppercase tracking-wider">
+                    <User className="w-4 h-4 text-[#f5c518]" />
+                    <span className="font-headline text-sm font-bold text-white uppercase tracking-wider">
                       GENERAL IDENTITY
                     </span>
                   </div>
@@ -672,7 +667,7 @@ export default function EditProfilePage() {
                   {/* Primary Auth Email (Read-Only) */}
                   <div className="space-y-1.5 text-left">
                     <div className="flex items-center justify-between">
-                      <label className="block font-label-md text-[11px] font-bold text-[#A1A1AA] uppercase tracking-wider">
+                      <label className="block font-label-md text-[11px] font-bold text-[#A3A3A3] uppercase tracking-wider">
                         PRIMARY AUTH EMAIL
                       </label>
                       <span className="text-[9px] font-mono font-bold text-[#71717A] uppercase flex items-center gap-1">
@@ -690,11 +685,11 @@ export default function EditProfilePage() {
                         disabled
                         readOnly
                         aria-readonly="true"
-                        className="w-full bg-[#18181B] border border-[#27272A] rounded-none py-2.5 pl-10 pr-3 text-xs font-mono text-[#A1A1AA] cursor-not-allowed select-none"
+                        className="w-full bg-[#181818] border border-white/10 rounded-none py-2.5 pl-10 pr-3 text-xs font-mono text-[#A3A3A3] cursor-not-allowed select-none"
                       />
                     </div>
                     <p className="text-[10px] text-[#71717A] font-sans">
-                      Linked to authentication provider. Managed under Security & Auth.
+                      Linked to authentication provider. Managed under Security &amp; Auth.
                     </p>
                   </div>
                 </div>
@@ -741,16 +736,16 @@ export default function EditProfilePage() {
               </div>
 
               {/* SECTION: IN-GAME PROFILE EVIDENCE PROOF */}
-              <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 space-y-4 shadow-xl">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#27272A] pb-3">
+              <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <ShieldCheck className="w-4 h-4 text-[#FFB900]" />
-                      <span className="font-mono text-xs font-bold text-white uppercase tracking-wider">
+                      <ShieldCheck className="w-4 h-4 text-[#f5c518]" />
+                      <span className="font-headline text-sm font-bold text-white uppercase tracking-wider">
                         FREE FIRE IN-GAME PROFILE EVIDENCE
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#A1A1AA] mt-0.5 font-sans">
+                    <p className="text-[11px] text-[#A3A3A3] mt-0.5 font-sans">
                       Upload your in-game profile screenshot for authoritative administrator verification.
                     </p>
                   </div>
@@ -764,7 +759,7 @@ export default function EditProfilePage() {
                       </span>
                     )}
                     {verificationStatus === 'Pending' && (
-                      <span className="px-2.5 py-1 rounded-none text-[10px] font-mono font-bold bg-[#f59e0b]/15 text-[#f59e0b] border border-[#f59e0b]/40 uppercase flex items-center gap-1">
+                      <span className="px-2.5 py-1 rounded-none text-[10px] font-mono font-bold bg-[#f5c518]/15 text-[#f5c518] border border-[#f5c518]/40 uppercase flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         Pending Verification
                       </span>
@@ -794,7 +789,7 @@ export default function EditProfilePage() {
 
                 {/* Screenshot Preview & Upload Controls */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
-                  <div className="sm:col-span-5 aspect-video bg-[#18181B] border border-[#27272A] rounded-none overflow-hidden flex items-center justify-center relative">
+                  <div className="sm:col-span-5 aspect-video bg-[#181818] border border-white/10 rounded-none overflow-hidden flex items-center justify-center relative">
                     {proofPreviewUrl ? (
                       <img
                         src={proofPreviewUrl}
@@ -802,7 +797,7 @@ export default function EditProfilePage() {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="text-center p-3 space-y-1 text-[#A1A1AA]">
+                      <div className="text-center p-3 space-y-1 text-[#A3A3A3]">
                         <FileImage className="w-6 h-6 mx-auto opacity-60" />
                         <span className="text-[10px] font-mono block">No screenshot uploaded</span>
                       </div>
@@ -810,11 +805,11 @@ export default function EditProfilePage() {
                   </div>
 
                   <div className="sm:col-span-7 space-y-3">
-                    <label className="text-[11px] font-mono font-bold text-[#A1A1AA] uppercase block">
+                    <label className="text-[11px] font-mono font-bold text-[#A3A3A3] uppercase block">
                       {proofEvidence ? 'REPLACE / RE-UPLOAD SCREENSHOT' : 'UPLOAD IN-GAME SCREENSHOT'}
                     </label>
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <label className="px-3 py-2 bg-[#18181B] border border-[#27272A] hover:border-[#FFB900] text-white hover:text-[#FFB900] rounded-none text-xs font-mono font-bold uppercase transition-all cursor-pointer flex items-center gap-2">
+                      <label className="px-3.5 py-2 bg-[#181818] border border-white/15 hover:border-[#f5c518] text-white hover:text-[#f5c518] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2">
                         <Upload className="w-3.5 h-3.5" />
                         <span>{stagedFile ? 'CHANGE SCREENSHOT' : 'SELECT SCREENSHOT'}</span>
                         <input
@@ -831,7 +826,7 @@ export default function EditProfilePage() {
                           type="button"
                           onClick={handleSubmitProof}
                           disabled={isProofUploading}
-                          className="px-3.5 py-2 bg-[#FFB900] hover:bg-[#FFC933] text-black font-mono font-bold uppercase rounded-none text-xs transition-all  flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="px-3.5 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-bold uppercase tracking-wider rounded-none text-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>{isProofUploading ? 'UPLOADING...' : 'SUBMIT PROOF'}</span>
@@ -843,7 +838,7 @@ export default function EditProfilePage() {
                           type="button"
                           onClick={handleCancelStagedFile}
                           disabled={isProofUploading}
-                          className="px-2.5 py-2 bg-[#18181b] border border-[#27272A] hover:border-[#EF4444] hover:text-[#EF4444] rounded-none text-xs font-mono font-bold uppercase transition-all flex items-center gap-1 cursor-pointer"
+                          className="px-2.5 py-2 bg-[#181818] border border-white/15 hover:border-[#EF4444] hover:text-[#EF4444] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-all flex items-center gap-1 cursor-pointer"
                         >
                           <X className="w-3.5 h-3.5" />
                           <span>CANCEL</span>
@@ -862,12 +857,12 @@ export default function EditProfilePage() {
               </div>
 
               {/* SECTION: SOCIALS & BIO */}
-              <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 space-y-4 shadow-xl">
-                <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
+              <div className="bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <div className="flex items-center gap-2">
-                    <Link2 className="w-4 h-4 text-[#FFB900]" />
-                    <span className="font-mono text-xs font-bold text-white uppercase tracking-wider">
-                      SOCIALS & PLAYER BIO
+                    <Link2 className="w-4 h-4 text-[#f5c518]" />
+                    <span className="font-headline text-sm font-bold text-white uppercase tracking-wider">
+                      SOCIALS &amp; PLAYER BIO
                     </span>
                   </div>
                   <span className="text-[10px] font-mono text-[#71717A] uppercase">STEP 3 OF 3</span>
@@ -897,10 +892,10 @@ export default function EditProfilePage() {
 
                 <div className="space-y-1.5 text-left">
                   <div className="flex items-center justify-between">
-                    <label className="block font-label-md text-[11px] font-bold text-[#A1A1AA] uppercase tracking-wider">
+                    <label className="block font-label-md text-[11px] font-bold text-[#A3A3A3] uppercase tracking-wider">
                       PLAYER BIO
                     </label>
-                    <span className="text-[10px] font-mono font-bold text-[#A1A1AA]">
+                    <span className="text-[10px] font-mono font-bold text-[#A3A3A3]">
                       {formData.bio.length}/200
                     </span>
                   </div>
@@ -911,7 +906,7 @@ export default function EditProfilePage() {
                     rows={3}
                     maxLength={200}
                     placeholder="Competitive roles, favorite guns, or team accolades..."
-                    className="w-full bg-[#18181B] border border-[#27272A] rounded-none p-3 text-xs font-sans text-white placeholder-[#71717A] focus:border-[#FFB900] focus:outline-none transition-colors"
+                    className="w-full bg-[#181818] border border-white/10 rounded-none p-3 text-xs font-sans text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none transition-colors"
                   ></textarea>
                   {errors.bio && (
                     <p className="text-[11px] text-[#EF4444]" role="alert">{errors.bio}</p>
@@ -920,10 +915,10 @@ export default function EditProfilePage() {
               </div>
 
               {/* STICKY SAVE / CANCEL BAR */}
-              <div className="sticky bottom-4 z-30 p-4 bg-[#111215]/95 backdrop-blur-md border border-[#27272A] rounded-none shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="sticky bottom-4 z-30 p-4 bg-[#141414]/95 backdrop-blur-md border border-white/10 border-t-2 border-t-[#f5c518] rounded-none shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col sm:flex-row items-center justify-between gap-3">
                 <div className="flex items-center gap-2 text-xs font-mono">
                   {isDirty ? (
-                    <span className="text-[#FFB900] font-bold flex items-center gap-1.5">
+                    <span className="text-[#f5c518] font-bold flex items-center gap-1.5">
                       <Sparkles className="w-3.5 h-3.5" />
                       UNSAVED MODIFICATIONS DETECTED
                     </span>
@@ -941,7 +936,7 @@ export default function EditProfilePage() {
                       type="button"
                       onClick={handleDiscardChanges}
                       disabled={isSaving}
-                      className="px-4 py-2.5 bg-[#18181B] border border-[#27272A] hover:border-[#EF4444] hover:text-[#EF4444] text-xs font-mono font-bold uppercase rounded-none transition-all cursor-pointer disabled:opacity-50"
+                      className="px-4 py-2.5 bg-[#181818] border border-white/15 hover:border-[#EF4444] hover:text-[#EF4444] text-xs font-headline font-bold uppercase tracking-wider rounded-none transition-all cursor-pointer disabled:opacity-50"
                     >
                       DISCARD
                     </button>
@@ -949,7 +944,7 @@ export default function EditProfilePage() {
 
                   <Link
                     to="/profile"
-                    className="px-4 py-2.5 bg-[#18181B] border border-[#27272A] hover:border-[#A1A1AA] text-xs font-mono font-bold uppercase rounded-none text-[#A1A1AA] hover:text-white transition-all text-center flex-1 sm:flex-none"
+                    className="px-4 py-2.5 bg-[#181818] border border-white/15 hover:border-white/40 text-xs font-headline font-bold uppercase tracking-wider rounded-none text-[#A3A3A3] hover:text-white transition-all text-center flex-1 sm:flex-none"
                   >
                     CANCEL
                   </Link>
@@ -958,7 +953,7 @@ export default function EditProfilePage() {
                     type="submit"
                     loading={isSaving}
                     disabled={!isDirty || isSaving}
-                    className="flex-1 sm:flex-none px-6 py-2.5 bg-[#FFB900] hover:bg-[#FFC933] text-black font-mono font-extrabold uppercase rounded-none text-xs transition-all  flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer"
+                    className="flex-1 sm:flex-none px-6 py-2.5 bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-extrabold uppercase tracking-wider rounded-none text-xs transition-all flex items-center justify-center gap-2 min-h-[40px] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>SAVE CHANGES</span>
