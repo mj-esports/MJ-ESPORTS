@@ -207,7 +207,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
             playerEmail: team.email || `player${idx + 1}@mjesports.gg`,
             tournamentId: t.id,
             tournamentTitle: t.title || 'Tournament Match',
-            game: (t.game || 'Free Fire India').includes('Free Fire') ? 'Free Fire India' : 'BGMI Mobile',
+            game: 'Free Fire India',
             amount: entryFeeNum,
             paymentMethod: team.paymentMethod || (entryFeeNum === 0 ? 'Free Entry' : 'Online Gateway'),
             paymentStatus: (team.paymentStatus || 'SUCCESS').toUpperCase(),
@@ -232,7 +232,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
         playerEmail: r.user_email || r.email || 'player@example.com',
         tournamentId: r.tournament_id,
         tournamentTitle: tourney?.title || r.tournament_title || 'Tournament',
-        game: (tourney?.game || r.game || 'Free Fire India').includes('Free Fire') ? 'Free Fire India' : 'BGMI Mobile',
+        game: 'Free Fire India',
         amount: Number(r.amount_paid || feeNum),
         paymentMethod: r.payment_method || (feeNum === 0 ? 'Free Entry' : 'Online Gateway'),
         paymentStatus: (r.status || r.payment_status || 'SUCCESS').toUpperCase(),
@@ -389,7 +389,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
       return {
         id: t.id,
         title: t.title || 'Tournament',
-        game: (t.game || 'Free Fire India').includes('Free Fire') ? 'Free Fire India' : 'BGMI Mobile',
+        game: 'Free Fire India',
         entryFee: `₹${entryFee}`,
         entryFeeNum: entryFee,
         maxSlots,
@@ -418,7 +418,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
         isDbRecord: true,
         tournamentId: item.tournament_id,
         tournamentTitle: tourney?.title || 'Tournament Match',
-        game: (tourney?.game || 'Free Fire India').includes('Free Fire') ? 'Free Fire India' : 'BGMI Mobile',
+        game: 'Free Fire India',
         prizePool: parseInt((tourney?.prizePool || tourney?.prize_pool || '0').replace(/[^0-9]/g, ''), 10) || 0,
         winnerTeam: item.winner_game_ign || 'Alpha Esports Squad',
         winnerGameUid: item.winner_game_uid || '518920412',
@@ -558,23 +558,19 @@ export default function FinanceDashboardView({ tournaments = [] }) {
     return warnings
   }, [tournaments, winnerPayoutQueue, allTransactions])
 
-  // Game-wise Revenue Breakdown
+  // Game-wise Revenue Breakdown (Free Fire India Only)
   const gameBreakdown = useMemo(() => {
     let ffRev = 0
-    let bgmiRev = 0
 
     allTransactions.forEach((tx) => {
       if (['SUCCESS', 'PAID', 'APPROVED', 'VERIFIED'].includes(tx.paymentStatus)) {
-        if (tx.game.includes('Free Fire')) ffRev += tx.amount
-        else bgmiRev += tx.amount
+        ffRev += tx.amount
       }
     })
 
-    const total = ffRev + bgmiRev
-    const ffPct = total > 0 ? Math.round((ffRev / total) * 100) : 50
-    const bgmiPct = total > 0 ? Math.round((bgmiRev / total) * 100) : 50
+    const ffPct = ffRev > 0 ? 100 : 0
 
-    return { ffRev, bgmiRev, ffPct, bgmiPct }
+    return { ffRev, ffPct }
   }, [allTransactions])
 
   // Pagination for Transaction Table
@@ -1003,16 +999,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
                         <div className="h-full bg-[#FFB900]" style={{ width: `${gameBreakdown.ffPct}%` }} />
                       </div>
                     </div>
-
-                    <div>
-                      <div className="flex justify-between items-center text-xs font-bold mb-1">
-                        <span className="text-[#FF8C00]">BGMI Mobile</span>
-                        <span className="text-[#FF8C00]">₹{gameBreakdown.bgmiRev.toLocaleString()} ({gameBreakdown.bgmiPct}%)</span>
-                      </div>
-                      <div className="w-full h-2 bg-[#000000] rounded-none overflow-hidden border border-[#27272A]/40">
-                        <div className="h-full bg-[#FF8C00]" style={{ width: `${gameBreakdown.bgmiPct}%` }} />
-                      </div>
-                    </div>
+                    <p className="text-[11px] text-[#A1A1AA]">Platform revenue exclusively powered by Free Fire India competitions.</p>
                   </div>
                 </div>
 
@@ -1111,7 +1098,6 @@ export default function FinanceDashboardView({ tournaments = [] }) {
                   >
                     <option value="ALL">ALL GAMES</option>
                     <option value="FREE FIRE">FREE FIRE INDIA</option>
-                    <option value="BGMI">BGMI MOBILE</option>
                   </select>
 
                   <select

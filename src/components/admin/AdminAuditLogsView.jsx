@@ -15,7 +15,7 @@ export default function AdminAuditLogsView() {
       action: 'PUBLISH_ROOM_CREDENTIALS',
       category: 'MATCH',
       severity: 'INFO',
-      details: 'Published Room ID: 984102, Pass: 7781 for tournament "BGMI Pro Scrims T1".',
+      details: 'Published Room ID: 984102, Pass: 7781 for tournament "Free Fire India Pro Scrims T1".',
       ip: '103.24.12.89',
     },
     {

@@ -699,7 +699,6 @@ export default function SettingsView() {
                       className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#FFB900] cursor-pointer"
                     >
                       <option value="Free Fire India">Free Fire India</option>
-                      <option value="BGMI">Battlegrounds Mobile India (BGMI)</option>
                     </select>
                     <p className="text-[11px] text-[#A1A1AA] font-body">Preset selection for new bracket setups.</p>
                   </div>

@@ -51,7 +51,7 @@ import {
 } from '../../../utils/tournamentPrizeUtils'
 import LoadingButton from '../../common/LoadingButton'
 
-// Standard Esports Placement Points Table (FF / BGMI standard)
+// Standard Esports Placement Points Table (Free Fire India standard)
 const STANDARD_PLACEMENT_PTS = {
   1: 12, // Booyah / 1st Place
   2: 9,  // 2nd Place

@@ -66,7 +66,6 @@ export default function PlayerDirectoryTable({ users = [], onSelectPlayer, onUpd
             >
               <option value="ALL" className="bg-[#111215]">All Games</option>
               <option value="FREEFIRE" className="bg-[#111215]">Free Fire India</option>
-              <option value="BGMI" className="bg-[#111215]">BGMI Mobile</option>
             </select>
           </div>
 

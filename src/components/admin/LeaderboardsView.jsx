@@ -17,9 +17,9 @@ import AuthAlert from '../common/AuthAlert'
 import LoadingButton from '../common/LoadingButton'
 import { useToast } from '../../contexts/ToastContext'
 
-// Standard Esports Placement Points Table (FF / BGMI standard)
+// Standard Esports Placement Points Table (Free Fire India standard)
 const STANDARD_PLACEMENT_PTS = {
-  1: 12, // Booyah / Chicken Dinner
+  1: 12, // Booyah / 1st Place
   2: 9,
   3: 8,
   4: 7,

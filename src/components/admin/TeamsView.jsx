@@ -306,8 +306,7 @@ export default function TeamsView({ tournaments = [] }) {
               className="bg-[#000000] border border-[#27272A] text-white text-xs font-mono font-bold rounded-none px-3 py-2.5 focus:outline-none focus:border-[#FFB900]"
             >
               <option value="ALL">ALL GAMES</option>
-              <option value="FREEFIRE">FREE FIRE</option>
-              <option value="BGMI">BGMI</option>
+              <option value="FREEFIRE">FREE FIRE INDIA</option>
             </select>
           </div>
 

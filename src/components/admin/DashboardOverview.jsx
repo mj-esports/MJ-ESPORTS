@@ -181,7 +181,7 @@ export default function DashboardOverview({ tournaments = [], setActiveTab }) {
   const quickActionsList = [
     {
       title: 'New Tournament',
-      description: 'Create FF / BGMI Arena',
+      description: 'Create Free Fire India Arena',
       icon: PlusCircle,
       onClick: () => setActiveTab('tournaments'),
       colorClass: 'text-[#FFB900]',

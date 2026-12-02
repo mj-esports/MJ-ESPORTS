@@ -87,22 +87,12 @@ export default function AnalyticsView({ tournaments = [] }) {
     }
   }, [tournaments, dbPlayersCount, dbTeamsCount])
 
-  // 2. Game Popularity Split (Free Fire vs BGMI)
+  // 2. Game Participation Split (Free Fire India Only)
   const gameSplit = useMemo(() => {
-    let ffCount = 0
-    let bgmiCount = 0
+    const ffCount = tournaments.length
+    const ffPct = ffCount > 0 ? 100 : 0
 
-    tournaments.forEach((t) => {
-      const gameName = (t.game || '').toLowerCase()
-      if (gameName.includes('free fire')) ffCount += 1
-      else if (gameName.includes('bgmi')) bgmiCount += 1
-    })
-
-    const totalGames = ffCount + bgmiCount
-    const ffPct = totalGames > 0 ? Math.round((ffCount / totalGames) * 100) : 50
-    const bgmiPct = totalGames > 0 ? Math.round((bgmiCount / totalGames) * 100) : 50
-
-    return { ffCount, bgmiCount, ffPct, bgmiPct }
+    return { ffCount, ffPct }
   }, [tournaments])
 
   // 3. Dynamic Registration Trend Bars

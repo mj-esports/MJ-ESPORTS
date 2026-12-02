@@ -2,7 +2,7 @@
  * MJ ESPORTS — Player Identity & IGN Normalization Utilities
  * 
  * Provides canonical IGN formatting and deterministic Unicode-aware normalization
- * for Free Fire & BGMI player identity matching.
+ * for Free Fire India player identity matching.
  */
 
 import { isValidGameUid, sanitizeString } from './validationUtils.js'
