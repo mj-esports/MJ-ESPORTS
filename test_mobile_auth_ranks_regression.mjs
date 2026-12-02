@@ -53,10 +53,10 @@ runAudit('2. Footer applies standardized bottom clearance for mobile BottomNavig
     content.includes('pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-6'),
     'Footer applies exact safe-area mobile bottom clearance without excessive dead space'
   )
-  assert.ok(content.includes('bg-[#000000]'), 'Footer background matches deep black token')
-  assert.ok(content.includes('border-t border-[#1B1B1F]'), 'Footer uses subtle dark border')
-  assert.ok(content.includes('MJ <span className="text-[#FFB900]">ESPORTS</span>'), 'Footer branding uses amber token')
-  assert.ok(content.includes('text-[#FF6200]'), 'Footer subtitle uses fire-orange token')
+  assert.ok(content.includes('bg-[#090909]'), 'Footer background matches 2026 Figma obsidian token #090909')
+  assert.ok(content.includes('border-t border-white/10'), 'Footer uses subtle obsidian border')
+  assert.ok(content.includes('MJ <span className="text-[#f5c518]">ESPORTS</span>'), 'Footer branding uses 2026 Figma gold token #f5c518')
+  assert.ok(content.includes('text-[#f5c518]') && content.includes('FREE FIRE INDIA ARENA'), 'Footer subtitle uses 2026 Figma gold token and Free Fire India Arena label')
   assert.ok(content.includes('to="/privacy"'), 'Footer links to Privacy Policy')
   assert.ok(content.includes('to="/terms"'), 'Footer links to Terms of Service')
 })
@@ -75,7 +75,7 @@ runAudit('3. AuthLayout header standardizes height and branding with Public Navb
     'AuthLayout header uses standard responsive container max-w-7xl'
   )
   assert.ok(
-    content.includes('Free Fire MAX Arena'),
+    content.includes('Free Fire India Arena'),
     'AuthLayout header includes two-line brand tagline'
   )
   assert.ok(
@@ -103,20 +103,20 @@ runAudit('5. LoginPage and RegisterPage cards share identical responsive width a
   const loginContent = fs.readFileSync(path.resolve('src/pages/LoginPage.jsx'), 'utf8')
   const registerContent = fs.readFileSync(path.resolve('src/pages/RegisterPage.jsx'), 'utf8')
 
-  const expectedCardClasses = 'w-full max-w-md md:max-w-4xl bg-[#111318] border border-[#2A2A30] rounded-none overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col md:flex-row relative min-w-0'
+  const expectedCardClasses = 'w-full max-w-md md:max-w-4xl bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.85)] flex flex-col md:flex-row relative min-w-0'
 
-  assert.ok(loginContent.includes(expectedCardClasses), 'LoginPage card uses standardized responsive classes')
-  assert.ok(registerContent.includes(expectedCardClasses), 'RegisterPage card uses identical standardized responsive classes')
+  assert.ok(loginContent.includes(expectedCardClasses), 'LoginPage card uses standardized 2026 Figma responsive classes')
+  assert.ok(registerContent.includes(expectedCardClasses), 'RegisterPage card uses identical standardized 2026 Figma responsive classes')
 })
 
 runAudit('6. LoginPage and RegisterPage forms use min-w-0 and identical padding on right column', () => {
   const loginContent = fs.readFileSync(path.resolve('src/pages/LoginPage.jsx'), 'utf8')
   const registerContent = fs.readFileSync(path.resolve('src/pages/RegisterPage.jsx'), 'utf8')
 
-  const expectedColumn = 'w-full md:w-[54%] p-5 sm:p-8 lg:p-10 flex flex-col justify-between bg-[#111318] min-w-0'
+  const expectedColumn = 'w-full md:w-[54%] p-5 sm:p-8 lg:p-10 flex flex-col justify-between bg-[#141414] min-w-0'
 
-  assert.ok(loginContent.includes(expectedColumn), 'LoginPage right column matches responsive padding and min-w-0')
-  assert.ok(registerContent.includes(expectedColumn), 'RegisterPage right column matches responsive padding and min-w-0')
+  assert.ok(loginContent.includes(expectedColumn), 'LoginPage right column matches responsive padding, min-w-0, and #141414 surface')
+  assert.ok(registerContent.includes(expectedColumn), 'RegisterPage right column matches responsive padding, min-w-0, and #141414 surface')
 })
 
 runAudit('7. Zero fixed-width overflows (>320px) in Auth and Ranks pages', () => {
@@ -141,12 +141,12 @@ runAudit('7. Zero fixed-width overflows (>320px) in Auth and Ranks pages', () =>
   }
 })
 
-runAudit('8. Form buttons enforce touch-friendly height and amber theme styling', () => {
+runAudit('8. Form buttons enforce touch-friendly height and gold theme styling', () => {
   const loginContent = fs.readFileSync(path.resolve('src/pages/LoginPage.jsx'), 'utf8')
   const registerContent = fs.readFileSync(path.resolve('src/pages/RegisterPage.jsx'), 'utf8')
 
-  assert.ok(loginContent.includes('bg-[#FFB900]'), 'LoginPage primary submit button uses amber token')
-  assert.ok(registerContent.includes('bg-[#FFB900]'), 'RegisterPage primary submit button uses amber token')
+  assert.ok(loginContent.includes('bg-[#f5c518]'), 'LoginPage primary submit button uses 2026 Figma gold token #f5c518')
+  assert.ok(registerContent.includes('bg-[#f5c518]'), 'RegisterPage primary submit button uses 2026 Figma gold token #f5c518')
   assert.ok(loginContent.includes('size="lg"'), 'LoginPage button uses size lg for touch target')
   assert.ok(registerContent.includes('size="lg"'), 'RegisterPage button uses size lg for touch target')
   assert.ok(loginContent.includes('py-3.5'), 'LoginPage button py-3.5 provides >= 44px touch height')
@@ -176,12 +176,13 @@ runAudit('10. LeaderboardPage hides ugly native scrollbar on horizontal event fi
   )
 })
 
-runAudit('11. LeaderboardPage cards adhere to Free Fire MAX theme tokens', () => {
+runAudit('11. LeaderboardPage cards adhere to Free Fire India theme tokens', () => {
   const content = fs.readFileSync(path.resolve('src/pages/LeaderboardPage.jsx'), 'utf8')
-  assert.ok(content.includes('bg-[#111318]'), 'Card backgrounds use #111318')
-  assert.ok(content.includes('border-[#2A2A30]'), 'Card borders use #2A2A30')
-  assert.ok(content.includes('text-[#FFB900]'), 'Rank 1 accents use amber #FFB900')
-  assert.ok(content.includes('text-[#FF6200]'), 'Kills and Rank 3 accents use fire orange #FF6200')
+  assert.ok(content.includes('bg-[#090909]'), 'Page background uses 2026 Figma obsidian token #090909')
+  assert.ok(content.includes('bg-[#141414]'), 'Card backgrounds use 2026 Figma surface token #141414')
+  assert.ok(content.includes('border-white/10'), 'Card borders use obsidian hairline border-white/10')
+  assert.ok(content.includes('text-[#f5c518]'), 'Rank 1 accents use 2026 Figma gold #f5c518')
+  assert.ok(content.includes('text-[#f29a38]'), 'Kills and Rank 3 accents use amber #f29a38')
   assert.ok(content.includes('min-h-[44px]'), 'Download Full CSV button enforces touch-friendly min-h-[44px]')
 })
 

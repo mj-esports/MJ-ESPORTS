@@ -146,8 +146,10 @@ runAudit('11. EmptyState.jsx and ErrorState.jsx use rounded-none cards and butto
 // -----------------------------------------------------------------------------
 runAudit('12. LoginPage.jsx uses sharp cards, inputs, buttons, and modal', () => {
   const content = fs.readFileSync(path.resolve('src/pages/LoginPage.jsx'), 'utf8')
-  assert.ok(content.includes('rounded-none overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.85)]'))
-  assert.ok(content.includes('rounded-none shadow-[0_0_15px_rgba(255,185,0,0.35)]'))
+  assert.ok(content.includes('bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.85)]'))
+  assert.ok(content.includes('rounded-none shadow-[0_0_20px_rgba(245,197,24,0.18)]'))
+  assert.ok(content.includes('bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-bold uppercase tracking-wider rounded-none'))
+  assert.ok(content.includes('bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none max-w-sm w-full'))
 })
 
 runAudit('13. RegisterPage.jsx uses sharp cards, password strength bar, and buttons', () => {
@@ -159,18 +161,24 @@ runAudit('13. RegisterPage.jsx uses sharp cards, password strength bar, and butt
 runAudit('14. LeaderboardPage.jsx uses sharp event tabs, champion card, top 3, and standings', () => {
   const content = fs.readFileSync(path.resolve('src/pages/LeaderboardPage.jsx'), 'utf8')
   assert.ok(content.includes('px-3 py-1.5 rounded-none text-xs font-headline font-bold'))
-  assert.ok(content.includes('lg:col-span-2 bg-gradient-to-b from-[#FFB900]/15 via-[#1B1B1F] to-[#111318] rounded-none border'))
-  assert.ok(content.includes('lg:col-span-1 bg-[#111318] rounded-none border border-[#2A2A30]'))
-  assert.ok(content.includes('p-3 sm:p-3.5 rounded-none bg-[#111318] border border-[#2A2A30] hover:border-[#FFB900]/60'))
+  assert.ok(content.includes('lg:col-span-4 bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] p-4 sm:p-5 rounded-none'))
+  assert.ok(content.includes('bg-[#141414] border rounded-none p-5 sm:p-6'))
+  assert.ok(content.includes('border-[#f5c518] border-t-4 border-t-[#f5c518]'))
+  assert.ok(content.includes('bg-[#141414] border border-white/10 rounded-none overflow-hidden'))
+  assert.ok(content.includes('rounded-none border border-white/15 hover:border-[#f5c518]'))
 })
 
 runAudit('15. Navbar.jsx, AuthLayout.jsx, and Footer.jsx use sharp logos, social buttons, and links', () => {
   const navContent = fs.readFileSync(path.resolve('src/components/common/Navbar.jsx'), 'utf8')
   const authContent = fs.readFileSync(path.resolve('src/layouts/AuthLayout.jsx'), 'utf8')
   const footerContent = fs.readFileSync(path.resolve('src/components/common/Footer.jsx'), 'utf8')
-  assert.ok(navContent.includes('rounded-none object-contain shrink-0'))
+  assert.ok(navContent.includes('bg-[#090909]/90 backdrop-blur-md border-b border-white/10'))
+  assert.ok(navContent.includes('bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black') && navContent.includes('rounded-none'))
   assert.ok(authContent.includes('rounded-none object-contain shrink-0'))
-  assert.ok(footerContent.includes('rounded-none object-contain shrink-0'))
+  assert.ok(footerContent.includes('bg-[#090909] border-t border-white/10'))
+  assert.ok(footerContent.includes('bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black') && footerContent.includes('rounded-none'))
+  assert.ok(footerContent.includes('w-11 h-11 rounded-none bg-[#141414] border border-[#27272A] hover:border-[#f5c518]'))
+  assert.ok(footerContent.includes('w-11 h-11 rounded-none bg-[#141414] border border-[#27272A] hover:border-[#25D366]'))
 })
 
 // -----------------------------------------------------------------------------

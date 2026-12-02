@@ -1486,7 +1486,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               {/* Status Poller & Action */}
               <div className="p-3.5 bg-[#18181B] border border-[#27272A] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-[#10B981] animate-ping" />
+                  <div className="w-2 h-2 rounded-none bg-[#10B981] animate-ping" />
                   <span className="text-[#A1A1AA]">
                     Awaiting UPI confirmation... Session expires in{' '}
                     <strong className="text-white font-mono">
