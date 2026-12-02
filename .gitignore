@@ -36,3 +36,7 @@ src/preview-*.jsx
 *.njsproj
 *.sln
 *.sw?
+
+.agents/
+
+_archive_reports/

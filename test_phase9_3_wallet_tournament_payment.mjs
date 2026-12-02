@@ -116,7 +116,7 @@ class SimulatedPhase93Database {
       teams_list: tournament.teams_list || [],
       status: tournament.status || 'Registration Open',
       entry_fee: tournament.entry_fee || '₹50',
-      game: tournament.game || 'Free Fire MAX',
+      game: tournament.game || 'Free Fire India',
     })
   }
 

@@ -26,7 +26,7 @@
  * 22. Empty state exists (NO TROPHIES YET)
  * 23. Filter empty states exist (NO UNLOCKED ACHIEVEMENTS, NO LOCKED ACHIEVEMENTS)
  * 24. Error state exists (ACHIEVEMENTS TEMPORARILY UNAVAILABLE)
- * 25. Free Fire MAX only branding
+ * 25. Free Fire India only branding
  * 26. No unauthorized player data access introduced
  */
 
@@ -67,10 +67,10 @@ const routesContent = fs.readFileSync(appRoutesPath, 'utf8')
 console.log('\n[SECTION 1] ROUTING & BRANDING INTEGRITY')
 assert(routesContent.includes('path="profile/achievements"'), '2. Route profile/achievements registered in AppRoutes.jsx')
 assert(content.includes('to="/profile"'), '2b. Back navigation links to /profile')
-assert(content.includes('FREE FIRE MAX'), '25. Contains "FREE FIRE MAX" branding')
+assert(content.includes('FREE FIRE INDIA'), '25. Contains "FREE FIRE INDIA" branding')
 
 // Test 3 & 4: Zero BGMI / PUBG
-console.log('\n[SECTION 2] FREE FIRE MAX ONLY ENFORCEMENT')
+console.log('\n[SECTION 2] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), '3. Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), '4. Zero occurrences of "PUBG"')
@@ -97,17 +97,17 @@ console.log('\n[SECTION 5] ACHIEVEMENT DEFINITIONS & PROGRESS')
 assert(content.includes("'first-blood'"), '11. Includes First Blood achievement')
 assert(!content.includes("'Apex Champion'"), 'Apex Champion is renamed')
 assert(content.includes("'Booyah Champion'"), 'Includes Booyah Champion achievement')
-assert(content.includes('Win a Free Fire MAX tournament.'), 'Booyah Champion description accurately says "Win a Free Fire MAX tournament."')
+assert(content.includes('Win a Free Fire India tournament.'), 'Booyah Champion description accurately says "Win a Free Fire India tournament."')
 assert(content.includes("'winner-winner'"), 'Includes Booyah Champion (winner-winner) achievement')
 assert(content.includes("'survivalist'"), 'Includes Survivalist achievement')
-assert(content.includes('Complete your first Free Fire MAX tournament.'), 'Survivalist description accurately says "Complete your first Free Fire MAX tournament."')
+assert(content.includes('Complete your first Free Fire India tournament.'), 'Survivalist description accurately says "Complete your first Free Fire India tournament."')
 assert(!content.includes('18 minutes'), 'Zero claims of 18+ minute survival requirement')
 assert(!content.toLowerCase().includes('survival time'), 'Zero fabricated survival-time telemetry claims')
 assert(!content.toLowerCase().includes('survival duration'), 'Zero unsupported survival duration metrics')
 assert(!content.includes("'Honor Code'"), 'Honor Code achievement renamed')
 assert(!content.toLowerCase().includes('consecutive'), 'Zero occurrences of "consecutive" claim across achievements')
 assert(content.includes("'Veteran Competitor'"), 'Includes Veteran Competitor achievement')
-assert(content.includes('Complete 5 Free Fire MAX tournaments.'), 'Veteran Competitor description accurately says "Complete 5 Free Fire MAX tournaments."')
+assert(content.includes('Complete 5 Free Fire India tournaments.'), 'Veteran Competitor description accurately says "Complete 5 Free Fire India tournaments."')
 assert(content.includes("'fair-play'"), 'Includes Veteran Competitor (fair-play) achievement')
 assert(content.includes("'squad-goals'"), 'Includes Squad Goals achievement')
 assert(content.includes("'mvp-fragger'"), 'Includes MVP Fragger achievement')

@@ -55,7 +55,7 @@
 
 ## 4. Tournament Rules
 
-1. **Supported Game:** Strictly **Free Fire MAX**. Legacy battle royale titles (BGMI, PUBG, etc.) are strictly prohibited.
+1. **Supported Game:** Strictly **Free Fire India**. Legacy battle royale titles (BGMI, PUBG, etc.) are strictly prohibited.
 2. **Tournament Formats & Capacities:**
    - **Solo:** 50 slots, 1 player per slot (50 players total).
    - **Duo:** 25 slots, 2 players per slot (50 players total).
@@ -116,7 +116,7 @@
 
 ## 7. Scoring & Leaderboard Rules
 
-1. **Scoring Model (Free Fire MAX Standard):**
+1. **Scoring Model (Free Fire India Standard):**
    - **Placement Points:**
      - 1st Place: 12 pts
      - 2nd Place: 9 pts

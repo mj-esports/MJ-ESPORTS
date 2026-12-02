@@ -71,7 +71,7 @@ runTest('1.4. public.team_members additively defines status and role domain chec
   assert.ok(sqlContent.includes("'Active', 'Suspended'"), 'status IN (Active, Suspended)')
 })
 
-runTest('1.5. public.team_members enforces 10-digit Free Fire MAX UID regex', () => {
+runTest('1.5. public.team_members enforces 10-digit Free Fire India UID regex', () => {
   assert.ok(sqlContent.includes('chk_team_members_game_uid'), 'chk_team_members_game_uid constraint exists')
   assert.ok(sqlContent.includes('^[0-9]{10}$'), 'game_uid strictly 10 digits')
 })

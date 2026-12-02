@@ -106,7 +106,7 @@ assert(
   [profileSrc, statisticsSrc, historySrc, settingsSrc, editProfileSrc].every(
     (s) => s.includes('game_uid') || s.includes('freeFireUid')
   ),
-  'A3. Free Fire MAX UID evaluates uniformly from authoritative game_uid / metadata'
+  'A3. Free Fire India UID evaluates uniformly from authoritative game_uid / metadata'
 )
 assert(
   [profileSrc, statisticsSrc, historySrc, settingsSrc, editProfileSrc].every(
@@ -277,7 +277,7 @@ assert(
 )
 assert(
   achievementsSrc.includes('id: \'survivalist\'') &&
-  achievementsSrc.includes('description: \'Complete your first Free Fire MAX tournament.\'') &&
+  achievementsSrc.includes('description: \'Complete your first Free Fire India tournament.\'') &&
   achievementsSrc.includes('completedTournamentsCount >= 1'),
   'D34. Survivalist achievement unlocks deterministically via completedTournamentsCount >= 1'
 )
@@ -288,7 +288,7 @@ assert(
 assert(
   achievementsSrc.includes('id: \'fair-play\'') &&
   achievementsSrc.includes('title: \'Veteran Competitor\'') &&
-  achievementsSrc.includes('description: \'Complete 5 Free Fire MAX tournaments.\'') &&
+  achievementsSrc.includes('description: \'Complete 5 Free Fire India tournaments.\'') &&
   achievementsSrc.includes('completedTournamentsCount >= 5'),
   'D36. Veteran Competitor achievement unlocks deterministically via completedTournamentsCount >= 5'
 )
@@ -305,8 +305,8 @@ assert(
   'D39. MVP Fragger achievement calculates progress deterministically'
 )
 assert(
-  achievementsSrc.includes('FREE FIRE MAX') && !achievementsSrc.includes('BGMI'),
-  'D40. Achievements page is Free Fire MAX dedicated with zero other game titles'
+  achievementsSrc.includes('FREE FIRE INDIA') && !achievementsSrc.includes('BGMI'),
+  'D40. Achievements page is Free Fire India dedicated with zero other game titles'
 )
 
 // ==================================================================

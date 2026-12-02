@@ -2,14 +2,14 @@
  * MJ ESPORTS — Phase 1: Profile Dashboard Automated Test Suite (Corrected)
  * 
  * Verifies that the redesigned Profile Dashboard:
- * 1. Adheres strictly to FREE FIRE MAX ONLY (zero BGMI/PUBG mentions or UIDs)
+ * 1. Adheres strictly to FREE FIRE INDIA ONLY (zero BGMI/PUBG mentions or UIDs)
  * 2. Does NOT hardcode any Stitch mockup values (142, 38, 489, 26.8%, 14,850, 88472910)
  * 3. Uses authoritative wallet balance via walletService (public.wallets.balance)
  * 4. Renders all 5 Control Center navigation routes correctly
  * 5. Uses strictly authoritative verification state from public.profiles.verification_status
  * 6. Includes EARNINGS metric (authoritative ledger/payout source or honest '—' unavailable state)
  * 7. Ensures MATCHES represents actual completed matches (not raw registrations)
- * 8. Supports Free Fire MAX UID copying and Edit Profile navigation
+ * 8. Supports Free Fire India UID copying and Edit Profile navigation
  */
 
 import fs from 'node:fs'
@@ -40,14 +40,14 @@ console.log('==================================================\n')
 
 const content = fs.readFileSync(profilePagePath, 'utf8')
 
-// Section 1: FREE FIRE MAX ONLY Rules
-console.log('[SECTION 1] FREE FIRE MAX ONLY ENFORCEMENT')
+// Section 1: FREE FIRE INDIA ONLY Rules
+console.log('[SECTION 1] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), 'Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), 'Zero occurrences of "PUBG"')
 assert(!content.includes('bgmiUid'), 'Zero occurrences of "bgmiUid"')
 assert(!content.includes('bgmi_uid'), 'Zero occurrences of "bgmi_uid"')
-assert(content.includes('FREE FIRE MAX'), 'Contains "FREE FIRE MAX" label')
+assert(content.includes('FREE FIRE INDIA'), 'Contains "FREE FIRE INDIA" label')
 
 // Section 2: No Hardcoded Stitch Mockup Numbers
 console.log('\n[SECTION 2] REAL DATA INTEGRITY (NO HARDCODED MOCKUP VALUES)')

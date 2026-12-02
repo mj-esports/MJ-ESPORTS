@@ -47,7 +47,7 @@ function runCheck(name, fn) {
 }
 
 // 1. Verify CSS tokens in index.css
-runCheck('index.css defines root Free Fire MAX tokens', () => {
+runCheck('index.css defines root Free Fire India tokens', () => {
   const content = fs.readFileSync('src/index.css', 'utf-8')
   assert.match(content, /--color-background:\s*#000000/i, 'background token must be #000000')
   assert.match(content, /--color-surface:\s*#111318/i, 'surface token must be #111318')
@@ -75,7 +75,7 @@ runCheck('designSystem.css defines surface elevation tokens and button utilities
 runCheck('Navbar.jsx uses amber branding, #FFB900, #FF6200 and dark surfaces', () => {
   const content = fs.readFileSync('src/components/common/Navbar.jsx', 'utf-8')
   assert.match(content, /MJ <span className="text-\[#FFB900\]">ESPORTS<\/span>/)
-  assert.match(content, /text-\[#FF6200\][\s\S]*Free Fire MAX/)
+  assert.match(content, /text-\[#FF6200\][\s\S]*Free Fire India/)
   assert.doesNotMatch(content, /text-\[#00f2ff\]/, 'Navbar should have zero cyan text classes')
   assert.doesNotMatch(content, /bg-\[#00f2ff\]/, 'Navbar should have zero cyan bg classes')
 })
@@ -91,7 +91,7 @@ runCheck('BottomNavigation.jsx uses #FFB900 for active indicator and icons', () 
 runCheck('Footer.jsx uses amber branding and design tokens', () => {
   const content = fs.readFileSync('src/components/common/Footer.jsx', 'utf-8')
   assert.match(content, /MJ <span className="text-\[#FFB900\]">ESPORTS<\/span>/)
-  assert.match(content, /text-\[#FF6200\][\s\S]*Free Fire MAX Tournament Arena/)
+  assert.match(content, /text-\[#FF6200\][\s\S]*Free Fire India Tournament Arena/)
   assert.doesNotMatch(content, /#00f2ff/, 'Footer should have zero cyan remnants')
 })
 

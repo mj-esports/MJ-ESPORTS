@@ -2,7 +2,7 @@
  * MJ ESPORTS — Phase 2: Player Statistics Page Automated Test Suite (Final Data-Integrity Verification)
  * 
  * Verifies that the redesigned Statistics Page:
- * 1. Strictly adheres to FREE FIRE MAX ONLY (zero BGMI/PUBG mentions or tabs)
+ * 1. Strictly adheres to FREE FIRE INDIA ONLY (zero BGMI/PUBG mentions or tabs)
  * 2. Does NOT hardcode any Stitch mockup values (28, 94, 25.6%, 4.47, 3420, 3,420)
  * 3. Does NOT import or rely on mockData.js for production player statistics
  * 4. Relabels MATCHES to COMPLETED TOURNAMENTS to match underlying tournament-level data model
@@ -47,13 +47,13 @@ console.log('==================================================\n')
 
 const content = fs.readFileSync(statsPagePath, 'utf8')
 
-// Section 1: Free Fire MAX Only
-console.log('[SECTION 1] FREE FIRE MAX ONLY ENFORCEMENT')
+// Section 1: Free Fire India Only
+console.log('[SECTION 1] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), 'Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), 'Zero occurrences of "PUBG"')
 assert(!content.includes('activeGameTab'), 'No multi-game tab selector')
-assert(content.includes('FREE FIRE MAX'), 'Contains "FREE FIRE MAX" branding')
+assert(content.includes('FREE FIRE INDIA'), 'Contains "FREE FIRE INDIA" branding')
 
 // Section 2: Zero Hardcoded Stitch Mock Data
 console.log('\n[SECTION 2] REAL DATA INTEGRITY (NO HARDCODED MOCKUP VALUES)')

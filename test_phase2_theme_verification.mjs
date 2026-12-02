@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-console.log('--- Phase 2 Free Fire MAX Theme Verification ---');
+console.log('--- Phase 2 Free Fire India Theme Verification ---');
 
 const filePath = path.resolve('src/pages/TournamentsPage.jsx');
 const content = fs.readFileSync(filePath, 'utf8');
@@ -71,6 +71,6 @@ if (errors.length > 0) {
   errors.forEach(err => console.error(` - ${err}`));
   process.exit(1);
 } else {
-  console.log('\n[ALL CHECKS PASSED] TournamentsPage.jsx matches Free Fire MAX theme specification 100%!');
+  console.log('\n[ALL CHECKS PASSED] TournamentsPage.jsx matches Free Fire India theme specification 100%!');
   process.exit(0);
 }

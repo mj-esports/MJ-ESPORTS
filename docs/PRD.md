@@ -6,13 +6,13 @@
 **MJ ESPORTS**
 
 ### 1.2 Product Purpose
-MJ ESPORTS is an esports tournament and squad management platform designed specifically for competitive **Free Fire MAX** players and organizers in India. It provides end-to-end tournament lifecycle orchestration—from registration and slot reservation to multi-round match scheduling, captain check-in, numeric room credential distribution, authoritative scoring, global leaderboards, realtime player notifications, and squad roster management.
+MJ ESPORTS is an esports tournament and squad management platform designed specifically for competitive **Free Fire India** players and organizers in India. It provides end-to-end tournament lifecycle orchestration—from registration and slot reservation to multi-round match scheduling, captain check-in, numeric room credential distribution, authoritative scoring, global leaderboards, realtime player notifications, and squad roster management.
 
 ### 1.3 Product Vision
 To be the premier, competitive, cheat-resistant, and high-performance esports platform for mobile gaming communities, delivering tournament automation, verified player identities, and a high-contrast cyberpunk user experience.
 
 ### 1.4 Target Audience
-1. **Competitive Players:** Mobile esports athletes competing in Free Fire MAX tournaments across Solo, Duo, and Squad modes.
+1. **Competitive Players:** Mobile esports athletes competing in Free Fire India tournaments across Solo, Duo, and Squad modes.
 2. **Squad Captains / Clan Leaders:** Team managers organizing rosters, managing member invitations, assigning roles, and registering squads for events.
 3. **Tournament Administrators:** Operators creating tournaments, configuring match schedules, auditing registrations, releasing room credentials, overseeing live matches, and finalizing official results.
 
@@ -22,7 +22,7 @@ To be the premier, competitive, cheat-resistant, and high-performance esports pl
 
 | Status Category | Description | Included Features |
 | :--- | :--- | :--- |
-| **CURRENT / IMPLEMENTED** | Fully built, integrated, tested, and live in the current production release. | Auth, Profiles, Free Fire MAX Engine, Tournament Wizard, Registration, Multi-Round Match Scheduling (N2), Check-In (Phase 6), Room Credentials (SEC-03), Scoring (Phase 7), Notifications (N1), Squad Portal (N3), Team Auto-Fill (N3.5), Cloudflare Turnstile (SEC-02), Storage, Legal/Rulebook. |
+| **CURRENT / IMPLEMENTED** | Fully built, integrated, tested, and live in the current production release. | Auth, Profiles, Free Fire India Engine, Tournament Wizard, Registration, Multi-Round Match Scheduling (N2), Check-In (Phase 6), Room Credentials (SEC-03), Scoring (Phase 7), Notifications (N1), Squad Portal (N3), Team Auto-Fill (N3.5), Cloudflare Turnstile (SEC-02), Storage, Legal/Rulebook. |
 | **DEFERRED** | Intentionally paused by project decision. Isolated in separate working drafts; not part of the active production release. | Online Payment Gateway (Razorpay), live UPI/wallet top-ups, automated webhook processing, and automated bank payout disbursement. |
 | **FUTURE / PROPOSED** | Roadmapped for future milestones following payment integration. | Native Android/iOS mobile application, automated visual tournament brackets, live stream spectator overlays. |
 
@@ -30,8 +30,8 @@ To be the premier, competitive, cheat-resistant, and high-performance esports pl
 
 ## 3. Core Functional Capabilities (Implemented)
 
-### 3.1 Dedicated Free Fire MAX Platform Engine
-MJ ESPORTS exclusively supports **Free Fire MAX**. All arbitrary legacy game references (e.g. BGMI, PUBG) have been removed.
+### 3.1 Dedicated Free Fire India Platform Engine
+MJ ESPORTS exclusively supports **Free Fire India**. All arbitrary legacy game references (e.g. BGMI, PUBG) have been removed.
 - **Supported Maps:** Bermuda, Purgatory, Kalahari, Alpine, Nexterra.
 - **Competition Formats:**
   - **Solo:** 50 slots, 1 player per slot (50 players max).
@@ -42,7 +42,7 @@ MJ ESPORTS exclusively supports **Free Fire MAX**. All arbitrary legacy game ref
 ### 3.2 Player Identity & Profile System
 - **Authentication:** Email/password and Google OAuth via Supabase Auth with session persistence, password reset, and sign-out teardown.
 - **Identity Invariants:**
-  - 10-digit Free Fire MAX Character UID (numeric only, leading zeroes preserved).
+  - 10-digit Free Fire India Character UID (numeric only, leading zeroes preserved).
   - 10-digit Indian WhatsApp/Phone contact number.
   - Unicode in-game name (IGN) support with canonical normalization for clan tags, ornaments, and superscripts.
 - **Profile Hub:**
@@ -66,7 +66,7 @@ MJ ESPORTS exclusively supports **Free Fire MAX**. All arbitrary legacy game ref
 
 ### 3.4 Tournament Creation & Configuration
 - **Modular 5-Step Admin Wizard:**
-  1. *Basic Info:* Title, Free Fire MAX platform lock, format (Solo/Duo/Squad), description, banner asset.
+  1. *Basic Info:* Title, Free Fire India platform lock, format (Solo/Duo/Squad), description, banner asset.
   2. *Format & Rules:* Map selection, skills/gun attribute rules, official rulebook binding.
   3. *Schedule & Rounds:* Registration window, check-in window, room release time, and match start time with chronological sequence validation.
   4. *Prizes & Slots:* Free vs. paid configuration, slot capacity presets, prize models (Per-Kill Only, Placement Only, Placement + Kill Hybrid, Winner Takes All).

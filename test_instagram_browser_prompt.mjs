@@ -125,7 +125,7 @@ test('2.4. Contains exact package=com.android.chrome directive', () => {
 })
 
 test('2.5. Automatically encodes special characters in URL path and query parameters', () => {
-  const url = 'https://mj-esports.vercel.app/tournaments?game=Free Fire MAX&squad=Pro Squad'
+  const url = 'https://mj-esports.vercel.app/tournaments?game=Free Fire India&squad=Pro Squad'
   const intent = buildChromeIntentUrl(url)
   assert.ok(intent.includes('Free%20Fire%20MAX'))
   assert.ok(intent.includes('Pro%20Squad'))

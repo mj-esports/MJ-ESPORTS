@@ -113,12 +113,12 @@ assert(
   '10. Avatar source is consistent across identity-bearing profile pages'
 )
 
-// 11. Free Fire MAX UID source
+// 11. Free Fire India UID source
 assert(
   [profileSrc, statisticsSrc, historySrc, settingsSrc, editProfileSrc].every(
     (src) => src.includes('game_uid') || src.includes('freeFireUid')
   ),
-  '11. Free Fire MAX UID source is consistent across identity-bearing profile pages'
+  '11. Free Fire India UID source is consistent across identity-bearing profile pages'
 )
 
 // 12. Verification source
@@ -241,7 +241,7 @@ assert(
 assert(!achievementsSrc.includes('18+ minutes') && !achievementsSrc.includes('survival time'), '25. No unsupported survival-time claims in Trophy Cabinet')
 assert(!achievementsSrc.includes('consecutive') && !achievementsSrc.includes('Consecutive'), '26. No unsupported consecutive-match claims in Trophy Cabinet')
 
-console.log('\n[SECTION 5] FREE FIRE MAX ONLY ENFORCEMENT (AUDIT ITEMS 36-38)')
+console.log('\n[SECTION 5] FREE FIRE INDIA ONLY ENFORCEMENT (AUDIT ITEMS 36-38)')
 assert(allSevenPages.every((p) => !p.content.includes('BGMI')), '36. Zero occurrences of "BGMI" across all 7 pages')
 assert(allSevenPages.every((p) => !p.content.includes('Battlegrounds Mobile India')), 'Zero occurrences of "Battlegrounds Mobile India" across all 7 pages')
 assert(allSevenPages.every((p) => !p.content.includes('PUBG')), '37. Zero occurrences of "PUBG" across all 7 pages')

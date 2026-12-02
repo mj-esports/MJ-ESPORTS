@@ -478,7 +478,7 @@ await asyncTest('Case 7: Payment captured for tournament recovers registration i
   const tourneyId = 'tourn_freefire_1'
   db.tournaments.set(tourneyId, {
     id: tourneyId,
-    title: 'Free Fire MAX Clash',
+    title: 'Free Fire India Clash',
     max_teams: 12,
     registered_teams: 0,
   })

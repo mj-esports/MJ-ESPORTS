@@ -8,7 +8,7 @@
  * 4. Display name uses real data (displayName from user/profile)
  * 5. Email uses real auth/profile data
  * 6. Phone does not fabricate verification
- * 7. Free Fire MAX UID exists
+ * 7. Free Fire India UID exists
  * 8. No BGMI UID
  * 9. No PUBG UID
  * 10. Profile edit uses existing route (/profile/edit)
@@ -19,7 +19,7 @@
  * 15. Notification toggles are not fake (marked COMING SOON)
  * 16. Privacy controls use existing functionality only (no fake social graph)
  * 17. No fake friends/social graph
- * 18. Default game remains Free Fire MAX only
+ * 18. Default game remains Free Fire India only
  * 19. No multi-game selector
  * 20. Linked-account states are not hard-coded
  * 21. No fake Google connection (evaluated dynamically via isGoogleLinked)
@@ -79,9 +79,9 @@ const mobileNavContent = fs.readFileSync(mobileNavPath, 'utf8')
 console.log('\n[SECTION 1] ROUTING & BRANDING INTEGRITY')
 assert(routesContent.includes('path="settings"'), '1. Route "settings" registered in AppRoutes.jsx')
 assert(content.includes('to="/profile"'), 'Provides Back to Profile navigation')
-assert(content.includes('FREE FIRE MAX ONLY'), 'Contains "FREE FIRE MAX ONLY" branding')
+assert(content.includes('FREE FIRE INDIA ONLY'), 'Contains "FREE FIRE INDIA ONLY" branding')
 
-console.log('\n[SECTION 2] FREE FIRE MAX ONLY ENFORCEMENT')
+console.log('\n[SECTION 2] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), '8. Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), '9. Zero occurrences of "PUBG"')
@@ -94,7 +94,7 @@ assert(content.includes('GENERAL INFO'), '3. General Info section exists')
 assert(content.includes('displayName'), '4. Display name uses real data')
 assert(content.includes('emailAddress'), '5. Email uses real auth/profile data')
 assert(content.includes('phoneNumber'), '6. Phone does not fabricate verification')
-assert(content.includes('freeFireUid'), '7. Free Fire MAX UID exists')
+assert(content.includes('freeFireUid'), '7. Free Fire India UID exists')
 assert(content.includes('to="/profile/edit"'), '10. Profile edit links to existing /profile/edit route')
 assert(content.includes('verification_status'), '11. Verification badge is authoritative from verification_status')
 
@@ -120,7 +120,7 @@ assert(content.includes('PUBLIC (ACTIVE)'), 'Public competitive profile accurate
 console.log('\n[SECTION 6] APP PREFERENCES & LINKED ACCOUNTS')
 assert(content.includes('Platform Language'), 'App Preferences section exists')
 assert(content.includes('English (US)'), 'English (US) supported language')
-assert(content.includes('Dedicated Platform Game'), '18. Default game remains Free Fire MAX only')
+assert(content.includes('Dedicated Platform Game'), '18. Default game remains Free Fire India only')
 assert(content.includes('LINKED ACCOUNTS'), 'Linked Accounts section exists')
 assert(content.includes('isGoogleLinked'), '20. Google connection evaluated dynamically via isGoogleLinked')
 assert(!content.includes('NeoStriker#1337'), '21. Zero fake Discord handles (NeoStriker#1337 removed)')

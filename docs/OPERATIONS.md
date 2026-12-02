@@ -60,7 +60,7 @@ This runbook defines the operational standards, recovery protocols, incident res
 ### 4.1 Match Incident & Remake Protocol
 - **Location:** `MatchResultsWorkspaceView.jsx` and `MatchControlView.jsx`
 - **Procedure:**
-  1. When a lobby disconnects or server crash occurs in Free Fire MAX, the Admin logs an incident under the match tab.
+  1. When a lobby disconnects or server crash occurs in Free Fire India, the Admin logs an incident under the match tab.
   2. The system flags the match with status `Remake Requested`.
   3. Scoring mutations for that round are blocked by PostgreSQL constraints (`ACTIVE_REMAKE_REQUEST`) until the incident is marked resolved.
   4. New room credentials are generated and dispatched to checked-in squad captains.

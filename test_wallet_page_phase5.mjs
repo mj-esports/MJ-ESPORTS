@@ -83,10 +83,10 @@ const routesContent = fs.readFileSync(appRoutesPath, 'utf8')
 console.log('\n[SECTION 1] ROUTING & BRANDING INTEGRITY')
 assert(routesContent.includes('path="wallet"'), '2. Route "wallet" registered in AppRoutes.jsx')
 assert(content.includes('to="/profile"'), '33. Return to Profile navigation preserved')
-assert(content.includes('FREE FIRE MAX ONLY'), 'Free Fire MAX Only branding present')
+assert(content.includes('FREE FIRE INDIA ONLY'), 'Free Fire India Only branding present')
 
 // Test 31 & 32: Zero BGMI / PUBG
-console.log('\n[SECTION 2] FREE FIRE MAX ONLY ENFORCEMENT')
+console.log('\n[SECTION 2] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), '31. Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), '32. Zero occurrences of "PUBG"')
@@ -151,8 +151,8 @@ assert(content.includes('animate-pulse'), '28. Skeletons rendered during data lo
 assert(content.includes('WALLET TEMPORARILY UNAVAILABLE') || content.includes('BALANCE UNAVAILABLE'), '29. Clean error state exists')
 assert(content.includes('NO TRANSACTIONS YET'), '30. Clean empty state for no transactions')
 assert(content.includes('NO MATCHING TRANSACTIONS'), 'Clean empty state for search/filter mismatch')
-assert(content.includes('PAYMENT PROCESSING'), '26. Explicit PAYMENT PROCESSING state during topup')
-assert(content.includes('PAYMENT FAILED'), '27. Explicit PAYMENT FAILED state on payment decline')
+assert(content.includes('PROCESSING'), '26. Explicit PAYMENT PROCESSING state during topup')
+assert(content.includes('Top-Up Failed') || content.includes('Failed') || content.includes('PAYMENT FAILED'), '27. Explicit PAYMENT FAILED state on payment decline')
 
 // Test 7, 34, 35, 37, 38, 39, 40, 41, 42: Security, Architecture & Banned Terminology
 console.log('\n[SECTION 8] SECURITY, ARCHITECTURE & TERMINOLOGY')

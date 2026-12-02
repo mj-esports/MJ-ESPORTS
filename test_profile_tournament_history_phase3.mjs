@@ -3,7 +3,7 @@
  * 
  * Verifies that the redesigned Tournament History Page (/profile/history):
  * 1. Exists and is appropriately structured
- * 2. Adheres strictly to FREE FIRE MAX ONLY (zero BGMI/PUBG references or UIDs)
+ * 2. Adheres strictly to FREE FIRE INDIA ONLY (zero BGMI/PUBG references or UIDs)
  * 3. Does NOT hardcode any Stitch mockup tournament names (FF MAX ELITE SCRIM W3, MJ PRO CLASH CUP #44, BERMUDA CLASH CUP)
  * 4. Does NOT hardcode Stitch mockup numbers or statistics (7 kills, 4 kills, ₹1,200, ₹450, ₹5,000)
  * 5. Does NOT fabricate dates or countdowns (no hardcoded 'Today 21:00 IST' or fake schedules)
@@ -61,14 +61,14 @@ assert(fs.existsSync(historyPagePath), '1. Tournament History page exists at src
 const content = fs.readFileSync(historyPagePath, 'utf8')
 const walletServiceContent = fs.readFileSync(walletServicePath, 'utf8')
 
-// Test 2 & 3: Free Fire MAX Only
-console.log('\n[SECTION 1] FREE FIRE MAX ONLY ENFORCEMENT')
+// Test 2 & 3: Free Fire India Only
+console.log('\n[SECTION 1] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), '2. Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), 'Zero occurrences of "PUBG"')
 assert(!content.includes('bgmiUid'), 'Zero occurrences of "bgmiUid"')
 assert(!content.includes('activeGameTab'), 'No multi-game tab selector')
-assert(content.includes('FREE FIRE MAX'), '3. Contains "FREE FIRE MAX" branding')
+assert(content.includes('FREE FIRE INDIA'), '3. Contains "FREE FIRE INDIA" branding')
 
 // Test 4 & 5: No Stitch Mockup Names or Numbers
 console.log('\n[SECTION 2] REAL DATA INTEGRITY (NO HARDCODED STITCH MOCKUP DATA)')

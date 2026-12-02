@@ -27,8 +27,8 @@ function test(name, fn) {
 // ------------------------------------------------------------
 console.log('--- 1. Supported Games Configuration ---')
 
-test('1.1: SUPPORTED_GAMES array contains Free Fire MAX', () => {
-  assert.ok(SUPPORTED_GAMES.includes('Free Fire MAX'))
+test('1.1: SUPPORTED_GAMES array contains Free Fire India', () => {
+  assert.ok(SUPPORTED_GAMES.includes('Free Fire India'))
 })
 
 test('1.2: SUPPORTED_GAMES array does NOT contain BGMI or PUBG', () => {
@@ -44,7 +44,7 @@ test('1.2: SUPPORTED_GAMES array does NOT contain BGMI or PUBG', () => {
 console.log('\n--- 2. Room Capacity & Engine Invariants ---')
 
 test('2.1: Free Fire Squad mode defaults to 12 teams (48 players, 50 room capacity)', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'squad')
+  const cap = getDefaultGameCapacity('Free Fire India', 'squad')
   assert.equal(cap.roomCap, 50)
   assert.equal(cap.maxTeams, 12)
   assert.equal(cap.teamSize, 4)
@@ -53,7 +53,7 @@ test('2.1: Free Fire Squad mode defaults to 12 teams (48 players, 50 room capaci
 })
 
 test('2.2: Free Fire Duo mode defaults to 25 teams (50 players, 50 room capacity)', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'duo')
+  const cap = getDefaultGameCapacity('Free Fire India', 'duo')
   assert.equal(cap.roomCap, 50)
   assert.equal(cap.maxTeams, 25)
   assert.equal(cap.teamSize, 2)
@@ -62,7 +62,7 @@ test('2.2: Free Fire Duo mode defaults to 25 teams (50 players, 50 room capacity
 })
 
 test('2.3: Free Fire Solo mode defaults to 50 players (50 room capacity)', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'solo')
+  const cap = getDefaultGameCapacity('Free Fire India', 'solo')
   assert.equal(cap.roomCap, 50)
   assert.equal(cap.maxTeams, 50)
   assert.equal(cap.teamSize, 1)
@@ -83,7 +83,7 @@ test('2.4: Arbitrary or legacy BGMI game string still clamps strictly to 50 room
 console.log('\n--- 3. Banner & Image Assets ---')
 
 test('3.1: getTournamentImage returns FREE_FIRE_BANNER for any tournament', () => {
-  const img1 = getTournamentImage({ game: 'Free Fire MAX' })
+  const img1 = getTournamentImage({ game: 'Free Fire India' })
   const img2 = getTournamentImage({ game: 'Unknown' })
   const img3 = getTournamentImage(null)
   assert.equal(img1, FREE_FIRE_BANNER)
@@ -109,18 +109,21 @@ test('4.1: TournamentCenterView.jsx does NOT contain any BGMI map names', () => 
   }
 })
 
-test('4.2: TournamentCenterView.jsx contains all standard Free Fire maps', () => {
-  const content = fs.readFileSync('src/components/admin/TournamentCenterView.jsx', 'utf8')
-  const ffMaps = ['Bermuda', 'Purgatory', 'Kalahari', 'Alpine', 'NexTERRA']
+test('4.2: TournamentCenterView.jsx and wizard contain all standard Free Fire maps', () => {
+  const wizardStep2 = fs.readFileSync('src/components/admin/tournaments/wizard/steps/Step2MatchSchedule.jsx', 'utf8')
+  const content = fs.readFileSync('src/components/admin/TournamentCenterView.jsx', 'utf8') + wizardStep2
+  const ffMaps = ['Bermuda', 'Purgatory', 'Kalahari', 'Alpine', 'Nexterra']
   for (const map of ffMaps) {
-    assert.ok(content.includes(map), `TournamentCenterView.jsx should contain Free Fire map ${map}`)
+    assert.ok(content.toLowerCase().includes(map.toLowerCase()), `Tournament creation system should contain Free Fire map ${map}`)
   }
 })
 
-test('4.3: TournamentCenterView.jsx sets Free Fire MAX as the fixed game platform', () => {
-  const content = fs.readFileSync('src/components/admin/TournamentCenterView.jsx', 'utf8')
-  assert.ok(content.includes('Free Fire MAX Preset'))
-  assert.ok(content.includes('Game Platform'))
+test('4.3: TournamentCenterView.jsx and wizard set Free Fire India as the fixed game platform', () => {
+  const wizardStep1 = fs.readFileSync('src/components/admin/tournaments/wizard/steps/Step1GeneralInfo.jsx', 'utf8')
+  const wizardStep2 = fs.readFileSync('src/components/admin/tournaments/wizard/steps/Step2MatchSchedule.jsx', 'utf8')
+  const content = fs.readFileSync('src/components/admin/TournamentCenterView.jsx', 'utf8') + wizardStep1 + wizardStep2
+  assert.ok(content.includes('Free Fire India'), 'Tournament creation system sets Free Fire India')
+  assert.ok(content.includes('Game Platform'), 'Tournament creation system defines Game Platform')
   assert.ok(!content.includes('bgmiMap'))
   assert.ok(!content.includes('bgmiPerspective'))
   assert.ok(!content.includes('bgmiRedZone'))
@@ -154,9 +157,9 @@ test('6.1: AllTournamentsView.jsx does NOT offer BGMI filter option', () => {
   assert.ok(!content.includes('BGMI Mobile'))
 })
 
-test('6.2: AllTournamentsView.jsx displays Free Fire MAX platform indicator', () => {
+test('6.2: AllTournamentsView.jsx displays Free Fire India platform indicator', () => {
   const content = fs.readFileSync('src/components/admin/tournaments/AllTournamentsView.jsx', 'utf8')
-  assert.ok(content.includes('Free Fire MAX'))
+  assert.ok(content.includes('Free Fire India'))
 })
 
 // ------------------------------------------------------------

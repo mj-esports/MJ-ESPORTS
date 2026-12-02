@@ -100,13 +100,13 @@ test('1.1. Tournament name input validation rejects empty and whitespace-only st
   assert(!validateStep1({ title: 'Bermuda Blitz #24' }).title, 'Valid title should pass')
 })
 
-test('1.2. Free Fire MAX platform lock and client metadata', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'squad')
-  assert.strictEqual(cap.roomCap, 50, 'Free Fire MAX room cap must be 50')
+test('1.2. Free Fire India platform lock and client metadata', () => {
+  const cap = getDefaultGameCapacity('Free Fire India', 'squad')
+  assert.strictEqual(cap.roomCap, 50, 'Free Fire India room cap must be 50')
 })
 
 test('1.3. Solo mode capacity calculation: 50 players, 1 player per slot', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'solo')
+  const cap = getDefaultGameCapacity('Free Fire India', 'solo')
   assert.strictEqual(cap.teamSize, 1, 'Solo team size must be 1')
   assert.strictEqual(cap.teamUnit, 'Players', 'Solo unit must be Players')
   assert.strictEqual(cap.maxTeams, 50, 'Solo max teams must be 50')
@@ -114,7 +114,7 @@ test('1.3. Solo mode capacity calculation: 50 players, 1 player per slot', () =>
 })
 
 test('1.4. Duo mode capacity calculation: 2 players per slot, 25 duos, 50 players max', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'duo')
+  const cap = getDefaultGameCapacity('Free Fire India', 'duo')
   assert.strictEqual(cap.teamSize, 2, 'Duo team size must be 2')
   assert.strictEqual(cap.teamUnit, 'Duos', 'Duo unit must be Duos')
   assert.strictEqual(cap.maxTeams, 25, 'Duo max teams must be 25')
@@ -122,7 +122,7 @@ test('1.4. Duo mode capacity calculation: 2 players per slot, 25 duos, 50 player
 })
 
 test('1.5. Squad mode capacity calculation: 4 players per slot, 12 squads, 48 players total with 2 spectator slots', () => {
-  const cap = getDefaultGameCapacity('Free Fire MAX', 'squad')
+  const cap = getDefaultGameCapacity('Free Fire India', 'squad')
   assert.strictEqual(cap.teamSize, 4, 'Squad team size must be 4')
   assert.strictEqual(cap.teamUnit, 'Squads', 'Squad unit must be Squads')
   assert.strictEqual(cap.maxTeams, 12, 'Squad max teams must be 12')
@@ -339,7 +339,7 @@ test('4.5. Publish Tournament sets status to Registration Open and validates all
   const form = {
     title: 'Final Battle 2026',
     mode: 'squad',
-    game: 'Free Fire MAX',
+    game: 'Free Fire India',
     maxTeams: 12,
     startDate: '2026-10-26',
     startTime: '07:00 PM IST',

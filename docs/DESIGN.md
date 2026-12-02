@@ -87,7 +87,7 @@ Fonts are loaded from Google Fonts (`Inter`, `Hanken Grotesk`, and `Geist`):
 ### 4.2 Cards
 - **Base Card:** `bg-[#141416] border border-[#27272a] rounded-lg p-5 transition-all duration-200`
 - **Interactive Card Hover:** `hover:border-[#00f2ff]/40 hover:shadow-[0_4px_20px_rgba(0,242,255,0.12)] hover:-translate-y-0.5`
-- **Tournament Card:** Displays map thumbnail preview, game badge (`Free Fire MAX`), format chip (`Squad`), entry fee badge (`FREE`), prize pool, progress bar (`X / 48 Players`), and CTA button.
+- **Tournament Card:** Displays map thumbnail preview, game badge (`Free Fire India`), format chip (`Squad`), entry fee badge (`FREE`), prize pool, progress bar (`X / 48 Players`), and CTA button.
 
 ### 4.3 Form Elements
 - **Input Fields:** `bg-[#0e0e0f] border border-[#27272a] text-[#e5e2e3] focus:border-[#00f2ff] focus:ring-1 focus:ring-[#00f2ff] rounded-md px-3.5 py-2.5 text-sm outline-none`

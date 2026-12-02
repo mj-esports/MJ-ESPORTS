@@ -2,8 +2,8 @@
 
 ## 1. Project Identity & Scope
 - **Project Name:** MJ ESPORTS
-- **Product Scope:** Competitive esports tournament orchestration and permanent squad management platform exclusively for **Free Fire MAX** players and organizers in India.
-- **Game Focus:** Strictly Free Fire MAX (Bermuda, Purgatory, Kalahari, Alpine, Nexterra). All legacy titles (BGMI, PUBG) are completely removed.
+- **Product Scope:** Competitive esports tournament orchestration and permanent squad management platform exclusively for **Free Fire India** players and organizers in India.
+- **Game Focus:** Strictly Free Fire India (Bermuda, Purgatory, Kalahari, Alpine, Nexterra). All legacy titles (BGMI, PUBG) are completely removed.
 - **Room Limits:** 50 players max room capacity clamp (Squad: 12 squads = 48 players; Duo: 25 duos = 50 players; Solo: 50 players).
 
 ---
@@ -44,7 +44,7 @@
 - **Tournament Lifecycle:** `Upcoming` → `Registration Open` → `Check-in Open` → `Live` → `Results Pending` → `Completed` (or `Cancelled`).
 - **Match Scheduling (N2):** 1 to 12 scheduled matches per tournament with contiguous 1-based numbering. Deletion triggers automatic sequence reindexing.
 - **Squad / Team System (N3):** Max 6 players per team (1 Captain, up to 3 core Members, up to 2 Substitutes; clamped by `chk_teams_max_members` 4–8 range). Players may only belong to ONE active team at a time (enforced by partial unique index).
-- **Scoring Engine (Phase 7):** Free Fire MAX standard: 1st (12 pts), 2nd (9 pts), 3rd (8 pts), 4th (7 pts), 5th (6 pts), 6th (5 pts), 7th (4 pts), 8th (3 pts), 9th (2 pts), 10th (1 pt), 11th–12th (0 pts) + 1 pt per kill. Anomaly guards prevent kill counts exceeding lobby capacity or payouts exceeding prize pools.
+- **Scoring Engine (Phase 7):** Free Fire India standard: 1st (12 pts), 2nd (9 pts), 3rd (8 pts), 4th (7 pts), 5th (6 pts), 6th (5 pts), 7th (4 pts), 8th (3 pts), 9th (2 pts), 10th (1 pt), 11th–12th (0 pts) + 1 pt per kill. Anomaly guards prevent kill counts exceeding lobby capacity or payouts exceeding prize pools.
 - **Notifications (N1):** Atomic database triggers dispatch to `public.notifications` (`user_id = auth.uid()`), delivered live to clients via Supabase Realtime WebSockets.
 
 ---
@@ -64,7 +64,7 @@
 ---
 
 ## 9. Major Completed Milestones
-- **Phase 1–5:** Core Auth, Profiles, Free Fire MAX Engine, 5-Step Tournament Wizard, Registration & Waitlist.
+- **Phase 1–5:** Core Auth, Profiles, Free Fire India Engine, 5-Step Tournament Wizard, Registration & Waitlist.
 - **Phase 6:** Custom Room Operations, Numeric Credentials (SEC-03), Captain Check-In.
 - **Phase 7:** Authoritative Match Scoring, Free Fire Scoring Matrix, Anomaly Guards, Cumulative Leaderboards.
 - **Phase 12:** Removed legacy OCR schema; unified referee scorecard review workflow.

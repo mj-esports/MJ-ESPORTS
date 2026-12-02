@@ -138,7 +138,7 @@ test('3.1. mapTournamentFromDb correctly maps persisted tournament fields', () =
   const sampleDbRow = {
     id: 'a0cae725-2222-461a-a8ff-3bbfc40a349f',
     title: 'FREE FREEMAX 00001',
-    game: 'Free Fire MAX',
+    game: 'Free Fire India',
     format: 'SQUAD (4P)',
     prize_pool: '₹15,000',
     entry_fee: 'Free',
@@ -170,7 +170,7 @@ test('3.2. TournamentsPage visibility filter marks Registration Open tournaments
   const sampleTournament = {
     id: 'a0cae725-2222-461a-a8ff-3bbfc40a349f',
     title: 'FREE FREEMAX 00001',
-    game: 'Free Fire MAX',
+    game: 'Free Fire India',
     format: 'SQUAD (4P)',
     status: 'Registration Open',
   }
@@ -183,10 +183,10 @@ test('3.2. TournamentsPage visibility filter marks Registration Open tournaments
   assert.strictEqual(isPublished, true, 'Registration Open tournaments must be visible to players')
 })
 
-test('3.3. TournamentsPage search and game filters correctly match Free Fire MAX tournaments', () => {
+test('3.3. TournamentsPage search and game filters correctly match Free Fire India tournaments', () => {
   const sampleTournament = {
     title: 'FREE FREEMAX 00001',
-    game: 'Free Fire MAX',
+    game: 'Free Fire India',
     format: 'SQUAD (4P)',
     status: 'Registration Open',
   }
@@ -199,9 +199,9 @@ test('3.3. TournamentsPage search and game filters correctly match Free Fire MAX
   const matchesAllGame = 'All' === 'All' || sampleTournament.game.toLowerCase() === 'all'
   assert.strictEqual(matchesAllGame, true)
 
-  // Game filter "Free Fire MAX"
+  // Game filter "Free Fire India"
   const matchesFFMGame =
-    'Free Fire MAX'.toLowerCase().includes('free fire') &&
+    'Free Fire India'.toLowerCase().includes('free fire') &&
     sampleTournament.game.toLowerCase().includes('free fire')
   assert.strictEqual(matchesFFMGame, true)
 })

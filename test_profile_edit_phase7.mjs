@@ -3,7 +3,7 @@
  * 
  * Comprehensive Automated Verification Suite for Phase 7:
  * Edit Profile Implementation (/profile/edit)
- * Real-Capability Audit + Approved UI + Free Fire MAX Only
+ * Real-Capability Audit + Approved UI + Free Fire India Only
  */
 
 import fs from 'node:fs'
@@ -51,9 +51,9 @@ console.log('\n[SECTION 1] ROUTING & BRANDING INTEGRITY')
 assert(routesContent.includes('path="profile/edit"'), '1. Route "profile/edit" registered in AppRoutes.jsx')
 assert(routesContent.includes('element={<EditProfilePage />}'), '2. Route links directly to EditProfilePage')
 assert(content.includes('to="/profile"'), 'Provides Return to Profile navigation')
-assert(content.includes('FREE FIRE MAX ONLY'), 'Contains "FREE FIRE MAX ONLY" branding')
+assert(content.includes('FREE FIRE INDIA ONLY'), 'Contains "FREE FIRE INDIA ONLY" branding')
 
-console.log('\n[SECTION 2] FREE FIRE MAX ONLY ENFORCEMENT')
+console.log('\n[SECTION 2] FREE FIRE INDIA ONLY ENFORCEMENT')
 assert(!content.includes('BGMI'), '19. Zero occurrences of "BGMI"')
 assert(!content.includes('Battlegrounds Mobile India'), 'Zero occurrences of "Battlegrounds Mobile India"')
 assert(!content.includes('PUBG'), '20. Zero occurrences of "PUBG"')
@@ -68,7 +68,7 @@ assert(content.includes('user?.email'), '5. Email uses authenticated user data')
 assert(content.includes('readOnly') && content.includes('READ ONLY'), '6. Email is strictly read-only')
 assert(content.includes('phone') && (content.includes('meta.phone') || content.includes('profile?.phone')), '7. Phone uses existing data')
 assert(content.includes('Does not confer') || content.includes('does not confer'), '8. Phone is not falsely marked verified')
-assert(content.includes('freeFireUid'), '9. Free Fire MAX UID is present')
+assert(content.includes('freeFireUid'), '9. Free Fire India UID is present')
 assert(content.includes('isValidGameUid'), '10. UID uses existing game UID validation')
 assert(content.includes('invalidatePlayerVerification'), '11. Modifying UID on verified account triggers verification reset')
 

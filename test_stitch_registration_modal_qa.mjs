@@ -120,7 +120,7 @@ runTest('4.1. Modal container uses dark esports color palette and viewport bound
 
 runTest('4.2. Header contains game title, format mode, close button, zero redundant banners', () => {
   assert.ok(!modalContent.includes('MJ ESPORTS OFFICIAL REGISTRATION'), 'Removed bulky title')
-  assert.ok(modalContent.includes('tournament.game || \'Free Fire MAX\''), 'Game fallback title present')
+  assert.ok(modalContent.includes('tournament.game || \'Free Fire India\''), 'Game fallback title present')
   assert.ok(modalContent.includes('modeConfig.mode'), 'Mode indicator present')
   assert.ok(modalContent.includes('aria-label="Close Registration Modal"'), 'Accessible close button present')
 })

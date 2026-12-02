@@ -421,33 +421,47 @@ assert(
 // ----------------------------------------------------------------------------
 console.log('\nGroup 8: Frontend Query Compatibility Verification');
 
-const frontendContextSelectMatch = tournamentContextContent.match(/\.from\('tournaments'\)\s*\.select\('([\s\S]*?)'\)/);
+const tournamentColumnsPath = path.join(__dirname, 'src', 'constants', 'tournamentColumns.js');
+const tournamentColumnsContent = fs.readFileSync(tournamentColumnsPath, 'utf8');
+
+const detailColumnsMatch = tournamentColumnsContent.match(/export const TOURNAMENT_DETAIL_COLUMNS\s*=\s*['"`]([\s\S]*?)['"`]/);
+const summaryColumnsMatch = tournamentColumnsContent.match(/export const TOURNAMENT_SUMMARY_COLUMNS\s*=\s*['"`]([\s\S]*?)['"`]/);
+
 assert(
-  frontendContextSelectMatch !== null,
-  '8.1 Found TournamentContext.jsx frontend select query'
+  detailColumnsMatch !== null && summaryColumnsMatch !== null,
+  '8.1 Found canonical tournament column definitions in tournamentColumns.js'
 );
 
-if (frontendContextSelectMatch && grantMatch) {
-  const queriedColumns = frontendContextSelectMatch[1]
+assert(
+  tournamentContextContent.includes('.select(TOURNAMENT_SUMMARY_COLUMNS)') &&
+  tournamentContextContent.includes('.select(TOURNAMENT_DETAIL_COLUMNS)'),
+  '8.1b TournamentContext.jsx strictly uses canonical column constants for all queries'
+);
+
+if (detailColumnsMatch && grantMatch) {
+  const queriedColumns = detailColumnsMatch[1]
     .split(',')
     .map((c) => c.trim().toLowerCase());
   const grantedColumns = grantMatch[1]
     .split(',')
     .map((c) => c.trim().toLowerCase());
 
-  // Filter out teams_list as it is intentionally revoked from public/authenticated access to protect participant PII
   const missingColumns = queriedColumns
-    .filter((col) => !grantedColumns.includes(col))
-    .filter((col) => col !== 'teams_list');
+    .filter((col) => !grantedColumns.includes(col));
 
   assert(
     missingColumns.length === 0,
-    `8.2 All standard tournament display columns queried by TournamentContext are included in the granted SELECT columns (Missing: ${missingColumns.join(', ') || 'none'})`
+    `8.2 All tournament display columns in TOURNAMENT_DETAIL_COLUMNS are included in the granted SELECT columns (Missing: ${missingColumns.join(', ') || 'none'})`
   );
 
   assert(
     !grantedColumns.includes('teams_list'),
     '8.2b Database column-level grant strictly excludes teams_list to protect participant PII'
+  );
+
+  assert(
+    !queriedColumns.includes('teams_list'),
+    '8.2c TOURNAMENT_DETAIL_COLUMNS strictly excludes teams_list to prevent permission denied errors and PII exposure'
   );
 
   assert(

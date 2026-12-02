@@ -6,7 +6,7 @@ The following major systems, database migrations, security controls, and user in
 
 ### 1.1 Authentication & Player Identity
 - [x] **Supabase Authentication:** Secure email/password and Google OAuth workflows with session persistence and token refresh (`src/contexts/AuthContext.jsx`).
-- [x] **Competitive Player Identity:** Strict profile model enforcing 10-digit Free Fire MAX numeric Character UIDs (`^[0-9]{10}$`), 10-digit Indian mobile contact numbers, and Unicode in-game names (IGN) with clan decoration support.
+- [x] **Competitive Player Identity:** Strict profile model enforcing 10-digit Free Fire India numeric Character UIDs (`^[0-9]{10}$`), 10-digit Indian mobile contact numbers, and Unicode in-game names (IGN) with clan decoration support.
 - [x] **Profile Management Hub:** Dedicated sub-pages for overview (`/profile`), identity editing (`/profile/edit`), verified tournament stats (`/profile/statistics`), tournament match history (`/profile/history`), and milestone achievements (`/profile/achievements`).
 
 ### 1.2 Role-Based Access Control (RBAC) & Admin Governance
@@ -14,8 +14,8 @@ The following major systems, database migrations, security controls, and user in
 - [x] **Route Protection:** Multi-tier client route guards (`ProtectedRoute.jsx`, `AdminRoute.jsx`) paired with server-side PostgREST execution lockdowns.
 - [x] **Privilege Lockdown:** `EXECUTE` rights on sensitive administrative RPCs revoked from `PUBLIC` and `anon`.
 
-### 1.3 Free Fire MAX Tournament System
-- [x] **Dedicated Game Engine:** Exclusive support for Free Fire MAX maps (Bermuda, Purgatory, Kalahari, Alpine, Nexterra) and modes (Solo, Duo, Squad).
+### 1.3 Free Fire India Tournament System
+- [x] **Dedicated Game Engine:** Exclusive support for Free Fire India maps (Bermuda, Purgatory, Kalahari, Alpine, Nexterra) and modes (Solo, Duo, Squad).
 - [x] **Mathematical Capacity Clamping:** Strict room capacity ceiling (50 players max) enforcing 12 squads (48 players), 25 duos (50 players), or 50 solos (50 players).
 - [x] **5-Step Tournament Wizard:** Comprehensive organizer creation suite with format selection, match rules (skills/gun attributes), prize pool models, and registration schedules (`src/components/admin/tournaments/wizard/`).
 - [x] **Tournament Lifecycle State Machine:** Strict progression (`Upcoming` → `Registration Open` → `Check-in Open` → `Live` → `Results Pending` → `Completed` / `Cancelled`).
@@ -39,7 +39,7 @@ The following major systems, database migrations, security controls, and user in
 
 ### 1.7 Incident Management, Scoring & Leaderboards (Phase 7)
 - [x] **Match Incident & Remake Tracking:** `match_incidents` table supporting administrative remakes, room invalidation, and participant alerts.
-- [x] **Official Free Fire MAX Scoring Engine:** Authoritative calculation: Rank 1 (12 pts), Rank 2 (9 pts), Rank 3 (8 pts), ... Rank 10 (1 pt), Rank 11–12 (0 pts) + 1 pt per kill.
+- [x] **Official Free Fire India Scoring Engine:** Authoritative calculation: Rank 1 (12 pts), Rank 2 (9 pts), Rank 3 (8 pts), ... Rank 10 (1 pt), Rank 11–12 (0 pts) + 1 pt per kill.
 - [x] **Scorecard Evidence Auditing:** Referee score submission with screenshot URL proof in `MatchResultsWorkspaceView.jsx`.
 - [x] **Anomaly Protection:** Automated database guards rejecting kill counts exceeding lobby capacity (`KILL_COUNT_ANOMALY`), prize payouts exceeding prize pools (`EXCEEDS_PRIZE_POOL`), and scoring during unaddressed remake requests (`ACTIVE_REMAKE_REQUEST`).
 - [x] **Cumulative Leaderboards:** Multi-round tournament standing aggregation with placement and kill tiebreaker resolution.

@@ -51,8 +51,8 @@ check('EditProfilePage contains zero non-none rounded classes (sharp-edge policy
   assert.deepStrictEqual(nonNoneRounded, [], 'EditProfilePage must enforce 0px border-radius without non-none rounded classes')
 })
 
-check('EditProfilePage preserves Free Fire MAX competitive branding', () => {
-  assert.ok(editProfileContent.includes('FREE FIRE MAX ONLY') || editProfileContent.includes('Free Fire MAX'), 'Branding preserved')
+check('EditProfilePage preserves Free Fire India competitive branding', () => {
+  assert.ok(editProfileContent.includes('FREE FIRE INDIA ONLY') || editProfileContent.includes('Free Fire India'), 'Branding preserved')
   assert.ok(!editProfileContent.includes('BGMI'), 'Zero BGMI references')
   assert.ok(!editProfileContent.includes('PUBG'), 'Zero PUBG references')
 })

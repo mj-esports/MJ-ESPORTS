@@ -33,7 +33,7 @@ check('1.1. Removed redundant "MJ ESPORTS OFFICIAL REGISTRATION"', () => {
 })
 
 check('1.2. Retains tournament game and mode indicator', () => {
-  assert.ok(modalContent.includes("tournament.game || 'Free Fire MAX'"), 'Game title Free Fire MAX retained')
+  assert.ok(modalContent.includes("tournament.game || 'Free Fire India'"), 'Game title Free Fire India retained')
   assert.ok(modalContent.includes('modeConfig.mode'), 'Mode indicator retained')
 })
 

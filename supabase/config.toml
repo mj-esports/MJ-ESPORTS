@@ -13,3 +13,10 @@ verify_jwt = true
 [functions.famgateway-webhook]
 verify_jwt = false
 
+[functions.verify-wallet-topup]
+verify_jwt = true
+
+[functions.create-wallet-topup-order]
+verify_jwt = true
+
+
