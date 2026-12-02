@@ -87,9 +87,9 @@ export default function AdminDashboardPage({ defaultTab }) {
   const activeNavItem = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0]
 
   return (
-    <div className="min-h-screen bg-[#000000] text-[#A1A1AA] font-body selection:bg-[#FFB900]/30 selection:text-[#FFB900] flex flex-col antialiased">
-      
-      {/* Stitch UI-2A Admin Top Header */}
+    <div className="min-h-screen bg-[#090909] text-[#a3a3a3] font-body selection:bg-[#f5c518] selection:text-[#090909] flex flex-col antialiased">
+
+      {/* 2026 Figma Admin Top Header */}
       <AdminHeader
         pageTitle={activeNavItem.label}
         onSearch={(query) => setAdminSearch(query)}
@@ -97,7 +97,7 @@ export default function AdminDashboardPage({ defaultTab }) {
       />
 
       <div className="flex flex-1">
-        {/* Stitch UI-2A Left Sidebar & Mobile Drawer */}
+        {/* 2026 Figma Left Sidebar & Mobile Drawer */}
         <AdminSidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -108,41 +108,43 @@ export default function AdminDashboardPage({ defaultTab }) {
 
         {/* Main Admin Content Area */}
         <main className="flex-1 p-3 sm:p-6 lg:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto w-full box-border min-w-0 overflow-x-hidden">
-          
-          {/* Sub-Tab Header for Generic Pages */}
+
+          {/* Sub-Tab Header for Console Views */}
           {activeTab !== 'dashboard' && activeTab !== 'tournaments' && activeTab !== 'matches' && activeTab !== 'results' && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#111215] border border-[#27272A] rounded-none p-4 shadow-xl">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center text-[#FFB900]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] rounded-none p-4 sm:p-5">
+              <div className="flex items-center gap-3.5">
+                <div className="w-9 h-9 rounded-none bg-[#181818] border border-[#f5c518]/35 flex items-center justify-center text-[#f5c518] shrink-0">
                   <activeNavItem.icon className="w-4 h-4" />
                 </div>
                 <div>
-                  <h2 className="font-headline text-sm sm:text-base font-extrabold text-white uppercase tracking-wider">
-                    {activeNavItem.label} Console
+                  <h2 className="font-headline text-lg sm:text-xl font-black text-white uppercase tracking-tight leading-none">
+                    {activeNavItem.label} <span className="text-[#f5c518] italic">CONSOLE.</span>
                   </h2>
-                  <p className="text-[11px] text-[#A1A1AA] font-body">Operational controls & real-time management</p>
+                  <p className="text-[11px] text-[#a3a3a3] font-sans mt-1">
+                    Free Fire India operational controls &amp; real-time management
+                  </p>
                 </div>
               </div>
 
               {/* Sub-Tab Navigation for Specific Tabs */}
               {activeTab === 'players' && (
-                <div className="flex items-center bg-[#18181B] p-1 rounded-none border border-[#27272A] text-xs font-headline font-bold">
+                <div className="flex items-center bg-[#181818] p-1 rounded-none border border-white/10 text-xs font-headline font-bold uppercase tracking-wider">
                   <button
                     onClick={() => setPlayersSubTab('directory')}
-                    className={`px-3 py-1.5 rounded-none transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
                       playersSubTab === 'directory'
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold'
-                        : 'text-[#A1A1AA] hover:text-white'
+                        ? 'bg-[#f5c518] text-[#090909] font-black'
+                        : 'text-[#a3a3a3] hover:text-white'
                     }`}
                   >
                     Directory
                   </button>
                   <button
                     onClick={() => setPlayersSubTab('teams')}
-                    className={`px-3 py-1.5 rounded-none transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
                       playersSubTab === 'teams'
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold'
-                        : 'text-[#A1A1AA] hover:text-white'
+                        ? 'bg-[#f5c518] text-[#090909] font-black'
+                        : 'text-[#a3a3a3] hover:text-white'
                     }`}
                   >
                     Teams
@@ -151,23 +153,23 @@ export default function AdminDashboardPage({ defaultTab }) {
               )}
 
               {activeTab === 'finance' && (
-                <div className="flex items-center bg-[#18181B] p-1 rounded-none border border-[#27272A] text-xs font-headline font-bold">
+                <div className="flex items-center bg-[#181818] p-1 rounded-none border border-white/10 text-xs font-headline font-bold uppercase tracking-wider">
                   <button
                     onClick={() => setPaymentsSubTab('finance')}
-                    className={`px-3 py-1.5 rounded-none transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
                       paymentsSubTab === 'finance'
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold'
-                        : 'text-[#A1A1AA] hover:text-white'
+                        ? 'bg-[#f5c518] text-[#090909] font-black'
+                        : 'text-[#a3a3a3] hover:text-white'
                     }`}
                   >
                     Finance Dashboard
                   </button>
                   <button
                     onClick={() => setPaymentsSubTab('verification')}
-                    className={`px-3 py-1.5 rounded-none transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
                       paymentsSubTab === 'verification'
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold'
-                        : 'text-[#A1A1AA] hover:text-white'
+                        ? 'bg-[#f5c518] text-[#090909] font-black'
+                        : 'text-[#a3a3a3] hover:text-white'
                     }`}
                   >
                     Payment Verification
@@ -176,23 +178,23 @@ export default function AdminDashboardPage({ defaultTab }) {
               )}
 
               {activeTab === 'reports' && (
-                <div className="flex items-center bg-[#18181B] p-1 rounded-none border border-[#27272A] text-xs font-headline font-bold">
+                <div className="flex items-center bg-[#181818] p-1 rounded-none border border-white/10 text-xs font-headline font-bold uppercase tracking-wider">
                   <button
                     onClick={() => setReportsSubTab('reports')}
-                    className={`px-3 py-1.5 rounded-none transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
                       reportsSubTab === 'reports'
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold'
-                        : 'text-[#A1A1AA] hover:text-white'
+                        ? 'bg-[#f5c518] text-[#090909] font-black'
+                        : 'text-[#a3a3a3] hover:text-white'
                     }`}
                   >
                     Reports
                   </button>
                   <button
                     onClick={() => setReportsSubTab('telemetry')}
-                    className={`px-3 py-1.5 rounded-none transition-all cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
                       reportsSubTab === 'telemetry'
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold'
-                        : 'text-[#A1A1AA] hover:text-white'
+                        ? 'bg-[#f5c518] text-[#090909] font-black'
+                        : 'text-[#a3a3a3] hover:text-white'
                     }`}
                   >
                     Telemetry
