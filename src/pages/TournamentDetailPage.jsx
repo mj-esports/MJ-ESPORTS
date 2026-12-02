@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, lazy, Suspense, Component } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, Component } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import {
   Trophy,
@@ -186,6 +186,45 @@ function SectionTitle({ number, title, badge }) {
   )
 }
 
+const REG_DRAFT_TTL_MS = 24 * 60 * 60 * 1000
+
+function getRegDraftStorageKey(tournamentId, userId) {
+  if (!tournamentId || !userId) return null
+  return `mj_esports_reg_draft_${tournamentId}_${userId}`
+}
+
+function readActivePaymentDraft(tournamentId, userId) {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  const key = getRegDraftStorageKey(tournamentId, userId)
+  if (!key) return null
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return null
+
+    const savedAt = Number(parsed.updatedAt || parsed.savedAt || 0)
+    if (!savedAt || Date.now() - savedAt > REG_DRAFT_TTL_MS) {
+      window.localStorage.removeItem(key)
+      return null
+    }
+
+    const hasInProgressPayment = Boolean(
+      parsed.modalOpen &&
+      (
+        parsed.paymentSession?.orderId ||
+        parsed.activeStep === 'payment_upi' ||
+        parsed.activeStep === 'payment_wallet' ||
+        parsed.activeStep === 'recovery' ||
+        parsed.walletIdempotencyKey
+      )
+    )
+    return hasInProgressPayment ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 function formatArenaTitle(rawGame) {
   if (rawGame && String(rawGame).toLowerCase().includes('free fire')) {
     return String(rawGame).toUpperCase()
@@ -232,6 +271,23 @@ export default function TournamentDetailPage() {
   const [participantCheckin, setParticipantCheckin] = useState(null)
 
   const userId = user?.id
+  const autoOpenedRecoveryRef = useRef(null)
+
+  useEffect(() => {
+    const targetTournamentId = tournament?.id || id
+    if (!targetTournamentId || !userId || !tournament) return
+
+    const recoveryKey = `${targetTournamentId}_${userId}`
+    if (autoOpenedRecoveryRef.current === recoveryKey) return
+
+    const activeDraft = readActivePaymentDraft(targetTournamentId, userId)
+    if (activeDraft) {
+      autoOpenedRecoveryRef.current = recoveryKey
+      Promise.resolve().then(() => {
+        setShowSlotModal(true)
+      })
+    }
+  }, [id, userId, tournament])
 
   const fetchRegistrationStatus = useCallback(async () => {
     if (!id || !userId) {

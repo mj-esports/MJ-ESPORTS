@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import {
   X,
   Users,
@@ -10,15 +10,15 @@ import {
   CheckCircle2,
   Copy,
   Shield,
-  Trophy,
   Sparkles,
   Smartphone,
   Upload,
-  FileImage,
   Wallet,
   AlertTriangle,
   QrCode,
-  ExternalLink
+  ExternalLink,
+  RotateCcw,
+  Trash2,
 } from 'lucide-react'
 import { useTournaments } from '../../contexts/TournamentContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -43,7 +43,6 @@ import { isTurnstileEnabled, verifyTurnstileToken } from '../../services/turnsti
 import { OFFICIAL_MJ_RULES } from '../common/OfficialRulebook'
 import {
   toCanonicalIgn,
-  normalizeIgn,
   isValidIgn,
 } from '../../utils/playerIdentityUtils'
 import {
@@ -58,7 +57,96 @@ import {
   getTournamentMode,
 } from '../../utils/tournamentUtils'
 
-export { getTournamentMode }
+const REG_DRAFT_TTL_MS = 24 * 60 * 60 * 1000
+
+function getRegistrationDraftKey(tournamentId, userId) {
+  if (!tournamentId || !userId) return null
+  return `mj_esports_reg_draft_${tournamentId}_${userId}`
+}
+
+function readRegistrationDraft(tournamentId, userId) {
+  if (typeof window === 'undefined' || !window.localStorage) return null
+  const key = getRegistrationDraftKey(tournamentId, userId)
+  if (!key) return null
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return null
+
+    const savedAt = Number(parsed.updatedAt || parsed.savedAt || 0)
+    if (!savedAt || Date.now() - savedAt > REG_DRAFT_TTL_MS) {
+      window.localStorage.removeItem(key)
+      return null
+    }
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+function writeRegistrationDraft(tournamentId, userId, payload) {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  const key = getRegistrationDraftKey(tournamentId, userId)
+  if (!key) return
+  try {
+    const now = Date.now()
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({
+        ...payload,
+        updatedAt: now,
+        expiresAt: now + REG_DRAFT_TTL_MS,
+      })
+    )
+  } catch (storageErr) {
+    console.warn('[SlotBookingModal Draft Save Notice]:', storageErr?.message)
+  }
+}
+
+function clearRegistrationDraft(tournamentId, userId) {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  const key = getRegistrationDraftKey(tournamentId, userId)
+  if (!key) return
+  try {
+    window.localStorage.removeItem(key)
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
+function buildInitialFormData(user, tournament) {
+  return {
+    teamName: '',
+    playerIgn: user?.user_metadata?.username || '',
+    captainName: user?.user_metadata?.fullName || user?.user_metadata?.username || '',
+    email: user?.email || '',
+    freeFireUid: user?.user_metadata?.freeFireUid || '',
+    whatsappNumber: '',
+    availabilityDate: tournament?.startDate || '2026-08-06',
+    acceptRules: false,
+    captainRole: 'Captain',
+    teammates: ['', '', ''],
+    teammateIgns: ['', '', ''],
+    teammateRoles: ['Member', 'Member', 'Member'],
+  }
+}
+
+function hasSavedDraftContent(draft, user) {
+  if (!draft) return false
+  if (draft.paymentSession?.orderId || draft.walletIdempotencyKey) return true
+  const fd = draft.formData
+  if (!fd) return false
+  const defaultUid = user?.user_metadata?.freeFireUid || ''
+  return Boolean(
+    (fd.teamName && String(fd.teamName).trim()) ||
+    (fd.whatsappNumber && String(fd.whatsappNumber).trim()) ||
+    fd.acceptRules ||
+    (fd.freeFireUid && fd.freeFireUid !== defaultUid) ||
+    (Array.isArray(fd.teammates) && fd.teammates.some((t) => Boolean(t && String(t).trim()))) ||
+    (Array.isArray(fd.teammateIgns) && fd.teammateIgns.some((i) => Boolean(i && String(i).trim())))
+  )
+}
 
 export default function SlotBookingModal({ tournament, onClose, onRegistered }) {
   const { registerTeam, registerTeamWithWallet } = useTournaments()
@@ -105,17 +193,51 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
   const mode = isSolo ? 'Solo' : isDuo ? 'Duo' : 'Squad'
 
-  const [formData, setFormData] = useState({
-    teamName: '',
-    playerIgn: user?.user_metadata?.username || '',
-    captainName: user?.user_metadata?.fullName || user?.user_metadata?.username || '',
-    email: user?.email || '',
-    freeFireUid: user?.user_metadata?.freeFireUid || '',
-    whatsappNumber: '',
-    availabilityDate: tournament?.startDate || '2026-08-06',
-    acceptRules: false,
-    teammates: ['', '', ''],
-    teammateIgns: ['', '', ''],
+  const tournamentId = tournament?.id
+  const userId = user?.id
+
+  const entryFeeStr = String(tournament?.entryFee || tournament?.entry_fee || 'Free').trim()
+  const rawFeeDigits = entryFeeStr.replace(/[^0-9.]/g, '')
+  const numericEntryFee = entryFeeStr.toLowerCase() === 'free' || !rawFeeDigits ? 0 : parseFloat(rawFeeDigits)
+  const isFreeTournament = numericEntryFee <= 0
+
+  const [initialDraft] = useState(() => readRegistrationDraft(tournament?.id, user?.id))
+
+  const [formData, setFormData] = useState(() => {
+    const defaults = buildInitialFormData(user, tournament)
+    const saved = initialDraft?.formData
+    if (!saved || typeof saved !== 'object') return defaults
+    return {
+      ...defaults,
+      ...saved,
+      teammates: [
+        String(saved.teammates?.[0] || ''),
+        String(saved.teammates?.[1] || ''),
+        String(saved.teammates?.[2] || ''),
+      ],
+      teammateIgns: [
+        String(saved.teammateIgns?.[0] || ''),
+        String(saved.teammateIgns?.[1] || ''),
+        String(saved.teammateIgns?.[2] || ''),
+      ],
+      teammateRoles: [
+        String(saved.teammateRoles?.[0] || 'Member'),
+        String(saved.teammateRoles?.[1] || 'Member'),
+        String(saved.teammateRoles?.[2] || 'Member'),
+      ],
+      captainRole: String(saved.captainRole || 'Captain'),
+    }
+  })
+
+  const [draftRestored, setDraftRestored] = useState(() => hasSavedDraftContent(initialDraft, user))
+  const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || null)
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(() => {
+    if (isFreeTournament) return 'free'
+    return initialDraft?.selectedPaymentMethod === 'wallet' ? 'wallet' : 'upi'
+  })
+  const [activeStep, setActiveStep] = useState(() => {
+    if (initialDraft?.paymentSession?.orderId) return 'recovery'
+    return initialDraft?.activeStep || 'form'
   })
 
   const [fieldErrors, setFieldErrors] = useState({})
@@ -133,7 +255,6 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const [showNoTeamModal, setShowNoTeamModal] = useState(false)
   const [populatedTeamInfo, setPopulatedTeamInfo] = useState(null)
 
-
   // Profile Proof Attachment State
   const [proofFile, setProofFile] = useState(null)
   const [proofPreview, setProofPreview] = useState('')
@@ -142,15 +263,26 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   // Phase 9.3: Wallet Payment State
   const [walletData, setWalletData] = useState(null)
   const [walletLoading, setWalletLoading] = useState(false)
-  const [walletIdempotencyKey, setWalletIdempotencyKey] = useState(null)
+  const [walletIdempotencyKey, setWalletIdempotencyKey] = useState(() => initialDraft?.walletIdempotencyKey || null)
 
   // FamGateway Checkout Session State (Exclusive Payment Gateway)
-  const [famgatewaySession, setFamgatewaySession] = useState(null)
+  const [famgatewaySession, setFamgatewaySession] = useState(() => initialDraft?.paymentSession || null)
+  const [isRecoveredPayment, setIsRecoveredPayment] = useState(() => Boolean(initialDraft?.paymentSession?.orderId))
+  const [isCheckingRecovery, setIsCheckingRecovery] = useState(false)
   const [isVerifyingFamgateway, setIsVerifyingFamgateway] = useState(false)
   const [showQrFallback, setShowQrFallback] = useState(true)
   const [qrLoadError, setQrLoadError] = useState(false)
-  const [famgatewayCountdown, setFamgatewayCountdown] = useState(600)
-  const [pendingRegistrationPayload, setPendingRegistrationPayload] = useState(null)
+  const [famgatewayCountdown, setFamgatewayCountdown] = useState(() => {
+    const createdAt = Number(initialDraft?.paymentSession?.createdAt || 0)
+    if (createdAt > 0) {
+      const elapsed = Math.floor((Date.now() - createdAt) / 1000)
+      return Math.max(20, Math.min(600, 600 - elapsed))
+    }
+    return 600
+  })
+  const [pendingRegistrationPayload, setPendingRegistrationPayload] = useState(
+    () => initialDraft?.pendingRegistrationPayload || null
+  )
   const [capacityRefundNotice, setCapacityRefundNotice] = useState(null)
 
   // Supabase Realtime & Safe Polling refs for FamGateway payment lifecycle
@@ -163,6 +295,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const consecutivePollCountRef = useRef(0)
   const recheckPendingRef = useRef(false)
   const runVerificationRef = useRef(null)
+  const recoveryRanRef = useRef(false)
 
   // Automatic refund handler when verified payment encounters capacity saturation or duplicate registration
   const handleCapacitySaturationRefund = useCallback(
@@ -174,6 +307,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           { p_payment_id: paymentId, p_reason: reason }
         )
         if (!refundErr && refundRes?.success) {
+          clearRegistrationDraft(tournamentId, userId)
           if (typeof refundRes.balance_after === 'number') {
             notifyWalletBalanceUpdated(refundRes.balance_after)
           }
@@ -191,6 +325,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             isDuplicate ? 'Already Registered — Refund Credited' : 'Tournament Full — Refund Credited'
           )
           setFamgatewaySession(null)
+          setIsRecoveredPayment(false)
           setIsVerifyingFamgateway(false)
           return true
         }
@@ -199,8 +334,26 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       }
       return false
     },
-    [showError]
+    [showError, tournamentId, userId]
   )
+
+  const handleClearDraft = useCallback(() => {
+    clearRegistrationDraft(tournament?.id, user?.id)
+    setFormData(buildInitialFormData(user, tournament))
+    setProofFile(null)
+    setProofPreview('')
+    setPopulatedTeamInfo(null)
+    setFieldErrors({})
+    setError(null)
+    setPendingRegistrationPayload(null)
+    setWalletIdempotencyKey(null)
+    setFamgatewaySession(null)
+    setIsRecoveredPayment(false)
+    setSelectedPaymentMethod(isFreeTournament ? 'free' : 'upi')
+    setActiveStep('form')
+    setDraftRestored(false)
+    setDraftSavedAt(null)
+  }, [isFreeTournament, tournament, user])
 
   // Lock body scrolling when modal is open
   useEffect(() => {
@@ -219,6 +372,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           clearInterval(timer)
           setError('Payment session expired. Please start over.')
           setFamgatewaySession(null)
+          setIsRecoveredPayment(false)
+          setActiveStep('form')
           return 0
         }
         return prev - 1
@@ -252,11 +407,121 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     }
   }, [cleanupPaymentListeners])
 
+  // Auto-save form draft, roster roles, payment method, and active step to localStorage
+  useEffect(() => {
+    if (!tournament?.id || !user?.id) return
+    if (registrationSummary || capacityRefundNotice) return
+
+    const hasDirtyInput =
+      Boolean(famgatewaySession?.orderId) ||
+      Boolean(walletIdempotencyKey) ||
+      Boolean(formData.teamName && formData.teamName.trim()) ||
+      Boolean(formData.whatsappNumber && formData.whatsappNumber.trim()) ||
+      Boolean(formData.acceptRules) ||
+      Boolean(formData.freeFireUid && formData.freeFireUid !== (user?.user_metadata?.freeFireUid || '')) ||
+      formData.teammates.some((t) => Boolean(t && t.trim())) ||
+      formData.teammateIgns.some((ign) => Boolean(ign && ign.trim())) ||
+      selectedPaymentMethod !== (isFreeTournament ? 'free' : 'upi')
+
+    if (!hasDirtyInput) return
+
+    const teammateIndices = isDuo ? [0] : isSquad ? [0, 1, 2] : []
+    const roster = [
+      {
+        ign: toCanonicalIgn(isSolo ? (formData.playerIgn || formData.teamName) : formData.captainName),
+        uid: sanitizeString(formData.freeFireUid),
+        role: formData.captainRole || 'Captain',
+      },
+      ...teammateIndices.map((idx) => ({
+        ign: toCanonicalIgn(formData.teammateIgns[idx] || ''),
+        uid: sanitizeString(formData.teammates[idx] || ''),
+        role: formData.teammateRoles?.[idx] || 'Member',
+      })),
+    ]
+
+    writeRegistrationDraft(tournament.id, user.id, {
+      tournamentId: tournament.id,
+      userId: user.id,
+      formData,
+      roster,
+      selectedPaymentMethod,
+      activeStep: famgatewaySession?.orderId
+        ? isRecoveredPayment
+          ? 'recovery'
+          : 'payment_upi'
+        : activeStep,
+      modalOpen: Boolean(famgatewaySession?.orderId || walletIdempotencyKey || isSubmitting),
+      paymentSession: famgatewaySession || null,
+      pendingRegistrationPayload: pendingRegistrationPayload || null,
+      walletIdempotencyKey: walletIdempotencyKey || null,
+    })
+  }, [
+    tournament?.id,
+    user?.id,
+    user?.user_metadata?.freeFireUid,
+    formData,
+    selectedPaymentMethod,
+    activeStep,
+    famgatewaySession,
+    pendingRegistrationPayload,
+    walletIdempotencyKey,
+    registrationSummary,
+    capacityRefundNotice,
+    isFreeTournament,
+    isSolo,
+    isDuo,
+    isSquad,
+    isRecoveredPayment,
+    isSubmitting,
+  ])
+
+  // Accidental page reload guard whenever form has unsaved progress or payment is in-flight
+  const hasUnsavedOrActiveFlow = Boolean(
+    !registrationSummary &&
+    !capacityRefundNotice &&
+    (
+      famgatewaySession?.orderId ||
+      isSubmitting ||
+      Boolean(proofFile || proofPreview) ||
+      Boolean(formData.teamName && formData.teamName.trim()) ||
+      Boolean(formData.whatsappNumber && formData.whatsappNumber.trim()) ||
+      Boolean(formData.acceptRules) ||
+      formData.teammates.some((t) => Boolean(t && t.trim())) ||
+      formData.teammateIgns.some((ign) => Boolean(ign && ign.trim()))
+    )
+  )
+
+  useEffect(() => {
+    if (!hasUnsavedOrActiveFlow) return
+    const handleBeforeUnload = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+      return ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [hasUnsavedOrActiveFlow])
+
   // Process authoritative server verification result
   const processVerificationResult = useCallback(
     async (verifyRes, currentOrderId) => {
       if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
         return false
+      }
+
+      const fallbackTeammatesCount = isDuo ? 1 : isSquad ? 3 : 0
+      const effectivePayload = pendingRegistrationPayload || {
+        refId: `REG-MJ-${Date.now().toString(36).toUpperCase()}`,
+        name: isSolo
+          ? (toCanonicalIgn(formData.teamName || formData.playerIgn || formData.captainName) || 'Solo Player')
+          : sanitizeString(formData.teamName),
+        captain: toCanonicalIgn(formData.captainName),
+        email: sanitizeString(formData.email),
+        freeFireUid: sanitizeString(formData.freeFireUid),
+        whatsappNumber: sanitizeString(formData.whatsappNumber),
+        mode,
+        teammates: formData.teammates.slice(0, fallbackTeammatesCount).map((t) => sanitizeString(t)),
+        teammateIgns: formData.teammateIgns.slice(0, fallbackTeammatesCount).map((t) => toCanonicalIgn(t)),
       }
 
       if (verifyRes?.success && (verifyRes.status === 'VERIFIED' || verifyRes.already_consumed)) {
@@ -265,22 +530,22 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         setIsVerifyingFamgateway(true)
         setSubmittingStep('Confirming Registration...')
 
-        let registeredRecord = null
+        let registeredRecord = verifyRes.teamRecord || null
         if (verifyRes.already_consumed) {
-          registeredRecord = {
+          registeredRecord = registeredRecord || {
             id: verifyRes.registration_id,
-            team_name: sanitizeString(formData.teamName),
-            captain_ign: toCanonicalIgn(formData.captainName),
-            captain_uid: sanitizeString(formData.freeFireUid),
-            captain_phone: sanitizeString(formData.whatsappNumber),
-            email: sanitizeString(formData.email),
+            team_name: effectivePayload.name,
+            captain_ign: effectivePayload.captain,
+            captain_uid: effectivePayload.freeFireUid,
+            captain_phone: effectivePayload.whatsappNumber,
+            email: effectivePayload.email,
             mode,
-            registration_ref: pendingRegistrationPayload?.refId,
+            registration_ref: effectivePayload.refId,
           }
-        } else if (pendingRegistrationPayload) {
+        } else {
           try {
-            registeredRecord = await registerTeam(tournament.id, {
-              ...pendingRegistrationPayload,
+            registeredRecord = await registerTeam(tournamentId, {
+              ...effectivePayload,
               paymentId: verifyRes.payment_id,
               razorpayPaymentId: verifyRes.utr || currentOrderId,
               status: 'Approved',
@@ -315,27 +580,30 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
         }
 
+        clearRegistrationDraft(tournamentId, userId)
         showSuccess(
           'Payment & Registration Confirmed',
-          `Slot Confirmed • Ref: ${pendingRegistrationPayload?.refId || verifyRes.utr || currentOrderId}`
+          `Slot Confirmed • Ref: ${effectivePayload?.refId || verifyRes.utr || currentOrderId}`
         )
         if (onRegistered) onRegistered(registeredRecord)
 
         setRegistrationSummary({
-          refId: pendingRegistrationPayload?.refId || 'REG-CONFIRMED',
-          teamName: isSolo ? '' : sanitizeString(formData.teamName),
-          captain: toCanonicalIgn(formData.captainName),
+          refId: effectivePayload?.refId || registeredRecord?.team_name || 'REG-CONFIRMED',
+          teamName: isSolo ? '' : (registeredRecord?.team_name || effectivePayload.name || sanitizeString(formData.teamName)),
+          captain: registeredRecord?.captain_name || effectivePayload.captain || toCanonicalIgn(formData.captainName),
           mode,
-          freeFireUid: sanitizeString(formData.freeFireUid),
-          teammates: pendingRegistrationPayload?.teammates || [],
-          teammateIgns: pendingRegistrationPayload?.teammateIgns || [],
+          freeFireUid: registeredRecord?.free_fire_uid || effectivePayload.freeFireUid || sanitizeString(formData.freeFireUid),
+          teammates: effectivePayload?.teammates || [],
+          teammateIgns: effectivePayload?.teammateIgns || [],
           status: 'Approved',
           paymentStatus: 'Paid',
           paymentId: verifyRes.utr || currentOrderId,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           registeredRecord,
         })
+        setActiveStep('confirmed')
         setFamgatewaySession(null)
+        setIsRecoveredPayment(false)
         setIsVerifyingFamgateway(false)
         return true
       } else if (verifyRes?.status === 'EXPIRED' || verifyRes?.status === 'FAILED') {
@@ -343,11 +611,14 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         cleanupPaymentListeners()
         setError('Payment order expired or failed. Please start over.')
         setFamgatewaySession(null)
+        setIsRecoveredPayment(false)
+        setActiveStep('form')
         setIsVerifyingFamgateway(false)
         return true
       } else if (verifyRes?.status === 'REFUNDED' || verifyRes?.already_refunded) {
         isTerminalRef.current = true
         cleanupPaymentListeners()
+        clearRegistrationDraft(tournamentId, userId)
         setCapacityRefundNotice({
           amount: verifyRes.amount,
           utr: verifyRes.utr || currentOrderId,
@@ -357,6 +628,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           'Tournament Full — Refund Credited'
         )
         setFamgatewaySession(null)
+        setIsRecoveredPayment(false)
         setIsVerifyingFamgateway(false)
         return true
       }
@@ -367,21 +639,26 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       cleanupPaymentListeners,
       formData,
       handleCapacitySaturationRefund,
+      isDuo,
       isSolo,
+      isSquad,
       mode,
       onRegistered,
       pendingRegistrationPayload,
       registerTeam,
       showError,
       showSuccess,
-      tournament.id,
+      tournamentId,
+      userId,
     ]
   )
+
+  const famgatewayOrderId = famgatewaySession?.orderId
 
   // Core verification runner with concurrency guard and bounded exponential backoff
   const runVerification = useCallback(
     async (trigger = 'poll') => {
-      const currentOrderId = famgatewaySession?.orderId
+      const currentOrderId = famgatewayOrderId
       if (!currentOrderId || !isMountedRef.current || isTerminalRef.current) {
         return
       }
@@ -409,7 +686,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       try {
         const verifyRes = await verifyFamgatewayPayment({
           orderId: currentOrderId,
-          tournamentId: tournament.id,
+          tournamentId,
         })
 
         if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
@@ -466,11 +743,204 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         }
       }
     },
-    [famgatewaySession?.orderId, processVerificationResult, showError, tournament.id]
+    [famgatewayOrderId, processVerificationResult, showError, tournamentId]
   )
   useEffect(() => {
     runVerificationRef.current = runVerification
   }, [runVerification])
+
+  // Post-Refresh Backend Recovery & Double-Payment Guard
+  useEffect(() => {
+    if (!isSupabaseConfigured || !user?.id || !tournament?.id) return
+    if (recoveryRanRef.current) return
+    recoveryRanRef.current = true
+
+    let active = true
+    const runRecoveryCheck = async () => {
+      if (!active || !isMountedRef.current) return
+      setIsCheckingRecovery(true)
+
+      try {
+        // 1. Check existing confirmed registration first (prevents duplicate payment if webhook settled during reload)
+        const { data: regRows } = await supabase
+          .from('tournament_registrations')
+          .select('id, team_name, captain_name, free_fire_uid, status, payment_status, payment_id, transaction_id, registered_at')
+          .eq('tournament_id', String(tournament.id))
+          .eq('user_id', user.id)
+          .order('registered_at', { ascending: false })
+          .limit(5)
+
+        if (!active || !isMountedRef.current) return
+
+        const settledReg = Array.isArray(regRows)
+          ? regRows.find((r) => !['rejected', 'cancelled'].includes(String(r.status || '').toLowerCase()))
+          : null
+
+        if (settledReg) {
+          isTerminalRef.current = true
+          cleanupPaymentListeners()
+          clearRegistrationDraft(tournament.id, user.id)
+          setFamgatewaySession(null)
+          setIsRecoveredPayment(false)
+          setActiveStep('confirmed')
+          setRegistrationSummary({
+            refId: settledReg.team_name || settledReg.transaction_id || settledReg.id,
+            teamName: isSolo ? '' : (settledReg.team_name || ''),
+            captain: settledReg.captain_name || toCanonicalIgn(user?.user_metadata?.username || ''),
+            mode,
+            freeFireUid: settledReg.free_fire_uid || user?.user_metadata?.freeFireUid || '',
+            teammates: [],
+            teammateIgns: [],
+            status: settledReg.status || 'Approved',
+            paymentStatus: settledReg.payment_status || (isFreeTournament ? 'Free' : 'Paid'),
+            paymentId: settledReg.transaction_id || settledReg.payment_id || initialDraft?.paymentSession?.orderId || null,
+            timestamp: settledReg.registered_at
+              ? new Date(settledReg.registered_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            registeredRecord: settledReg,
+          })
+          if (onRegistered) onRegistered(settledReg)
+          return
+        }
+
+        // 2. Check wallet ledger if a wallet idempotency attempt existed or tournament is paid
+        if (initialDraft?.walletIdempotencyKey) {
+          const { data: ledgerRow } = await supabase
+            .from('wallet_ledger')
+            .select('id, amount, balance_after, idempotency_key, metadata, created_at')
+            .eq('user_id', user.id)
+            .eq('transaction_type', 'ENTRY_FEE_DEBIT')
+            .eq('source_reference_id', String(tournament.id))
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle()
+
+          if (!active || !isMountedRef.current) return
+          if (ledgerRow) {
+            setError('A previous wallet entry fee debit was detected for this tournament. Refreshing registration status...')
+          }
+        }
+
+        // 3. Query tournament_payments for active order or settled payment
+        const recoveredOrderId = initialDraft?.paymentSession?.orderId || null
+        const { data: paymentRows } = await supabase
+          .from('tournament_payments')
+          .select('id, provider, provider_order_id, provider_payment_id, registration_id, amount, currency, status, metadata, created_at')
+          .eq('tournament_id', String(tournament.id))
+          .eq('user_id', user.id)
+          .order('created_at', { ascending: false })
+          .limit(5)
+
+        if (!active || !isMountedRef.current || !Array.isArray(paymentRows) || paymentRows.length === 0) {
+          return
+        }
+
+        const matchedPayment =
+          (recoveredOrderId && paymentRows.find((p) => p.provider_order_id === recoveredOrderId)) ||
+          paymentRows.find((p) => ['CONSUMED', 'VERIFIED', 'PENDING'].includes(String(p.status || '').toUpperCase()))
+
+        if (!matchedPayment) return
+
+        const payStatus = String(matchedPayment.status || '').toUpperCase()
+        const meta = matchedPayment.metadata || {}
+
+        if (payStatus === 'CONSUMED') {
+          isTerminalRef.current = true
+          cleanupPaymentListeners()
+          clearRegistrationDraft(tournament.id, user.id)
+          setFamgatewaySession(null)
+          setIsRecoveredPayment(false)
+          setActiveStep('confirmed')
+          const regMeta = meta.registration_data || {}
+          setRegistrationSummary({
+            refId: regMeta.refId || matchedPayment.provider_order_id,
+            teamName: isSolo ? '' : (regMeta.name || sanitizeString(formData.teamName)),
+            captain: regMeta.captain || toCanonicalIgn(formData.captainName),
+            mode,
+            freeFireUid: regMeta.freeFireUid || sanitizeString(formData.freeFireUid),
+            teammates: regMeta.teammates || [],
+            teammateIgns: regMeta.teammateIgns || [],
+            status: 'Approved',
+            paymentStatus: 'Paid',
+            paymentId: meta.verified_utr || matchedPayment.provider_payment_id || matchedPayment.provider_order_id,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          })
+          if (onRegistered) onRegistered({ id: matchedPayment.registration_id })
+          return
+        }
+
+        if (payStatus === 'REFUNDED') {
+          clearRegistrationDraft(tournament.id, user.id)
+          setFamgatewaySession(null)
+          setIsRecoveredPayment(false)
+          setCapacityRefundNotice({
+            amount: matchedPayment.amount || numericEntryFee,
+            utr: meta.verified_utr || matchedPayment.provider_order_id,
+          })
+          return
+        }
+
+        if (
+          (payStatus === 'PENDING' || payStatus === 'VERIFIED') &&
+          matchedPayment.provider_order_id &&
+          !matchedPayment.provider_order_id.startsWith('INTENT_')
+        ) {
+          const createdMs = new Date(matchedPayment.created_at).getTime()
+          const elapsedSecs = isNaN(createdMs) ? 0 : Math.floor((Date.now() - createdMs) / 1000)
+          if (payStatus === 'PENDING' && elapsedSecs > 600 && !recoveredOrderId) {
+            return
+          }
+
+          if (meta.registration_data && !pendingRegistrationPayload) {
+            setPendingRegistrationPayload(meta.registration_data)
+          }
+
+          setFamgatewaySession({
+            orderId: matchedPayment.provider_order_id,
+            transactionId: matchedPayment.id,
+            paymentRecordId: matchedPayment.id,
+            payableAmount: Number(meta.payable_amount || matchedPayment.amount || numericEntryFee),
+            amount: Number(matchedPayment.amount || numericEntryFee),
+            upiIntent: meta.upi_intent || null,
+            qrUrl: meta.qr_url || null,
+            checkoutUrl: meta.checkout_url || null,
+            createdAt: isNaN(createdMs) ? Date.now() : createdMs,
+          })
+          setFamgatewayCountdown(Math.max(20, Math.min(600, 600 - elapsedSecs)))
+          setIsRecoveredPayment(true)
+          setSelectedPaymentMethod('upi')
+          setActiveStep('recovery')
+        }
+      } catch (recoverErr) {
+        console.warn('[SlotBookingModal Recovery Warning]:', recoverErr?.message)
+      } finally {
+        if (active && isMountedRef.current) {
+          setIsCheckingRecovery(false)
+        }
+      }
+    }
+
+    Promise.resolve().then(runRecoveryCheck)
+    return () => {
+      active = false
+    }
+  }, [
+    cleanupPaymentListeners,
+    formData.captainName,
+    formData.freeFireUid,
+    formData.teamName,
+    initialDraft,
+    isFreeTournament,
+    isSolo,
+    mode,
+    numericEntryFee,
+    onRegistered,
+    pendingRegistrationPayload,
+    tournament?.id,
+    user?.id,
+    user?.user_metadata?.freeFireUid,
+    user?.user_metadata?.username,
+  ])
 
   // Supabase Realtime payment subscription + safe self-scheduling polling fallback
   useEffect(() => {
@@ -569,7 +1039,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
   // Reset QR image load error whenever active order session changes
   useEffect(() => {
-    setQrLoadError(false)
+    Promise.resolve().then(() => {
+      setQrLoadError(false)
+    })
   }, [famgatewaySession?.orderId])
 
 
@@ -752,22 +1224,25 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     }
   }
 
-  const entryFeeStr = String(tournament?.entryFee || tournament?.entry_fee || 'Free').trim()
-  const rawFeeDigits = entryFeeStr.replace(/[^0-9.]/g, '')
-  const numericEntryFee = entryFeeStr.toLowerCase() === 'free' || !rawFeeDigits ? 0 : parseFloat(rawFeeDigits)
-  const isFreeTournament = numericEntryFee <= 0
-
-  // Reset idempotency key when target tournament changes (preserves key across retries for the same tournament)
+  // Reset idempotency key ONLY when target tournament ID changes after mount (preserves draft recovery key)
+  const prevTournamentIdRef = useRef(tournament?.id)
   useEffect(() => {
-    setWalletIdempotencyKey(null)
+    if (prevTournamentIdRef.current !== tournament?.id) {
+      prevTournamentIdRef.current = tournament?.id
+      Promise.resolve().then(() => {
+        setWalletIdempotencyKey(null)
+      })
+    }
   }, [tournament?.id])
 
   // Fetch Authoritative Wallet Balance for Paid Tournaments
   useEffect(() => {
     let isMounted = true
     if (user?.id && !isFreeTournament) {
-      setWalletLoading(true)
-      fetchUserWallet()
+      Promise.resolve().then(() => {
+        if (isMounted) setWalletLoading(true)
+        return fetchUserWallet()
+      })
         .then((res) => {
           if (isMounted && res && res.success !== false) {
             setWalletData(res)
@@ -1118,12 +1593,14 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           })
         }
 
+        clearRegistrationDraft(tournament.id, user.id)
         showSuccess('Tournament Registered', 'Slot Registration Confirmed')
 
         if (onRegistered) {
           onRegistered(registeredRecord)
         }
 
+        setActiveStep('confirmed')
         setRegistrationSummary({
           refId,
           teamName: isSolo ? '' : sanitizeString(formData.teamName),
@@ -1161,16 +1638,34 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         try {
           const fgOrder = await createFamgatewayOrder(tournament.id, registrationPayload)
           if (fgOrder && fgOrder.success && fgOrder.order_id) {
-            setPendingRegistrationPayload(registrationPayload)
-            setFamgatewaySession({
+            const nextSession = {
               orderId: fgOrder.order_id,
+              transactionId: fgOrder.payment_record_id || fgOrder.paymentRecordId || fgOrder.order_id,
+              paymentRecordId: fgOrder.payment_record_id || fgOrder.paymentRecordId || null,
               payableAmount: Number(fgOrder.payable_amount || fgOrder.amount || numericEntryFee),
               amount: Number(fgOrder.amount || numericEntryFee),
               upiIntent: fgOrder.upi_intent,
               qrUrl: fgOrder.qr_url,
               checkoutUrl: fgOrder.checkout_url,
-            })
+              createdAt: Date.now(),
+            }
+            setPendingRegistrationPayload(registrationPayload)
+            setFamgatewaySession(nextSession)
             setFamgatewayCountdown(600)
+            setIsRecoveredPayment(false)
+            setSelectedPaymentMethod('upi')
+            setActiveStep('payment_upi')
+            writeRegistrationDraft(tournament.id, user.id, {
+              tournamentId: tournament.id,
+              userId: user.id,
+              formData,
+              selectedPaymentMethod: 'upi',
+              activeStep: 'payment_upi',
+              modalOpen: true,
+              paymentSession: nextSession,
+              pendingRegistrationPayload: registrationPayload,
+              walletIdempotencyKey: walletIdempotencyKey || null,
+            })
             return
           } else {
             throw new Error(fgOrder?.error || 'Unable to initialize FamGateway payment order.')
@@ -1197,13 +1692,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     }
   }
 
-  // Phase 9.3: Dedicated Wallet Payment Submission Handler
+  // Phase 9.3 & SEC-05: Dedicated Wallet Payment Submission Handler (guard auth first)
   const handleWalletPaymentSubmit = async (e) => {
     if (e) e.preventDefault()
-    if (isSubmitting || famgatewaySession) return
-    setError(null)
-
-    // SEC-05: Guard authentication before registration submission proceeds
     if (!user?.id) {
       const authError = 'You must be logged in to register for a tournament.'
       setError(authError)
@@ -1211,7 +1702,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       navigate('/login')
       return
     }
-
+    if (isSubmitting || famgatewaySession) return
+    setError(null)
     const validationError = validateForm()
     if (validationError) {
       setError(validationError)
@@ -1250,6 +1742,20 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       currentKey = generateWalletRegistrationIdempotencyKey()
       setWalletIdempotencyKey(currentKey)
     }
+
+    setSelectedPaymentMethod('wallet')
+    setActiveStep('payment_wallet')
+    writeRegistrationDraft(tournament.id, user.id, {
+      tournamentId: tournament.id,
+      userId: user.id,
+      formData,
+      selectedPaymentMethod: 'wallet',
+      activeStep: 'payment_wallet',
+      modalOpen: true,
+      paymentSession: null,
+      pendingRegistrationPayload: null,
+      walletIdempotencyKey: currentKey,
+    })
 
     setSubmittingStep('Debiting Wallet & Registering...')
 
@@ -1291,6 +1797,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         },
         currentKey
       )
+
+      clearRegistrationDraft(tournament.id, user.id)
+      setActiveStep('confirmed')
 
       // Refresh authoritative wallet balance after settlement
       const updatedWallet = await fetchUserWallet()
@@ -1344,37 +1853,106 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn selection:bg-[#f5c518] selection:text-[#090909]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="slot-booking-modal-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#111215] border border-[#27272A] rounded-none max-w-[620px] w-full shadow-2xl relative max-h-[90vh] flex flex-col my-auto overflow-hidden text-white"
+        className="bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] rounded-none max-w-[620px] w-full shadow-[0_24px_60px_rgba(0,0,0,0.9)] relative max-h-[90vh] flex flex-col my-auto overflow-hidden text-white"
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#27272A] bg-[#111215] shrink-0">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#090909] shrink-0">
           <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] tracking-wider font-mono uppercase text-[#FFB900] font-bold leading-none">
+            <span className="text-[10px] tracking-[0.2em] font-mono uppercase text-[#f5c518] font-bold leading-none">
               {tournament.game || 'Free Fire India'}
             </span>
-            <h2 id="slot-booking-modal-title" className="text-base font-bold tracking-tight text-white leading-tight">
+            <h2
+              id="slot-booking-modal-title"
+              className="font-headline text-lg font-black uppercase tracking-tight text-white leading-tight"
+            >
               {tournament.game || 'Free Fire India'} • {mode || modeConfig.mode}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-none flex items-center justify-center text-[#A1A1AA] hover:text-white hover:bg-[#18181B] transition-colors cursor-pointer"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-none flex items-center justify-center text-[#a3a3a3] hover:text-white hover:bg-[#181818] border border-transparent hover:border-white/15 transition-colors cursor-pointer"
             aria-label="Close Registration Modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Step Indicator Bar */}
+        <div className="grid grid-cols-3 border-b border-white/10 bg-[#141414] text-[10px] font-mono font-bold uppercase tracking-wider shrink-0">
+          <div
+            className={`px-3 py-2 text-center border-r border-white/10 ${
+              !famgatewaySession && !registrationSummary
+                ? 'bg-[#f5c518]/15 text-[#f5c518] border-b-2 border-b-[#f5c518]'
+                : 'text-[#a3a3a3]'
+            }`}
+          >
+            01 • Squad Details
+          </div>
+          <div
+            className={`px-3 py-2 text-center border-r border-white/10 ${
+              famgatewaySession
+                ? 'bg-[#f5c518]/15 text-[#f5c518] border-b-2 border-b-[#f5c518]'
+                : 'text-[#a3a3a3]'
+            }`}
+          >
+            02 • {isFreeTournament ? 'Verification' : 'Payment & Verify'}
+          </div>
+          <div
+            className={`px-3 py-2 text-center ${
+              registrationSummary
+                ? 'bg-[#10B981]/15 text-[#10B981] border-b-2 border-b-[#10B981]'
+                : 'text-[#a3a3a3]'
+            }`}
+          >
+            03 • Confirmed
+          </div>
+        </div>
+
         {/* Modal Body Container with vertical scroll */}
         <div className="overflow-y-auto max-h-[82vh]">
+          {isCheckingRecovery && (
+            <div className="mx-5 mt-4 p-3 bg-[#181818] border border-[#f5c518]/35 rounded-none flex items-center gap-2.5 text-xs font-mono text-[#f5c518]">
+              <div className="w-3.5 h-3.5 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin shrink-0" />
+              <span>Checking existing registration &amp; payment settlement status...</span>
+            </div>
+          )}
+
+          {draftRestored && !registrationSummary && !capacityRefundNotice && (
+            <div className="mx-5 mt-4 p-3 bg-[#181818] border border-[#f5c518]/45 border-l-4 border-l-[#f5c518] rounded-none flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <RotateCcw className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
+                <div className="min-w-0">
+                  <span className="font-headline font-bold uppercase tracking-wider text-[#f5c518] block">
+                    Draft restored
+                  </span>
+                  <span className="text-[10px] font-mono text-[#a3a3a3] block truncate">
+                    {famgatewaySession?.orderId
+                      ? `Resumed payment order ${famgatewaySession.orderId}`
+                      : draftSavedAt
+                        ? `Auto-saved at ${new Date(draftSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                        : 'Recovered unsaved registration form details'}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleClearDraft}
+                className="px-3 py-1.5 min-h-[36px] bg-[#090909] border border-white/15 hover:border-[#f5c518] text-[#a3a3a3] hover:text-[#f5c518] font-mono text-[10px] font-bold uppercase tracking-wider rounded-none flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Clear Draft</span>
+              </button>
+            </div>
+          )}
+
           {error && (
             <div className="px-5 pt-4">
               <AuthAlert type="error" message={error} />
@@ -1383,9 +1961,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
           {/* SEC-05: Guest Authentication Notification Banner */}
           {!user?.id && (
-            <div className="m-5 p-3.5 bg-[#FFB900]/10 border border-[#FFB900]/30 rounded-none flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div className="m-5 p-3.5 bg-[#f5c518]/10 border border-[#f5c518]/35 rounded-none flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-white">
-                <AlertTriangle className="w-4 h-4 text-[#FFB900] shrink-0" />
+                <AlertTriangle className="w-4 h-4 text-[#f5c518] shrink-0" />
                 <span>You must be logged in to register for a tournament.</span>
               </div>
               <button
@@ -1394,27 +1972,38 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   onClose?.()
                   navigate('/login')
                 }}
-                className="h-8 px-4 text-xs font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] rounded-none transition-colors shrink-0 whitespace-nowrap cursor-pointer"
+                className="min-h-[44px] px-4 text-xs font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] rounded-none transition-colors shrink-0 whitespace-nowrap cursor-pointer"
               >
                 Sign In to Register
               </button>
             </div>
           )}
 
-          {/* FAMGATEWAY ACTIVE PAYMENT SESSION VIEW */}
+          {/* FAMGATEWAY ACTIVE / RECOVERED PAYMENT SESSION VIEW */}
           {famgatewaySession ? (
-            <div className="p-6 space-y-6">
-              <div className="flex items-center justify-between border-b border-[#27272A] pb-4">
-                <div>
-                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#FFB900] font-bold">
-                    UPI Fast Checkout
+            <div className="p-6 space-y-5">
+              {isRecoveredPayment && (
+                <div className="p-3.5 bg-[#181818] border border-[#f5c518]/50 border-l-4 border-l-[#f5c518] rounded-none space-y-1">
+                  <span className="text-[10px] font-headline font-black uppercase tracking-widest text-[#f5c518] block">
+                    Resume / Verify Payment
                   </span>
-                  <h3 className="text-base font-bold text-white">
+                  <p className="text-xs text-[#a3a3a3] leading-relaxed">
+                    Resumed existing order <strong className="text-white font-mono">{famgatewaySession.orderId}</strong>. Complete transfer or click <strong className="text-white">Check Payment Status</strong> below—no duplicate order will be created.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-[#f5c518] font-bold">
+                    {isRecoveredPayment ? 'Resume / Verify UPI Checkout' : 'UPI Fast Checkout'}
+                  </span>
+                  <h3 className="font-headline text-lg font-black uppercase text-white">
                     {tournament.title}
                   </h3>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-[#A1A1AA] block">Payable Amount</span>
+                  <span className="text-[10px] text-[#a3a3a3] block font-mono uppercase">Payable Amount</span>
                   <span className="text-xl font-mono font-bold text-[#10B981]">
                     ₹{famgatewaySession.payableAmount.toFixed(2)}
                   </span>
@@ -1422,16 +2011,16 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               </div>
 
               {/* Dynamic QR Code Section — Automatically Visible */}
-              <div className="p-4 bg-[#111215] border border-[#FFB900]/30 space-y-3 text-center">
+              <div className="p-4 bg-[#181818] border border-[#f5c518]/35 rounded-none space-y-3 text-center">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <QrCode className="w-4 h-4 text-[#FFB900]" />
+                    <QrCode className="w-4 h-4 text-[#f5c518]" />
                     <span>Scan to Pay via UPI QR</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowQrFallback(!showQrFallback)}
-                    className="text-[11px] font-mono text-[#FFB900] hover:underline cursor-pointer"
+                    className="text-[11px] font-mono text-[#f5c518] hover:underline cursor-pointer"
                   >
                     {showQrFallback ? 'Hide QR Code' : 'Show Dynamic QR'}
                   </button>
@@ -1445,24 +2034,24 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                           src={famgatewaySession.qrUrl}
                           alt="Scan to pay entry fee"
                           onError={() => setQrLoadError(true)}
-                          className="w-52 h-52 mx-auto p-2.5 bg-white border-2 border-[#FFB900]/60 shadow-[0_0_25px_rgba(255,185,0,0.25)]"
+                          className="w-52 h-52 mx-auto p-2.5 bg-white border-2 border-[#f5c518]/70 rounded-none"
                         />
                       </div>
-                      <p className="text-xs text-[#E4E4E7] font-medium">
+                      <p className="text-xs text-[#d4d4d4] font-medium">
                         Scan this QR code using any UPI application on your phone
                       </p>
-                      <p className="text-[10px] text-[#A1A1AA] font-mono">
+                      <p className="text-[10px] text-[#a3a3a3] font-mono">
                         Google Pay • PhonePe • Paytm • BHIM • CRED
                       </p>
                     </div>
                   ) : (
-                    <div className="py-4 px-3 bg-[#18181B] border border-[#ef4444]/40 text-center space-y-1.5">
+                    <div className="py-4 px-3 bg-[#141414] border border-[#ef4444]/40 rounded-none text-center space-y-1.5">
                       <AlertTriangle className="w-5 h-5 text-[#ef4444] mx-auto" />
                       <p className="text-xs text-white font-bold">
                         QR Code image is currently unavailable from payment provider
                       </p>
-                      <p className="text-[11px] text-[#A1A1AA]">
-                        Please open the hosted payment screen below or contact support.
+                      <p className="text-[11px] text-[#a3a3a3]">
+                        Please open the hosted payment screen below or verify existing payment status.
                       </p>
                     </div>
                   )
@@ -1474,7 +2063,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       href={famgatewaySession.checkoutUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs text-[#FFB900] hover:text-white transition-colors"
+                      className="inline-flex items-center gap-1.5 text-xs text-[#f5c518] hover:text-white transition-colors font-mono font-bold"
                     >
                       <span>Open Hosted Payment Screen</span>
                       <ExternalLink className="w-3.5 h-3.5" />
@@ -1484,10 +2073,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               </div>
 
               {/* Status Poller & Action */}
-              <div className="p-3.5 bg-[#18181B] border border-[#27272A] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+              <div className="p-3.5 bg-[#181818] border border-white/10 rounded-none flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-none bg-[#10B981] animate-ping" />
-                  <span className="text-[#A1A1AA]">
+                  <span className="text-[#a3a3a3]">
                     Awaiting UPI confirmation... Session expires in{' '}
                     <strong className="text-white font-mono">
                       {Math.floor(famgatewayCountdown / 60)}:
@@ -1501,56 +2090,74 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   loading={isVerifyingFamgateway}
                   loadingText="Checking..."
                   onClick={handleManualStatusCheck}
-                  className="h-8 px-4 text-[11px] font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] transition-colors cursor-pointer"
+                  className="min-h-[44px] px-4 text-[11px] font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] rounded-none transition-colors cursor-pointer shrink-0"
                 >
-                  Check Status Now
+                  {isRecoveredPayment ? 'Check Payment Status' : 'Check Status Now'}
                 </LoadingButton>
               </div>
 
-              <div className="pt-2 flex items-center justify-between border-t border-[#27272A]">
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/10">
                 <button
                   type="button"
-                  onClick={() => setFamgatewaySession(null)}
-                  className="h-9 px-4 text-xs font-bold uppercase tracking-wider text-[#A1A1AA] hover:text-white border border-[#27272A] hover:bg-[#18181B] transition-colors cursor-pointer"
+                  onClick={() => {
+                    setFamgatewaySession(null)
+                    setIsRecoveredPayment(false)
+                    setActiveStep('form')
+                    writeRegistrationDraft(tournament?.id, user?.id, {
+                      tournamentId: tournament?.id,
+                      userId: user?.id,
+                      formData,
+                      selectedPaymentMethod,
+                      activeStep: 'form',
+                      modalOpen: false,
+                      paymentSession: null,
+                      pendingRegistrationPayload: null,
+                      walletIdempotencyKey: null,
+                    })
+                  }}
+                  className="min-h-[44px] px-4 text-xs font-headline font-bold uppercase tracking-wider text-[#a3a3a3] hover:text-white border border-white/15 hover:bg-[#181818] rounded-none transition-colors cursor-pointer"
                 >
                   Back to Form
                 </button>
-                <span className="text-[10px] text-[#A1A1AA] font-mono">
-                  Order: {famgatewaySession.orderId}
-                </span>
+                <div className="text-right font-mono text-[10px] text-[#a3a3a3]">
+                  <span className="block">Order: {famgatewaySession.orderId}</span>
+                  {famgatewaySession.transactionId && famgatewaySession.transactionId !== famgatewaySession.orderId && (
+                    <span className="block text-[#71717A]">Txn: {famgatewaySession.transactionId}</span>
+                  )}
+                </div>
               </div>
             </div>
           ) : capacityRefundNotice ? (
             <div className="p-6 space-y-5">
               <div className="flex items-center gap-2.5">
-                <AlertTriangle className="w-5 h-5 text-[#ff3366] shrink-0" />
-                <h3 className="text-sm font-bold tracking-wider uppercase text-white font-mono">
+                <AlertTriangle className="w-5 h-5 text-[#ef4444] shrink-0" />
+                <h3 className="font-headline text-base font-black tracking-wider uppercase text-white">
                   Tournament Capacity Reached
                 </h3>
               </div>
 
-              <div className="p-4 bg-[#111215] border border-[#ff3366]/40 rounded-none space-y-3 font-mono text-xs text-left">
-                <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                  <span className="text-[#A1A1AA] font-sans text-xs">Payment Status</span>
+              <div className="p-4 bg-[#181818] border border-[#ef4444]/40 rounded-none space-y-3 font-mono text-xs text-left">
+                <div className="flex items-center justify-between py-1 border-b border-white/10">
+                  <span className="text-[#a3a3a3] font-sans text-xs">Payment Status</span>
                   <span className="text-[#10B981] font-bold">VERIFIED &amp; REFUNDED</span>
                 </div>
-                <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                  <span className="text-[#A1A1AA] font-sans text-xs">Transaction / UTR</span>
+                <div className="flex items-center justify-between py-1 border-b border-white/10">
+                  <span className="text-[#a3a3a3] font-sans text-xs">Transaction / UTR</span>
                   <span className="text-white font-bold">{capacityRefundNotice.utr || 'VERIFIED'}</span>
                 </div>
-                <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                  <span className="text-[#A1A1AA] font-sans text-xs">Wallet Credit Issued</span>
+                <div className="flex items-center justify-between py-1 border-b border-white/10">
+                  <span className="text-[#a3a3a3] font-sans text-xs">Wallet Credit Issued</span>
                   <span className="text-[#10B981] font-bold">+₹{capacityRefundNotice.amount}</span>
                 </div>
                 {typeof capacityRefundNotice.balanceAfter === 'number' && (
                   <div className="flex items-center justify-between py-1">
-                    <span className="text-[#A1A1AA] font-sans text-xs">Updated Wallet Balance</span>
-                    <span className="text-[#FFB900] font-bold">₹{capacityRefundNotice.balanceAfter}</span>
+                    <span className="text-[#a3a3a3] font-sans text-xs">Updated Wallet Balance</span>
+                    <span className="text-[#f5c518] font-bold">₹{capacityRefundNotice.balanceAfter}</span>
                   </div>
                 )}
               </div>
 
-              <div className="p-3 bg-[#111215] border-l-2 border-[#ff3366] text-xs text-[#A1A1AA] leading-relaxed">
+              <div className="p-3 bg-[#181818] border-l-2 border-[#ef4444] rounded-none text-xs text-[#a3a3a3] leading-relaxed">
                 Your payment was successfully received, but another participant claimed the final tournament slot milliseconds before your registration submitted.
                 <strong className="text-white block mt-1">Your entire entry fee has been credited back to your in-app wallet balance.</strong>
               </div>
@@ -1559,10 +2166,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 <button
                   type="button"
                   onClick={() => {
+                    clearRegistrationDraft(tournament?.id, user?.id)
                     setCapacityRefundNotice(null)
                     onClose()
                   }}
-                  className="h-10 px-6 bg-[#FFB900] hover:bg-[#FFC933] text-black font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                  className="min-h-[44px] px-6 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs uppercase tracking-wider rounded-none transition-colors cursor-pointer"
                 >
                   Close &amp; View Tournaments
                 </button>
@@ -1573,21 +2181,21 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               {/* Headline with subtle status icon */}
               <div className="flex items-center gap-2.5">
                 <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
-                <h3 className="text-sm font-bold tracking-wider uppercase text-white font-mono">
+                <h3 className="font-headline text-base font-black tracking-wider uppercase text-white">
                   Registration Confirmed
                 </h3>
               </div>
 
               {/* Essential Info Grid */}
-              <div className="p-4 bg-[#111215] border border-[#27272A] rounded-none space-y-3 font-mono text-xs text-left">
-                <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                  <span className="text-[#A1A1AA] font-sans text-xs">Reference ID</span>
+              <div className="p-4 bg-[#181818] border border-white/10 rounded-none space-y-3 font-mono text-xs text-left">
+                <div className="flex items-center justify-between py-1 border-b border-white/10">
+                  <span className="text-[#a3a3a3] font-sans text-xs">Reference ID</span>
                   <div className="flex items-center gap-1.5 text-white font-bold tracking-wide">
                     <span>{registrationSummary.refId}</span>
                     <button
                       type="button"
                       onClick={handleCopyRef}
-                      className="p-1 rounded-none hover:bg-[#18181B] text-[#A1A1AA] hover:text-[#FFB900] transition-colors cursor-pointer"
+                      className="p-1 rounded-none hover:bg-[#141414] text-[#a3a3a3] hover:text-[#f5c518] transition-colors cursor-pointer"
                       title="Copy Reference ID"
                     >
                       <Copy className="w-3.5 h-3.5" />
@@ -1597,31 +2205,31 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 </div>
 
                 {!isSolo && registrationSummary.teamName && (
-                  <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                    <span className="text-[#A1A1AA] font-sans text-xs">Team Name</span>
+                  <div className="flex items-center justify-between py-1 border-b border-white/10">
+                    <span className="text-[#a3a3a3] font-sans text-xs">Team Name</span>
                     <span className="text-white font-bold">{registrationSummary.teamName}</span>
                   </div>
                 )}
 
-                <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                  <span className="text-[#A1A1AA] font-sans text-xs">Format</span>
-                  <span className="text-[#FFB900] font-bold uppercase">{mode.toUpperCase()}</span>
+                <div className="flex items-center justify-between py-1 border-b border-white/10">
+                  <span className="text-[#a3a3a3] font-sans text-xs">Format</span>
+                  <span className="text-[#f5c518] font-bold uppercase">{mode.toUpperCase()}</span>
                 </div>
 
-                <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                  <span className="text-[#A1A1AA] font-sans text-xs">{isSolo ? 'Player UID' : 'Captain UID'}</span>
+                <div className="flex items-center justify-between py-1 border-b border-white/10">
+                  <span className="text-[#a3a3a3] font-sans text-xs">{isSolo ? 'Player UID' : 'Captain UID'}</span>
                   <span className="text-white">{registrationSummary.freeFireUid}</span>
                 </div>
 
                 {registrationSummary.paymentId && (
-                  <div className="flex items-center justify-between py-1 border-b border-[#27272A]">
-                    <span className="text-[#A1A1AA] font-sans text-xs">Payment ID</span>
+                  <div className="flex items-center justify-between py-1 border-b border-white/10">
+                    <span className="text-[#a3a3a3] font-sans text-xs">Payment ID</span>
                     <span className="font-mono text-[11px] text-[#10B981]">{registrationSummary.paymentId}</span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between py-1">
-                  <span className="text-[#A1A1AA] font-sans text-xs">Status</span>
+                  <span className="text-[#a3a3a3] font-sans text-xs">Status</span>
                   <span className="inline-flex items-center gap-1.5 text-[#10B981] font-bold uppercase tracking-wider text-[11px] bg-[#10B981]/10 px-2 py-0.5 rounded-none border border-[#10B981]/30">
                     <span className="w-1.5 h-1.5 rounded-none bg-[#10B981]"></span>
                     {registrationSummary.status || 'APPROVED'}
@@ -1633,8 +2241,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="w-full h-10 px-6 text-xs font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] transition-colors rounded-none shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                  onClick={() => {
+                    clearRegistrationDraft(tournament?.id, user?.id)
+                    onClose()
+                  }}
+                  className="w-full min-h-[44px] px-6 text-xs font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] transition-colors rounded-none flex items-center justify-center gap-2 cursor-pointer"
                 >
                   Done & Return
                 </button>
@@ -1644,40 +2255,40 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             <form onSubmit={handleSubmit} noValidate className="p-5 sm:p-6 space-y-4">
               {/* N3.5: POPULATED ROSTER REVIEW CARD (Duo/Squad only) */}
               {populatedTeamInfo && !isSolo && (
-                <div className="p-3 bg-[#111215] border border-[#10B981]/40 rounded-none space-y-2">
-                  <div className="flex items-center justify-between border-b border-[#27272A] pb-1.5">
+                <div className="p-3 bg-[#181818] border border-[#10B981]/40 rounded-none space-y-2">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-mono font-bold text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-none border border-[#10B981]/30 uppercase tracking-wider">
                         YOUR TEAM
                       </span>
                       <span className="font-bold text-white text-xs">{populatedTeamInfo.name}</span>
                       {populatedTeamInfo.tag && (
-                        <span className="text-[10px] font-mono text-[#A1A1AA]">[{populatedTeamInfo.tag}]</span>
+                        <span className="text-[10px] font-mono text-[#a3a3a3]">[{populatedTeamInfo.tag}]</span>
                       )}
                     </div>
                     <button
                       type="button"
                       onClick={() => setPopulatedTeamInfo(null)}
-                      className="text-[10px] text-[#A1A1AA] hover:text-white uppercase transition-colors cursor-pointer"
+                      className="text-[10px] text-[#a3a3a3] hover:text-white uppercase transition-colors cursor-pointer"
                     >
                       Dismiss Review
                     </button>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-                    <div className="p-2 rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-between">
+                    <div className="p-2 rounded-none bg-[#141414] border border-white/10 flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] text-[#fed83a] block font-bold uppercase">Captain</span>
+                        <span className="text-[10px] text-[#f5c518] block font-bold uppercase">Captain</span>
                         <span className="text-white font-bold">{populatedTeamInfo.captain}</span>
                       </div>
-                      <span className="text-[#A1A1AA] text-[11px]">UID: {populatedTeamInfo.captainUid || 'N/A'}</span>
+                      <span className="text-[#a3a3a3] text-[11px]">UID: {populatedTeamInfo.captainUid || 'N/A'}</span>
                     </div>
                     {populatedTeamInfo.members.map((m, idx) => (
-                      <div key={`pop-member-${idx}`} className="p-2 rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-between">
+                      <div key={`pop-member-${idx}`} className="p-2 rounded-none bg-[#141414] border border-white/10 flex items-center justify-between">
                         <div>
-                          <span className="text-[10px] text-[#FFB900] block font-bold uppercase">{m.role || 'Member'}</span>
+                          <span className="text-[10px] text-[#f29a38] block font-bold uppercase">{m.role || 'Member'}</span>
                           <span className="text-white font-bold">{m.name}</span>
                         </div>
-                        <span className="text-[#A1A1AA] text-[11px]">UID: {m.uid || 'N/A'}</span>
+                        <span className="text-[#a3a3a3] text-[11px]">UID: {m.uid || 'N/A'}</span>
                       </div>
                     ))}
                   </div>
@@ -1760,7 +2371,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-semibold text-white/90 font-sans">
-                        Team Name <span className="text-[#FFB900]">*</span>
+                        Team Name <span className="text-[#f5c518]">*</span>
                       </label>
                       {user?.id && (
                         <div className="flex justify-end">
@@ -1768,7 +2379,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                             type="button"
                             onClick={handleUseMyTeamClick}
                             disabled={isTeamLoading}
-                            className="text-[11px] font-mono uppercase font-bold text-[#FFB900] hover:text-white bg-[#18181B] border border-[#27272A] hover:border-[#FFB900] px-2.5 py-1 rounded-none transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                            className="text-[11px] font-mono uppercase font-bold text-[#f5c518] hover:text-[#090909] hover:bg-[#f5c518] bg-[#181818] border border-white/15 hover:border-[#f5c518] px-2.5 py-1 rounded-none transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                           >
                             <Sparkles className="w-3 h-3" />
                             <span>{isTeamLoading ? 'Loading Squad...' : 'Use My Team'}</span>
@@ -1852,15 +2463,18 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               {/* Profile Screenshot Upload */}
               <div>
                 <label className="block text-xs font-semibold text-white/90 mb-1.5 font-sans">
-                  FREE FIRE PROFILE SCREENSHOT <span className="text-[#FFB900]">*</span>
+                  FREE FIRE PROFILE SCREENSHOT <span className="text-[#f5c518]">*</span>
                 </label>
-                <div className={`flex items-center gap-3 p-3 bg-[#1F1F23] border border-dashed rounded-none transition-colors ${fieldErrors.proofFile
-                  ? 'border-[#ef4444]'
-                  : proofFile || proofPreview
-                    ? 'border-[#10B981]/60'
-                    : 'border-[#27272A] hover:border-[#FFB900]/60'
-                  }`}>
-                  <label className="h-9 px-4 text-xs font-semibold uppercase tracking-wider bg-[#18181B] border border-[#27272A] rounded-none text-[#FFB900] hover:bg-[#FFB900] hover:text-black hover:border-[#FFB900] transition-all flex items-center gap-2 cursor-pointer shrink-0">
+                <div
+                  className={`flex items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${
+                    fieldErrors.proofFile
+                      ? 'border-[#ef4444]'
+                      : proofFile || proofPreview
+                        ? 'border-[#10B981]/60'
+                        : 'border-white/15 hover:border-[#f5c518]/60'
+                  }`}
+                >
+                  <label className="min-h-[40px] px-4 text-xs font-headline font-bold uppercase tracking-wider bg-[#090909] border border-white/15 rounded-none text-[#f5c518] hover:bg-[#f5c518] hover:text-[#090909] hover:border-[#f5c518] transition-all flex items-center gap-2 cursor-pointer shrink-0">
                     <Upload className="w-4 h-4" />
                     <span>ATTACH PROFILE SCREENSHOT</span>
                     <input
@@ -1872,11 +2486,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   </label>
                   <div className="flex-1 min-w-0">
                     {proofFile ? (
-                      <span className="text-xs text-[#A1A1AA] font-mono truncate block">
+                      <span className="text-xs text-[#a3a3a3] font-mono truncate block">
                         {proofFile.name}
                       </span>
                     ) : proofPreview ? (
-                      <span className="text-xs text-[#A1A1AA] font-mono truncate block">
+                      <span className="text-xs text-[#a3a3a3] font-mono truncate block">
                         screenshot_attached.png
                       </span>
                     ) : null}
@@ -1906,17 +2520,18 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
               {/* Duo: Exactly 1 Teammate */}
               {isDuo && (
-                <div className="pt-3 border-t border-[#27272A] space-y-2.5">
+                <div className="pt-3 border-t border-white/10 space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#FFB900] font-sans">
+                    <span className="text-xs font-headline font-bold uppercase tracking-wider text-[#f5c518]">
                       TEAMMATE
                     </span>
-                    <span className="text-[11px] font-mono text-[#A1A1AA]">2/2</span>
+                    <span className="text-[11px] font-mono text-[#a3a3a3]">2/2</span>
                   </div>
 
-                  <div className="p-3 bg-[#111215] border border-[#27272A] rounded-none space-y-2">
-                    <div className="text-[11px] font-bold text-white/80 uppercase font-mono">
-                      TEAMMATE #1
+                  <div className="p-3 bg-[#181818] border border-white/10 rounded-none space-y-2">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-white/80 uppercase font-mono">
+                      <span>TEAMMATE #1</span>
+                      <span className="text-[10px] text-[#f5c518]">{formData.teammateRoles?.[0] || 'Member'}</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <FormInput
@@ -1951,22 +2566,22 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
               {/* Squad: Exactly 3 Teammates */}
               {isSquad && (
-                <div className="pt-3 border-t border-[#27272A] space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#FFB900] font-sans">
+                <div className="pt-3 border-t border-white/10 space-y-3">
+                  <div className="text-xs font-headline font-bold uppercase tracking-wider text-[#f5c518]">
                     TEAMMATES
                   </div>
 
                   {[0, 1, 2].map((idx) => (
                     <div
                       key={`squad-teammate-${idx}`}
-                      className="p-3 bg-[#111215] border border-[#27272A] rounded-none space-y-2"
+                      className="p-3 bg-[#181818] border border-white/10 rounded-none space-y-2"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold text-white/80 uppercase font-mono">
                           TEAMMATE #{idx + 1}
                         </span>
-                        <span className="text-[11px] font-mono text-[#A1A1AA] font-medium">
-                          {idx + 2}/4
+                        <span className="text-[11px] font-mono text-[#a3a3a3] font-medium">
+                          {formData.teammateRoles?.[idx] || 'Member'} &bull; {idx + 2}/4
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2011,9 +2626,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     checked={formData.acceptRules}
                     onChange={handleChange}
                     required
-                    className="mt-0.5 w-4 h-4 rounded-none border-[#27272A] bg-[#1F1F23] text-[#FFB900] focus:ring-0 focus:outline-none accent-[#FFB900] cursor-pointer"
+                    className="mt-0.5 w-4 h-4 rounded-none border-white/20 bg-[#181818] text-[#f5c518] focus:ring-0 focus:outline-none accent-[#f5c518] cursor-pointer"
                   />
-                  <span className="text-xs text-[#A1A1AA] group-hover:text-white transition-colors leading-snug">
+                  <span className="text-xs text-[#a3a3a3] group-hover:text-white transition-colors leading-snug">
                     I agree to the{' '}
                     <button
                       type="button"
@@ -2022,11 +2637,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                         e.stopPropagation()
                         setShowRulebook(true)
                       }}
-                      className="text-[#FFB900] hover:underline font-medium inline cursor-pointer"
+                      className="text-[#f5c518] hover:underline font-medium inline cursor-pointer"
                     >
                       Tournament Rules & Code of Conduct
                     </button>{' '}
-                    <span className="text-[#FFB900]">*</span>
+                    <span className="text-[#f5c518]">*</span>
                   </span>
                 </label>
                 {fieldErrors.acceptRules && (
@@ -2036,14 +2651,14 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 )}
               </div>
 
-              {/* Phase 9.3: Wallet Entry Fee & Balance Card for Paid Tournaments */}
+              {/* Phase 9.3: Wallet Entry Fee & Selectable Payment Method Card */}
               {!isFreeTournament && (
-                <div className="p-3 bg-[#111215] rounded-none border border-[#27272A] space-y-2.5">
+                <div className="p-3.5 bg-[#090909] rounded-none border border-white/10 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Wallet className="w-4 h-4 text-[#FFB900]" />
-                      <span className="text-xs font-bold text-white uppercase tracking-wider font-mono">
-                        Tournament Entry Fee & Payment
+                      <Wallet className="w-4 h-4 text-[#f5c518]" />
+                      <span className="text-xs font-headline font-bold text-white uppercase tracking-wider">
+                        Tournament Entry Fee &amp; Payment
                       </span>
                     </div>
                     <span className="font-mono text-xs font-extrabold text-[#10B981]">
@@ -2051,46 +2666,79 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between p-2.5 bg-[#18181B] rounded-none border border-[#27272A]">
-                    <span className="text-xs text-[#A1A1AA] font-medium">Available MJ Wallet Balance:</span>
-                    <span className="font-mono text-xs font-bold text-white">
-                      {walletLoading ? 'Checking...' : `₹${userWalletBalance.toFixed(2)}`}
-                    </span>
-                  </div>
-
-                  {hasSufficientWalletBalance ? (
-                    <div className="flex items-center gap-2 p-2 bg-[#10B981]/10 border border-[#10B981]/30 rounded-none text-[11px] text-[#10B981]">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Wallet balance is sufficient. You can pay directly from your wallet with zero gateway charges.</span>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5 p-2 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-none">
-                      <div className="flex items-center justify-between text-[11px] text-[#ef4444] font-semibold">
-                        <div className="flex items-center gap-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                          <span>Wallet Shortfall:</span>
-                        </div>
-                        <span className="font-mono font-bold">₹{walletShortfall.toFixed(2)}</span>
+                  {/* Selectable Wallet Option */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPaymentMethod('wallet')}
+                    className={`w-full text-left p-2.5 bg-[#181818] rounded-none border transition-colors cursor-pointer space-y-1.5 ${
+                      selectedPaymentMethod === 'wallet'
+                        ? 'border-[#f5c518]'
+                        : 'border-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-[#a3a3a3] font-medium">Available MJ Wallet Balance:</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-white">
+                          {walletLoading ? 'Checking...' : `₹${userWalletBalance.toFixed(2)}`}
+                        </span>
+                        {selectedPaymentMethod === 'wallet' && (
+                          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-[#f5c518] text-[#090909]">
+                            Selected
+                          </span>
+                        )}
                       </div>
-                      <p className="text-[10px] text-[#A1A1AA]">
-                        Your wallet has ₹{userWalletBalance.toFixed(2)}. Pay ₹{numericEntryFee.toFixed(2)} via UPI (FamGateway) or top up your wallet.
-                      </p>
                     </div>
-                  )}
 
-                  {/* FamGateway UPI Notice */}
-                  <div className="pt-2 border-t border-[#27272A] flex items-center justify-between p-2 bg-[#18181B] border border-[#27272A]">
+                    {hasSufficientWalletBalance ? (
+                      <div className="flex items-center gap-2 p-2 bg-[#10B981]/10 border border-[#10B981]/30 rounded-none text-[11px] text-[#10B981]">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Wallet balance is sufficient. Pay directly from your wallet with zero gateway charges.</span>
+                      </div>
+                    ) : (
+                      <div className="space-y-1 p-2 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-none">
+                        <div className="flex items-center justify-between text-[11px] text-[#ef4444] font-semibold">
+                          <div className="flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            <span>Wallet Shortfall:</span>
+                          </div>
+                          <span className="font-mono font-bold">₹{walletShortfall.toFixed(2)}</span>
+                        </div>
+                        <p className="text-[10px] text-[#a3a3a3]">
+                          Your wallet has ₹{userWalletBalance.toFixed(2)}. Pay ₹{numericEntryFee.toFixed(2)} via UPI (FamGateway) or top up your wallet.
+                        </p>
+                      </div>
+                    )}
+                  </button>
+
+                  {/* Selectable FamGateway UPI Option */}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPaymentMethod('upi')}
+                    className={`w-full text-left flex items-center justify-between p-2.5 bg-[#181818] border rounded-none transition-colors cursor-pointer ${
+                      selectedPaymentMethod === 'upi'
+                        ? 'border-[#f5c518]'
+                        : 'border-white/10 hover:border-white/25'
+                    }`}
+                  >
                     <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4 text-[#FFB900]" />
+                      <Smartphone className="w-4 h-4 text-[#f5c518]" />
                       <div>
                         <span className="text-xs font-bold text-white block">UPI Direct Checkout</span>
-                        <span className="text-[10px] text-[#A1A1AA]">GPay, PhonePe, Paytm, or Dynamic QR</span>
+                        <span className="text-[10px] text-[#a3a3a3]">GPay, PhonePe, Paytm, or Dynamic QR</span>
                       </div>
                     </div>
-                    <span className="text-[9px] font-mono text-[#10B981] bg-[#10B981]/10 px-1.5 py-0.5 border border-[#10B981]/30 uppercase font-semibold">
-                      FamGateway
-                    </span>
-                  </div>
+                    <div className="flex items-center gap-1.5">
+                      {selectedPaymentMethod === 'upi' && (
+                        <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-[#f5c518] text-[#090909]">
+                          Selected
+                        </span>
+                      )}
+                      <span className="text-[9px] font-mono text-[#10B981] bg-[#10B981]/10 px-1.5 py-0.5 border border-[#10B981]/30 uppercase font-semibold">
+                        FamGateway
+                      </span>
+                    </div>
+                  </button>
                 </div>
               )}
 
@@ -2106,12 +2754,12 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               )}
 
               {/* Bottom Actions */}
-              <div className="pt-4 border-t border-[#27272A] flex items-center justify-between gap-3">
+              <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={isSubmitting}
-                  className="h-10 px-5 text-xs font-bold uppercase tracking-wider text-[#A1A1AA] bg-transparent hover:text-white hover:bg-[#18181B] border border-[#27272A] rounded-none transition-colors disabled:opacity-50 cursor-pointer"
+                  className="min-h-[44px] px-5 text-xs font-headline font-bold uppercase tracking-wider text-[#a3a3a3] bg-[#181818] hover:text-white border border-white/15 rounded-none transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2123,7 +2771,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       onClose?.()
                       navigate('/login')
                     }}
-                    className="h-10 px-6 text-xs font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] transition-colors rounded-none shadow-sm flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px] px-6 text-xs font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] transition-colors rounded-none flex items-center gap-2 cursor-pointer"
                   >
                     Sign In to Register
                   </button>
@@ -2133,19 +2781,23 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     loading={isSubmitting}
                     loadingText={submittingStep || 'Registering...'}
                     disabled={!isFormValid || isSubmitting}
-                    className="h-10 px-6 text-xs font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] transition-colors rounded-none shadow-sm flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px] px-6 text-xs font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] transition-colors rounded-none flex items-center gap-2 cursor-pointer"
                   >
                     Complete Registration
                   </LoadingButton>
                 ) : hasSufficientWalletBalance ? (
-                  <>
+                  <div className="flex flex-wrap items-center gap-2">
                     <LoadingButton
                       type="button"
                       onClick={handleWalletPaymentSubmit}
                       loading={isSubmitting && submittingStep.includes('Wallet')}
                       loadingText={submittingStep || 'Debiting Wallet...'}
                       disabled={!isFormValid || isSubmitting}
-                      className="h-10 px-5 text-xs font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] transition-colors rounded-none shadow-sm flex items-center gap-2 cursor-pointer"
+                      className={`min-h-[44px] px-5 text-xs font-headline font-black uppercase tracking-wider transition-colors rounded-none flex items-center gap-2 cursor-pointer ${
+                        selectedPaymentMethod === 'wallet'
+                          ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38]'
+                          : 'text-[#f5c518] bg-[#181818] border border-[#f5c518]/50 hover:bg-[#f5c518] hover:text-[#090909]'
+                      }`}
                     >
                       {`Pay ₹${numericEntryFee.toFixed(2)} from Wallet`}
                     </LoadingButton>
@@ -2155,18 +2807,22 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       loading={isSubmitting && !submittingStep.includes('Wallet')}
                       loadingText={submittingStep || 'Opening UPI Payment...'}
                       disabled={!isFormValid || isSubmitting}
-                      className="h-10 px-4 text-xs font-bold uppercase tracking-wider text-[#A1A1AA] hover:text-white bg-transparent hover:bg-[#18181B] border border-[#27272A] rounded-none transition-colors cursor-pointer"
+                      className={`min-h-[44px] px-4 text-xs font-headline font-bold uppercase tracking-wider transition-colors rounded-none cursor-pointer ${
+                        selectedPaymentMethod === 'upi'
+                          ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] font-black'
+                          : 'text-[#a3a3a3] hover:text-white bg-[#181818] border border-white/15'
+                      }`}
                     >
                       Pay via UPI
                     </LoadingButton>
-                  </>
+                  </div>
                 ) : (
                   <LoadingButton
                     type="submit"
                     loading={isSubmitting}
                     loadingText={submittingStep || 'Opening UPI Payment...'}
                     disabled={!isFormValid || isSubmitting}
-                    className="h-10 px-6 text-xs font-bold uppercase tracking-wider text-black bg-[#FFB900] hover:bg-[#FFC933] transition-colors rounded-none shadow-sm flex items-center gap-2 cursor-pointer"
+                    className="min-h-[44px] px-6 text-xs font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] transition-colors rounded-none flex items-center gap-2 cursor-pointer"
                   >
                     {`Pay ₹${numericEntryFee.toFixed(2)} via UPI`}
                   </LoadingButton>
@@ -2187,22 +2843,22 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-[#111215] border border-[#27272A] rounded-none max-w-md w-full p-5 space-y-4 shadow-2xl"
+            className="bg-[#141414] border border-white/15 border-t-2 border-t-[#f29a38] rounded-none max-w-md w-full p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center gap-3 text-amber-400">
+            <div className="flex items-center gap-3 text-[#f29a38]">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <h3 className="font-headline text-base font-bold text-white uppercase tracking-wide">
                 No Active Team Found
               </h3>
             </div>
-            <p className="text-xs text-[#A1A1AA] leading-relaxed">
+            <p className="text-xs text-[#a3a3a3] leading-relaxed">
               You are not part of an active team.
             </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#27272A]/40">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => setShowNoTeamModal(false)}
-                className="px-3.5 py-2 text-xs font-bold text-[#A1A1AA] hover:text-white rounded-none bg-[#111215] border border-[#27272A] transition-colors cursor-pointer uppercase"
+                className="min-h-[44px] px-3.5 py-2 text-xs font-bold text-[#a3a3a3] hover:text-white rounded-none bg-[#181818] border border-white/15 transition-colors cursor-pointer uppercase"
               >
                 Close
               </button>
@@ -2213,7 +2869,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   onClose?.()
                   navigate('/profile/team')
                 }}
-                className="btn-cyber-primary px-4 py-2 text-xs font-bold cursor-pointer uppercase"
+                className="min-h-[44px] px-4 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs rounded-none cursor-pointer uppercase"
               >
                 Create / Manage My Team
               </button>
@@ -2232,9 +2888,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-[#111215] border border-[#FFB900]/40 rounded-none max-w-md w-full p-5 space-y-4 "
+            className="bg-[#141414] border border-[#f5c518]/45 rounded-none max-w-md w-full p-5 space-y-4"
           >
-            <div className="flex items-center gap-3 text-[#FFB900]">
+            <div className="flex items-center gap-3 text-[#f5c518]">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <h3 className="font-headline text-base font-bold text-white uppercase tracking-wide">
                 Replace Current Roster
@@ -2243,11 +2899,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             <p className="text-xs text-white leading-relaxed">
               Replace current roster with your active team?
             </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#27272A]/40">
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => setPendingTeamToApply(null)}
-                className="px-3.5 py-2 text-xs font-bold text-[#A1A1AA] hover:text-white rounded-none bg-[#111215] border border-[#27272A] transition-colors cursor-pointer uppercase"
+                className="min-h-[44px] px-3.5 py-2 text-xs font-bold text-[#a3a3a3] hover:text-white rounded-none bg-[#181818] border border-white/15 transition-colors cursor-pointer uppercase"
               >
                 Cancel
               </button>
@@ -2258,7 +2914,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   setPendingTeamToApply(null)
                   executeApplyTeamData(teamData)
                 }}
-                className="btn-cyber-primary px-4 py-2 text-xs font-bold cursor-pointer uppercase"
+                className="min-h-[44px] px-4 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs rounded-none cursor-pointer uppercase"
               >
                 Use My Team
               </button>
@@ -2277,25 +2933,25 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-[#111215] border border-[#FFB900]/40 rounded-none max-w-xl w-full p-5 sm:p-6 space-y-4  relative max-h-[85vh] overflow-y-auto"
+            className="bg-[#141414] border border-[#f5c518]/45 rounded-none max-w-xl w-full p-5 sm:p-6 space-y-4 relative max-h-[85vh] overflow-y-auto"
           >
             <button
               type="button"
               onClick={() => setShowRulebook(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-none bg-[#111215] border border-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] cursor-pointer transition-colors"
+              className="absolute top-4 right-4 p-2 rounded-none bg-[#181818] border border-white/15 text-[#a3a3a3] hover:text-[#f5c518] cursor-pointer transition-colors"
               aria-label="Close Rulebook"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="space-y-1 border-b border-[#27272A]/50 pb-3">
-              <div className="flex items-center gap-2 text-[#FFB900]">
-                <Shield className="w-4.5 h-4.5 text-[#FFB900]" />
+            <div className="space-y-1 border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 text-[#f5c518]">
+                <Shield className="w-4.5 h-4.5 text-[#f5c518]" />
                 <h3 className="font-headline text-sm sm:text-base font-black text-white uppercase tracking-wider">
                   Tournament Rules & Code of Conduct
                 </h3>
               </div>
-              <p className="text-[11px] text-[#A1A1AA]">
+              <p className="text-[11px] text-[#a3a3a3]">
                 Official match rules and fair play guidelines enforced for all participants.
               </p>
             </div>
@@ -2304,9 +2960,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               {OFFICIAL_MJ_RULES.map((ruleText, idx) => (
                 <div
                   key={`rule-${idx}`}
-                  className="flex items-start gap-2.5 p-2.5 bg-[#111215] border border-[#27272A]/60 rounded-none"
+                  className="flex items-start gap-2.5 p-2.5 bg-[#181818] border border-white/10 rounded-none"
                 >
-                  <span className="w-5 h-5 rounded-none bg-[#111215] border border-[#FFB900]/40 flex items-center justify-center font-mono font-bold text-[10px] text-[#FFB900] shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-none bg-[#090909] border border-[#f5c518]/40 flex items-center justify-center font-mono font-bold text-[10px] text-[#f5c518] shrink-0 mt-0.5">
                     {idx + 1}
                   </span>
                   <span className="text-xs text-white font-medium leading-relaxed">
@@ -2316,7 +2972,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               ))}
             </div>
 
-            <div className="pt-2 border-t border-[#27272A]/50 flex items-center justify-between">
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[#10B981] text-[11px] font-bold uppercase">
                 <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
                 <span>Fair Play Policy Enforced</span>
@@ -2324,7 +2980,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               <button
                 type="button"
                 onClick={() => setShowRulebook(false)}
-                className="px-4 py-2 bg-[#FFB900] hover:bg-[#FFC933] text-black font-extrabold text-xs uppercase rounded-none transition-all cursor-pointer"
+                className="min-h-[40px] px-4 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs uppercase rounded-none transition-all cursor-pointer"
               >
                 Close
               </button>
