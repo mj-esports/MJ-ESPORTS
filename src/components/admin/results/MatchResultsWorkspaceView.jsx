@@ -260,7 +260,7 @@ export default function MatchResultsWorkspaceView({
         const kills = field === 'kills' ? num : Number(updatedTeam.kills || 0)
         const placementPts = field === 'placementPoints' ? num : Number(updatedTeam.placementPoints || 0)
         const bonus = field === 'bonus' ? num : Number(updatedTeam.bonus || 0)
-        
+
         // Exact formula: Total Points = Placement Points + Kills + Bonus Points
         updatedTeam.points = kills + placementPts + bonus
         return updatedTeam
@@ -789,11 +789,10 @@ export default function MatchResultsWorkspaceView({
               {resultsQueue.map((item) => (
                 <tr
                   key={`res-q-row-${item.id}`}
-                  className={`transition-colors ${
-                    item.isSelected
-                      ? 'bg-[#FFB900]/5 hover:bg-[#FFB900]/10'
-                      : 'hover:bg-[#18181B]'
-                  }`}
+                  className={`transition-colors ${item.isSelected
+                    ? 'bg-[#FFB900]/5 hover:bg-[#FFB900]/10'
+                    : 'hover:bg-[#18181B]'
+                    }`}
                 >
                   <td className="py-3 px-3 font-mono font-bold text-[#FFB900]">
                     {item.matchId}
@@ -816,15 +815,14 @@ export default function MatchResultsWorkspaceView({
                     {item.matchTime}
                   </td>
                   <td className="py-3 px-3">
-                    <span className={`px-2.5 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${
-                      item.resultStatus === 'FINALIZED'
-                        ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                        : item.resultStatus === 'DISPUTED'
+                    <span className={`px-2.5 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${item.resultStatus === 'FINALIZED'
+                      ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
+                      : item.resultStatus === 'DISPUTED'
                         ? 'bg-[#FF8C00]/15 text-[#FF8C00] border-[#FF8C00]/40'
                         : item.resultStatus === 'IN REVIEW'
-                        ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                        : 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                    }`}>
+                          ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
+                          : 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
+                      }`}>
                       {item.resultStatus}
                     </span>
                   </td>
@@ -834,11 +832,10 @@ export default function MatchResultsWorkspaceView({
                         setSelectedTourneyId(item.id)
                         showSuccess(`Loaded ${item.tournament} into Verification Workspace.`, 'Result Loaded')
                       }}
-                      className={`px-3.5 py-1.5 rounded-none text-xs font-headline font-extrabold uppercase transition-all cursor-pointer ${
-                        item.isSelected
-                          ? 'bg-[#FFB900] text-[#000000] '
-                          : 'bg-[#18181B] hover:bg-[#27272A] text-white border border-[#27272A]'
-                      }`}
+                      className={`px-3.5 py-1.5 rounded-none text-xs font-headline font-extrabold uppercase transition-all cursor-pointer ${item.isSelected
+                        ? 'bg-[#FFB900] text-[#000000] '
+                        : 'bg-[#18181B] hover:bg-[#27272A] text-white border border-[#27272A]'
+                        }`}
                     >
                       {item.resultStatus === 'FINALIZED' ? 'VIEW' : 'REVIEW'}
                     </button>
@@ -852,7 +849,7 @@ export default function MatchResultsWorkspaceView({
 
       {/* 4. RESULT WORKSPACE (ACTIVE MATCH HEADER) */}
       <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 shadow-xl space-y-5">
-        
+
         {/* Workspace Top Row */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#27272A] pb-4">
           <div>
@@ -897,22 +894,20 @@ export default function MatchResultsWorkspaceView({
         <div className="flex items-center gap-2 border-b border-[#27272A] pb-3">
           <button
             onClick={() => setActiveWorkspaceTab('SCORE_ENTRY')}
-            className={`px-4 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${
-              activeWorkspaceTab === 'SCORE_ENTRY'
-                ? 'bg-[#FFB900] text-[#000000] '
-                : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border border-[#27272A]'
-            }`}
+            className={`px-4 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${activeWorkspaceTab === 'SCORE_ENTRY'
+              ? 'bg-[#FFB900] text-[#000000] '
+              : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border border-[#27272A]'
+              }`}
           >
             1. SCORE ENTRY & VERIFICATION
           </button>
 
           <button
             onClick={() => setActiveWorkspaceTab('PROVISIONAL_STANDINGS')}
-            className={`px-4 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${
-              activeWorkspaceTab === 'PROVISIONAL_STANDINGS'
-                ? 'bg-[#FFB900] text-[#000000] '
-                : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border border-[#27272A]'
-            }`}
+            className={`px-4 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${activeWorkspaceTab === 'PROVISIONAL_STANDINGS'
+              ? 'bg-[#FFB900] text-[#000000] '
+              : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border border-[#27272A]'
+              }`}
           >
             2. PROVISIONAL STANDINGS PREVIEW
           </button>
@@ -921,7 +916,7 @@ export default function MatchResultsWorkspaceView({
         {/* TAB CONTENT: 1. SCORE ENTRY & VERIFICATION */}
         {activeWorkspaceTab === 'SCORE_ENTRY' && (
           <div className="space-y-6">
-            
+
             {/* Search & Actions Bar */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative flex-1 max-w-sm">
@@ -985,25 +980,23 @@ export default function MatchResultsWorkspaceView({
                     return (
                       <tr
                         key={`team-score-row-${team.id}`}
-                        className={`transition-colors ${
-                          team.status === 'FLAGGED'
-                            ? 'bg-red-950/20 hover:bg-red-950/30'
-                            : team.status === 'VERIFIED'
+                        className={`transition-colors ${team.status === 'FLAGGED'
+                          ? 'bg-red-950/20 hover:bg-red-950/30'
+                          : team.status === 'VERIFIED'
                             ? 'bg-[#10b981]/5 hover:bg-[#10b981]/10'
                             : 'hover:bg-[#18181B]'
-                        }`}
+                          }`}
                       >
                         {/* RANK */}
                         <td className="py-3 px-3 text-center">
-                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded-none font-headline font-extrabold text-xs ${
-                            idx === 0
-                              ? 'bg-[#FFB900]/20 text-[#FFB900] border border-[#FFB900]/50'
-                              : idx === 1
+                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded-none font-headline font-extrabold text-xs ${idx === 0
+                            ? 'bg-[#FFB900]/20 text-[#FFB900] border border-[#FFB900]/50'
+                            : idx === 1
                               ? 'bg-[#c0c0c0]/20 text-[#c0c0c0] border border-[#c0c0c0]/50'
                               : idx === 2
-                              ? 'bg-[#cd7f32]/20 text-[#cd7f32] border border-[#cd7f32]/50'
-                              : 'text-[#A1A1AA]'
-                          }`}>
+                                ? 'bg-[#cd7f32]/20 text-[#cd7f32] border border-[#cd7f32]/50'
+                                : 'text-[#A1A1AA]'
+                            }`}>
                             {idx + 1}
                           </span>
                         </td>
@@ -1076,11 +1069,10 @@ export default function MatchResultsWorkspaceView({
                           {(() => {
                             const winnings = calculateTeamWinnings(team, idx, selectedTournament)
                             return (
-                              <span className={`font-headline font-bold text-xs px-2 py-0.5 rounded-none border inline-block font-mono ${
-                                winnings > 0
-                                  ? 'text-[#10b981] bg-[#10b981]/10 border-[#10b981]/30'
-                                  : 'text-[#A1A1AA] bg-[#18181B] border-[#27272A]'
-                              }`}>
+                              <span className={`font-headline font-bold text-xs px-2 py-0.5 rounded-none border inline-block font-mono ${winnings > 0
+                                ? 'text-[#10b981] bg-[#10b981]/10 border-[#10b981]/30'
+                                : 'text-[#A1A1AA] bg-[#18181B] border-[#27272A]'
+                                }`}>
                                 {winnings > 0 ? `₹${winnings.toLocaleString('en-IN')}` : '₹0'}
                               </span>
                             )
@@ -1089,13 +1081,12 @@ export default function MatchResultsWorkspaceView({
 
                         {/* STATUS */}
                         <td className="py-3 px-3">
-                          <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${
-                            team.status === 'VERIFIED'
-                              ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                              : team.status === 'FLAGGED'
+                          <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${team.status === 'VERIFIED'
+                            ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
+                            : team.status === 'FLAGGED'
                               ? 'bg-red-950/40 text-red-400 border-red-800'
                               : 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                          }`}>
+                            }`}>
                             {team.status}
                           </span>
                           {team.flagReason && (
@@ -1175,11 +1166,10 @@ export default function MatchResultsWorkspaceView({
                     <ShieldCheck className="w-4 h-4 text-[#10b981]" />
                     <span>SCORE VERIFICATION CHECKLIST</span>
                   </h3>
-                  <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${
-                    allChecklistPassed
-                      ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                      : 'bg-[#FF8C00]/15 text-[#FF8C00] border-[#FF8C00]/40'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${allChecklistPassed
+                    ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
+                    : 'bg-[#FF8C00]/15 text-[#FF8C00] border-[#FF8C00]/40'
+                    }`}>
                     {allChecklistPassed ? 'READY FOR FINALIZATION' : 'VERIFICATION REQUIRED'}
                   </span>
                 </div>
@@ -1208,10 +1198,10 @@ export default function MatchResultsWorkspaceView({
         {/* TAB CONTENT: 2. PROVISIONAL STANDINGS PREVIEW */}
         {activeWorkspaceTab === 'PROVISIONAL_STANDINGS' && (
           <div className="space-y-6">
-            
+
             {/* Grand Champions Podium Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              
+
               {/* 2nd Place Silver */}
               {teams[1] && (
                 <div className="p-4 bg-[#18181B] border border-[#c0c0c0]/30 rounded-none text-center space-y-2 shadow-xl">
@@ -1336,13 +1326,12 @@ export default function MatchResultsWorkspaceView({
                         })()}
                       </td>
                       <td className="py-3 px-3 text-right">
-                        <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${
-                          idx === 0
-                            ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                            : idx < 3
+                        <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${idx === 0
+                          ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
+                          : idx < 3
                             ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
                             : 'bg-slate-800 text-slate-300 border-slate-700'
-                        }`}>
+                          }`}>
                           {idx === 0 ? 'CHAMPION' : idx < 3 ? 'PODIUM' : 'RANKED'}
                         </span>
                       </td>
@@ -1489,11 +1478,10 @@ export default function MatchResultsWorkspaceView({
             <h3 className="font-headline text-sm sm:text-base font-extrabold text-white uppercase tracking-wider">
               FINANCE HANDOFF
             </h3>
-            <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${
-              isSelectedFinalized
-                ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                : 'bg-slate-800 text-slate-400 border-slate-700'
-            }`}>
+            <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${isSelectedFinalized
+              ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
+              : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}>
               {isSelectedFinalized ? 'READY FOR FINANCE' : 'PENDING FINALIZATION'}
             </span>
           </div>

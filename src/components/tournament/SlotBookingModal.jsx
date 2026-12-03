@@ -193,9 +193,6 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
   const mode = isSolo ? 'Solo' : isDuo ? 'Duo' : 'Squad'
 
-  const tournamentId = tournament?.id
-  const userId = user?.id
-
   const entryFeeStr = String(tournament?.entryFee || tournament?.entry_fee || 'Free').trim()
   const rawFeeDigits = entryFeeStr.replace(/[^0-9.]/g, '')
   const numericEntryFee = entryFeeStr.toLowerCase() === 'free' || !rawFeeDigits ? 0 : parseFloat(rawFeeDigits)
@@ -307,7 +304,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           { p_payment_id: paymentId, p_reason: reason }
         )
         if (!refundErr && refundRes?.success) {
-          clearRegistrationDraft(tournamentId, userId)
+          clearRegistrationDraft(tournament?.id, user?.id)
           if (typeof refundRes.balance_after === 'number') {
             notifyWalletBalanceUpdated(refundRes.balance_after)
           }
@@ -334,7 +331,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       }
       return false
     },
-    [showError, tournamentId, userId]
+    [showError, tournament?.id, user?.id]
   )
 
   const handleClearDraft = useCallback(() => {
@@ -544,7 +541,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
         } else {
           try {
-            registeredRecord = await registerTeam(tournamentId, {
+            registeredRecord = await registerTeam(tournament.id, {
               ...effectivePayload,
               paymentId: verifyRes.payment_id,
               razorpayPaymentId: verifyRes.utr || currentOrderId,
@@ -580,7 +577,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
         }
 
-        clearRegistrationDraft(tournamentId, userId)
+        clearRegistrationDraft(tournament?.id, user?.id)
         showSuccess(
           'Payment & Registration Confirmed',
           `Slot Confirmed • Ref: ${effectivePayload?.refId || verifyRes.utr || currentOrderId}`
@@ -618,7 +615,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       } else if (verifyRes?.status === 'REFUNDED' || verifyRes?.already_refunded) {
         isTerminalRef.current = true
         cleanupPaymentListeners()
-        clearRegistrationDraft(tournamentId, userId)
+        clearRegistrationDraft(tournament?.id, user?.id)
         setCapacityRefundNotice({
           amount: verifyRes.amount,
           utr: verifyRes.utr || currentOrderId,
@@ -648,17 +645,15 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       registerTeam,
       showError,
       showSuccess,
-      tournamentId,
-      userId,
+      tournament?.id,
+      user?.id,
     ]
   )
-
-  const famgatewayOrderId = famgatewaySession?.orderId
 
   // Core verification runner with concurrency guard and bounded exponential backoff
   const runVerification = useCallback(
     async (trigger = 'poll') => {
-      const currentOrderId = famgatewayOrderId
+      const currentOrderId = famgatewaySession?.orderId
       if (!currentOrderId || !isMountedRef.current || isTerminalRef.current) {
         return
       }
@@ -686,7 +681,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       try {
         const verifyRes = await verifyFamgatewayPayment({
           orderId: currentOrderId,
-          tournamentId,
+          tournamentId: tournament.id,
         })
 
         if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
@@ -743,7 +738,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         }
       }
     },
-    [famgatewayOrderId, processVerificationResult, showError, tournamentId]
+    [famgatewaySession?.orderId, processVerificationResult, showError, tournament?.id]
   )
   useEffect(() => {
     runVerificationRef.current = runVerification
@@ -1692,9 +1687,13 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     }
   }
 
-  // Phase 9.3 & SEC-05: Dedicated Wallet Payment Submission Handler (guard auth first)
+  // Phase 9.3: Dedicated Wallet Payment Submission Handler
   const handleWalletPaymentSubmit = async (e) => {
     if (e) e.preventDefault()
+    if (isSubmitting || famgatewaySession) return
+    setError(null)
+
+    // SEC-05: Guard authentication before registration submission proceeds
     if (!user?.id) {
       const authError = 'You must be logged in to register for a tournament.'
       setError(authError)
@@ -1702,8 +1701,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       navigate('/login')
       return
     }
-    if (isSubmitting || famgatewaySession) return
-    setError(null)
+
     const validationError = validateForm()
     if (validationError) {
       setError(validationError)
@@ -1888,29 +1886,26 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         {/* Step Indicator Bar */}
         <div className="grid grid-cols-3 border-b border-white/10 bg-[#141414] text-[10px] font-mono font-bold uppercase tracking-wider shrink-0">
           <div
-            className={`px-3 py-2 text-center border-r border-white/10 ${
-              !famgatewaySession && !registrationSummary
-                ? 'bg-[#f5c518]/15 text-[#f5c518] border-b-2 border-b-[#f5c518]'
-                : 'text-[#a3a3a3]'
-            }`}
+            className={`px-3 py-2 text-center border-r border-white/10 ${!famgatewaySession && !registrationSummary
+              ? 'bg-[#f5c518]/15 text-[#f5c518] border-b-2 border-b-[#f5c518]'
+              : 'text-[#a3a3a3]'
+              }`}
           >
             01 • Squad Details
           </div>
           <div
-            className={`px-3 py-2 text-center border-r border-white/10 ${
-              famgatewaySession
-                ? 'bg-[#f5c518]/15 text-[#f5c518] border-b-2 border-b-[#f5c518]'
-                : 'text-[#a3a3a3]'
-            }`}
+            className={`px-3 py-2 text-center border-r border-white/10 ${famgatewaySession
+              ? 'bg-[#f5c518]/15 text-[#f5c518] border-b-2 border-b-[#f5c518]'
+              : 'text-[#a3a3a3]'
+              }`}
           >
             02 • {isFreeTournament ? 'Verification' : 'Payment & Verify'}
           </div>
           <div
-            className={`px-3 py-2 text-center ${
-              registrationSummary
-                ? 'bg-[#10B981]/15 text-[#10B981] border-b-2 border-b-[#10B981]'
-                : 'text-[#a3a3a3]'
-            }`}
+            className={`px-3 py-2 text-center ${registrationSummary
+              ? 'bg-[#10B981]/15 text-[#10B981] border-b-2 border-b-[#10B981]'
+              : 'text-[#a3a3a3]'
+              }`}
           >
             03 • Confirmed
           </div>
@@ -2466,13 +2461,12 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   FREE FIRE PROFILE SCREENSHOT <span className="text-[#f5c518]">*</span>
                 </label>
                 <div
-                  className={`flex items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${
-                    fieldErrors.proofFile
-                      ? 'border-[#ef4444]'
-                      : proofFile || proofPreview
-                        ? 'border-[#10B981]/60'
-                        : 'border-white/15 hover:border-[#f5c518]/60'
-                  }`}
+                  className={`flex items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${fieldErrors.proofFile
+                    ? 'border-[#ef4444]'
+                    : proofFile || proofPreview
+                      ? 'border-[#10B981]/60'
+                      : 'border-white/15 hover:border-[#f5c518]/60'
+                    }`}
                 >
                   <label className="min-h-[40px] px-4 text-xs font-headline font-bold uppercase tracking-wider bg-[#090909] border border-white/15 rounded-none text-[#f5c518] hover:bg-[#f5c518] hover:text-[#090909] hover:border-[#f5c518] transition-all flex items-center gap-2 cursor-pointer shrink-0">
                     <Upload className="w-4 h-4" />
@@ -2670,11 +2664,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   <button
                     type="button"
                     onClick={() => setSelectedPaymentMethod('wallet')}
-                    className={`w-full text-left p-2.5 bg-[#181818] rounded-none border transition-colors cursor-pointer space-y-1.5 ${
-                      selectedPaymentMethod === 'wallet'
-                        ? 'border-[#f5c518]'
-                        : 'border-white/10 hover:border-white/25'
-                    }`}
+                    className={`w-full text-left p-2.5 bg-[#181818] rounded-none border transition-colors cursor-pointer space-y-1.5 ${selectedPaymentMethod === 'wallet'
+                      ? 'border-[#f5c518]'
+                      : 'border-white/10 hover:border-white/25'
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-[#a3a3a3] font-medium">Available MJ Wallet Balance:</span>
@@ -2715,11 +2708,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   <button
                     type="button"
                     onClick={() => setSelectedPaymentMethod('upi')}
-                    className={`w-full text-left flex items-center justify-between p-2.5 bg-[#181818] border rounded-none transition-colors cursor-pointer ${
-                      selectedPaymentMethod === 'upi'
-                        ? 'border-[#f5c518]'
-                        : 'border-white/10 hover:border-white/25'
-                    }`}
+                    className={`w-full text-left flex items-center justify-between p-2.5 bg-[#181818] border rounded-none transition-colors cursor-pointer ${selectedPaymentMethod === 'upi'
+                      ? 'border-[#f5c518]'
+                      : 'border-white/10 hover:border-white/25'
+                      }`}
                   >
                     <div className="flex items-center gap-2">
                       <Smartphone className="w-4 h-4 text-[#f5c518]" />
@@ -2793,11 +2785,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       loading={isSubmitting && submittingStep.includes('Wallet')}
                       loadingText={submittingStep || 'Debiting Wallet...'}
                       disabled={!isFormValid || isSubmitting}
-                      className={`min-h-[44px] px-5 text-xs font-headline font-black uppercase tracking-wider transition-colors rounded-none flex items-center gap-2 cursor-pointer ${
-                        selectedPaymentMethod === 'wallet'
-                          ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38]'
-                          : 'text-[#f5c518] bg-[#181818] border border-[#f5c518]/50 hover:bg-[#f5c518] hover:text-[#090909]'
-                      }`}
+                      className={`min-h-[44px] px-5 text-xs font-headline font-black uppercase tracking-wider transition-colors rounded-none flex items-center gap-2 cursor-pointer ${selectedPaymentMethod === 'wallet'
+                        ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38]'
+                        : 'text-[#f5c518] bg-[#181818] border border-[#f5c518]/50 hover:bg-[#f5c518] hover:text-[#090909]'
+                        }`}
                     >
                       {`Pay ₹${numericEntryFee.toFixed(2)} from Wallet`}
                     </LoadingButton>
@@ -2807,11 +2798,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       loading={isSubmitting && !submittingStep.includes('Wallet')}
                       loadingText={submittingStep || 'Opening UPI Payment...'}
                       disabled={!isFormValid || isSubmitting}
-                      className={`min-h-[44px] px-4 text-xs font-headline font-bold uppercase tracking-wider transition-colors rounded-none cursor-pointer ${
-                        selectedPaymentMethod === 'upi'
-                          ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] font-black'
-                          : 'text-[#a3a3a3] hover:text-white bg-[#181818] border border-white/15'
-                      }`}
+                      className={`min-h-[44px] px-4 text-xs font-headline font-bold uppercase tracking-wider transition-colors rounded-none cursor-pointer ${selectedPaymentMethod === 'upi'
+                        ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] font-black'
+                        : 'text-[#a3a3a3] hover:text-white bg-[#181818] border border-white/15'
+                        }`}
                     >
                       Pay via UPI
                     </LoadingButton>

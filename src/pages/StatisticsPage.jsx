@@ -231,23 +231,7 @@ export default function StatisticsPage() {
   // TOTAL KILLS: Confirmed player/team eliminations in completed tournament results
   const totalKills = authoritativeStats.totalKills
 
-  // WIN RATE: Calculated percentage of completed tournaments won (wins / completedTournamentsCount)
-  const winRate = useMemo(() => {
-    if (completedTournamentsCount === 0) return '—'
-    return authoritativeStats.winRate
-  }, [completedTournamentsCount, authoritativeStats.winRate])
-
-  // K/D RATIO: Honestly unavailable ('—') because verified_deaths is not tracked in DB
-  const kdRatio = useMemo(() => {
-    if (completedTournamentsCount === 0) return '—'
-    return authoritativeStats.kdRatio
-  }, [completedTournamentsCount, authoritativeStats.kdRatio])
-
-  // AVERAGE KILLS: Confirmed eliminations per completed tournament
-  const avgKills = useMemo(() => {
-    if (completedTournamentsCount === 0) return '—'
-    return authoritativeStats.avgKills
-  }, [completedTournamentsCount, authoritativeStats.avgKills])
+  const { winRate, kdRatio, avgKills } = authoritativeStats
 
   const authoritativeEarnings = authoritativeStats.authoritativeEarnings
   const highestConfirmedPrize = authoritativeStats.highestConfirmedPrize

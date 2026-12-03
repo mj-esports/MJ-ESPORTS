@@ -258,35 +258,7 @@ export default function TournamentHistoryPage() {
   // a) TOTAL WON: Strictly public.wallet_ledger PRIZE_CREDIT + CREDIT via fetchAllUserPrizeCredits
   const totalWonAmount = authoritativeStats.authoritativeEarnings
 
-  // Helper to reliably match confirmed PRIZE_CREDIT entries from wallet_ledger to an individual tournament.
-  // Never uses teams_list.prize or myTeam.prize as confirmed earnings.
-  const getConfirmedTournamentPrize = useCallback((tournamentId) => {
-    if (!tournamentId || !Array.isArray(prizeCreditsList) || prizeCreditsList.length === 0) {
-      return null
-    }
-
-    // Preserve explicit PRIZE_CREDIT + CREDIT verification guard prior to authoritative matching
-    const validCredits = prizeCreditsList.filter((entry) => {
-      if (entry.transaction_type !== 'PRIZE_CREDIT' || entry.direction !== 'CREDIT') {
-        return false
-      }
-      return true
-    })
-
-    const detail = getConfirmedTournamentPrizeDetail(tournamentId, validCredits)
-    return detail ? detail.amount : null
-  }, [prizeCreditsList])
-
-  // b) PODIUM RATE: confirmed podium finishes / completed tournaments * 100
-  const podiumRate = useMemo(() => {
-    if (completedTournamentsCount === 0) return '—'
-    const podiumFinishes = completedTournaments.filter((t) => {
-      const resolved = resolvedResultByTournamentId.get(String(t.id))
-      const rank = resolved?.rank
-      return rank !== null && rank !== undefined && rank >= 1 && rank <= 3
-    }).length
-    return `${Math.round((podiumFinishes / completedTournamentsCount) * 100)}%`
-  }, [completedTournaments, completedTournamentsCount, resolvedResultByTournamentId])
+  const { podiumRate } = authoritativeStats
 
   const activeTournamentsCount = classifiedTournaments.active.length
 
@@ -796,7 +768,7 @@ export default function TournamentHistoryPage() {
               const resolvedTeamName = resolvedResult?.teamName || myTeam?.teamName
               const lobbySlot = resolvedResult?.lobbySlot ?? null
               // Authoritative individual tournament prize: strictly from matched wallet_ledger PRIZE_CREDIT, NEVER from teams_list.prize
-              const confirmedPrize = isCompleted ? getConfirmedTournamentPrize(t.id) : null
+              const confirmedPrize = isCompleted ? (getConfirmedTournamentPrizeDetail(t.id, prizeCreditsList)?.amount ?? null) : null
               const isPodium = isCompleted && rank !== null && Number(rank) >= 1 && Number(rank) <= 3
 
               const cardAccentBorder = isCancelled
