@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react'
 import {
-  Settings,
   Mail,
   Globe,
   Bell,
@@ -12,7 +11,6 @@ import {
   Save,
   RotateCcw,
   CheckCircle2,
-  AlertTriangle,
   Calendar,
   Sparkles,
   Shield,
@@ -229,21 +227,21 @@ export default function SettingsView() {
           <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-white uppercase tracking-tight">
             Settings
           </h1>
-          <p className="text-xs sm:text-sm text-[#A1A1AA] font-body mt-1">
+          <p className="text-xs sm:text-sm text-[#a3a3a3] font-body mt-1">
             Platform configuration, public content, tournament defaults and operational controls.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-[#10b981]/10 border border-[#10b981]/30 rounded-none text-xs font-mono font-bold text-[#10b981] uppercase">
-            <span className="w-2 h-2 rounded-none bg-[#10b981] animate-pulse" />
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-none text-xs font-mono font-bold text-emerald-400 uppercase">
+            <span className="w-2 h-2 rounded-none bg-emerald-500 animate-pulse" />
             <span>OPERATIONAL</span>
           </div>
         </div>
       </div>
 
       {/* Subtle Divider */}
-      <div className="h-px bg-[#27272A] w-full" />
+      <div className="h-px bg-white/10 w-full" />
 
       {alert && <AuthAlert type={alert.type} message={alert.message} />}
 
@@ -253,7 +251,7 @@ export default function SettingsView() {
         {/* LEFT: COMPACT SETTINGS NAVIGATION */}
         <div className="w-full lg:w-64 shrink-0">
           {/* Desktop Vertical Menu */}
-          <div className="hidden lg:flex flex-col space-y-1 bg-[#111215] border border-[#27272A] rounded-none p-2 shadow-xl">
+          <div className="hidden lg:flex flex-col space-y-1 bg-[#141414] border border-white/10 rounded-none p-2 shadow-xl">
             {SECTIONS.map((sec) => {
               const Icon = sec.icon
               const isActive = activeSection === sec.id
@@ -261,16 +259,16 @@ export default function SettingsView() {
                 <button
                   key={`sec-${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`w-full text-left p-3 rounded-none transition-all cursor-pointer flex items-center gap-3 ${
+                  className={`w-full min-h-[44px] text-left p-3 rounded-none transition-all cursor-pointer flex items-center gap-3 ${
                     isActive
-                      ? 'bg-[#FFB900]/10 text-[#FFB900] border-l-2 border-[#FFB900]  font-bold'
-                      : 'text-[#A1A1AA] hover:text-white hover:bg-[#18181B] border-l-2 border-transparent'
+                      ? 'bg-[#f5c518]/10 text-[#f5c518] border-l-2 border-[#f5c518] font-bold'
+                      : 'text-[#a3a3a3] hover:text-white hover:bg-[#181818] border-l-2 border-transparent'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#FFB900]' : 'text-[#A1A1AA]'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#f5c518]' : 'text-[#a3a3a3]'}`} />
                   <div>
                     <div className="font-headline text-xs uppercase font-extrabold tracking-wider">{sec.label}</div>
-                    <div className="text-[10px] text-[#A1A1AA] font-body lowercase first-letter:uppercase truncate max-w-[150px]">
+                    <div className="text-[10px] text-[#a3a3a3] font-body lowercase first-letter:uppercase truncate max-w-[150px]">
                       {sec.subtitle}
                     </div>
                   </div>
@@ -280,7 +278,7 @@ export default function SettingsView() {
           </div>
 
           {/* Mobile Horizontal Tabs */}
-          <div className="lg:hidden flex overflow-x-auto gap-2 pb-1 scrollbar-hide w-full border-b border-[#27272A]">
+          <div className="lg:hidden flex overflow-x-auto gap-2 pb-1 scrollbar-hide w-full border-b border-white/10">
             {SECTIONS.map((sec) => {
               const Icon = sec.icon
               const isActive = activeSection === sec.id
@@ -288,10 +286,10 @@ export default function SettingsView() {
                 <button
                   key={`sec-m-${sec.id}`}
                   onClick={() => setActiveSection(sec.id)}
-                  className={`px-3.5 py-2.5 rounded-none text-xs font-headline font-bold uppercase whitespace-nowrap flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2.5 rounded-none text-xs font-headline font-bold uppercase whitespace-nowrap flex items-center gap-2 border-b-2 transition-all cursor-pointer ${
                     isActive
-                      ? 'border-[#FFB900] text-[#FFB900] bg-[#111215]'
-                      : 'border-transparent text-[#A1A1AA] hover:text-white'
+                      ? 'border-[#f5c518] text-[#f5c518] bg-[#141414]'
+                      : 'border-transparent text-[#a3a3a3] hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -309,13 +307,13 @@ export default function SettingsView() {
 
             {/* SECTION 1: GENERAL */}
             {activeSection === 'general' && (
-              <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-6 shadow-xl animate-fadeIn">
-                <div className="border-b border-[#27272A] pb-4">
+              <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-6 shadow-xl animate-fadeIn">
+                <div className="border-b border-white/10 pb-4">
                   <h2 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#FFB900]" />
+                    <Globe className="w-4 h-4 text-[#f5c518]" />
                     <span>General</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-body mt-1">
+                  <p className="text-xs text-[#a3a3a3] font-body mt-1">
                     Core platform identity and regional configuration.
                   </p>
                 </div>
@@ -324,7 +322,7 @@ export default function SettingsView() {
                   {/* Platform Title */}
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block">
-                      Platform Title <span className="text-[#FF8C00]">*</span>
+                      Platform Title <span className="text-[#f29a38]">*</span>
                     </label>
                     <input
                       type="text"
@@ -332,11 +330,11 @@ export default function SettingsView() {
                       value={settings.platformTitle}
                       onChange={handleChange}
                       placeholder="e.g. MJ ESPORTS Pro Arena"
-                      className={`w-full px-3.5 py-2.5 bg-[#18181B] border rounded-none text-xs font-bold text-white focus:outline-none transition-colors ${
-                        errors.platformTitle ? 'border-red-500 focus:border-red-400' : 'border-[#27272A] focus:border-[#FFB900]'
+                      className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border rounded-none text-xs font-bold text-white focus:outline-none transition-colors ${
+                        errors.platformTitle ? 'border-red-500 focus:border-red-400' : 'border-white/10 focus:border-[#f5c518]'
                       }`}
                     />
-                    <p className="text-[11px] text-[#A1A1AA] font-body">
+                    <p className="text-[11px] text-[#a3a3a3] font-body">
                       Public platform name used throughout the admin and player experience.
                     </p>
                     {errors.platformTitle && <p className="text-[11px] text-red-400 font-body">{errors.platformTitle}</p>}
@@ -345,7 +343,7 @@ export default function SettingsView() {
                   {/* Support Email */}
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block">
-                      Support Email <span className="text-[#FF8C00]">*</span>
+                      Support Email <span className="text-[#f29a38]">*</span>
                     </label>
                     <div className="relative">
                       <input
@@ -354,13 +352,13 @@ export default function SettingsView() {
                         value={settings.supportEmail}
                         onChange={handleChange}
                         placeholder="e.g. support.mjesports@gmail.com"
-                        className={`w-full pl-9 pr-3.5 py-2.5 bg-[#18181B] border rounded-none text-xs font-mono font-bold text-white focus:outline-none transition-colors ${
-                          errors.supportEmail ? 'border-red-500 focus:border-red-400' : 'border-[#27272A] focus:border-[#FFB900]'
+                        className={`w-full min-h-[44px] pl-9 pr-3.5 py-2.5 bg-[#181818] border rounded-none text-xs font-mono font-bold text-white focus:outline-none transition-colors ${
+                          errors.supportEmail ? 'border-red-500 focus:border-red-400' : 'border-white/10 focus:border-[#f5c518]'
                         }`}
                       />
-                      <Mail className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-3 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-[#a3a3a3] absolute left-3 top-3 pointer-events-none" />
                     </div>
-                    <p className="text-[11px] text-[#A1A1AA] font-body">
+                    <p className="text-[11px] text-[#a3a3a3] font-body">
                       Official public support email for player disputes and tournament inquiries.
                     </p>
                     {errors.supportEmail && <p className="text-[11px] text-red-400 font-body">{errors.supportEmail}</p>}
@@ -369,21 +367,21 @@ export default function SettingsView() {
                   {/* Timezone */}
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#FFB900]" />
+                      <Clock className="w-3.5 h-3.5 text-[#f5c518]" />
                       <span>Timezone</span>
                     </label>
                     <select
                       name="timezone"
                       value={settings.timezone}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-mono font-bold text-[#FFB900] focus:outline-none focus:border-[#FFB900] cursor-pointer"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-mono font-bold text-[#f5c518] focus:outline-none focus:border-[#f5c518] cursor-pointer"
                     >
                       <option value="Asia/Kolkata">Asia/Kolkata (IST &bull; UTC+05:30)</option>
                       <option value="UTC">UTC (Coordinated Universal Time)</option>
                       <option value="Asia/Dubai">Asia/Dubai (GST &bull; UTC+04:00)</option>
                       <option value="Asia/Singapore">Asia/Singapore (SGT &bull; UTC+08:00)</option>
                     </select>
-                    <p className="text-[11px] text-[#A1A1AA] font-body">
+                    <p className="text-[11px] text-[#a3a3a3] font-body">
                       Platform-wide reference timezone for schedules, deadlines, and room releases.
                     </p>
                   </div>
@@ -391,20 +389,20 @@ export default function SettingsView() {
                   {/* Currency */}
                   <div className="space-y-1.5">
                     <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block flex items-center gap-1.5">
-                      <CircleDollarSign className="w-3.5 h-3.5 text-[#10b981]" />
+                      <CircleDollarSign className="w-3.5 h-3.5 text-emerald-400" />
                       <span>Currency</span>
                     </label>
                     <select
                       name="currency"
                       value={settings.currency}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-mono font-bold text-[#10b981] focus:outline-none focus:border-[#FFB900] cursor-pointer"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-mono font-bold text-emerald-400 focus:outline-none focus:border-[#f5c518] cursor-pointer"
                     >
                       <option value="INR">INR (₹ &bull; Indian Rupee)</option>
                       <option value="USD">USD ($ &bull; US Dollar)</option>
                       <option value="AED">AED (د.إ &bull; UAE Dirham)</option>
                     </select>
-                    <p className="text-[11px] text-[#A1A1AA] font-body">
+                    <p className="text-[11px] text-[#a3a3a3] font-body">
                       Standard transaction and prize pool display denomination.
                     </p>
                   </div>
@@ -417,13 +415,13 @@ export default function SettingsView() {
               <div className="space-y-6 animate-fadeIn">
                 
                 {/* SUB-CARD A: PLATFORM BRANDING */}
-                <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-4 shadow-xl">
-                  <div className="border-b border-[#27272A] pb-3">
+                <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-4 shadow-xl">
+                  <div className="border-b border-white/10 pb-3">
                     <h2 className="font-headline text-sm font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-[#FFB900]" />
+                      <Sparkles className="w-4 h-4 text-[#f5c518]" />
                       <span>Platform Branding</span>
                     </h2>
-                    <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
+                    <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
                       Control public-facing platform identity and announcements.
                     </p>
                   </div>
@@ -439,9 +437,9 @@ export default function SettingsView() {
                         value={settings.platformTitle}
                         onChange={handleChange}
                         placeholder="e.g. MJ ESPORTS Pro Arena"
-                        className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-bold text-white focus:outline-none focus:border-[#FFB900]"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-bold text-white focus:outline-none focus:border-[#f5c518]"
                       />
-                      <p className="text-[11px] text-[#A1A1AA] font-body">Primary brand headline.</p>
+                      <p className="text-[11px] text-[#a3a3a3] font-body">Primary brand headline.</p>
                     </div>
 
                     <div className="space-y-1.5">
@@ -454,23 +452,23 @@ export default function SettingsView() {
                         value={settings.platformTagline}
                         onChange={handleChange}
                         placeholder="e.g. India's Premier Battle Royale Tournament Arena"
-                        className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-bold text-white focus:outline-none focus:border-[#FFB900]"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-bold text-white focus:outline-none focus:border-[#f5c518]"
                       />
-                      <p className="text-[11px] text-[#A1A1AA] font-body">Subheading for landing pages and promotional rules.</p>
+                      <p className="text-[11px] text-[#a3a3a3] font-body">Subheading for landing pages and promotional rules.</p>
                     </div>
                   </div>
                 </div>
 
                 {/* SUB-CARD B: ANNOUNCEMENT BANNER */}
-                <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-4 shadow-xl">
+                <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-4 shadow-xl">
                   {/* Status Row */}
-                  <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-3">
                     <div>
                       <h3 className="font-headline text-sm font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                        <Bell className="w-4 h-4 text-[#FFB900]" />
+                        <Bell className="w-4 h-4 text-[#f5c518]" />
                         <span>Announcement Banner</span>
                       </h3>
-                      <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
+                      <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
                         Global top ticker broadcasted across all platform pages.
                       </p>
                     </div>
@@ -478,8 +476,8 @@ export default function SettingsView() {
                     <label className="flex items-center gap-2 cursor-pointer select-none">
                       <span className={`px-2.5 py-1 rounded-none text-[11px] font-headline font-extrabold uppercase border ${
                         settings.bannerEnabled
-                          ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                          : 'bg-slate-800 text-slate-400 border-slate-700'
+                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                          : 'bg-[#181818] text-[#a3a3a3] border-white/10'
                       }`}>
                         {settings.bannerEnabled ? 'ON' : 'OFF'}
                       </span>
@@ -489,7 +487,7 @@ export default function SettingsView() {
                         name="bannerEnabled"
                         checked={settings.bannerEnabled}
                         onChange={handleChange}
-                        className="w-4 h-4 rounded-none bg-[#18181B] border-[#27272A] text-[#FFB900] focus:ring-[#FFB900] cursor-pointer"
+                        className="w-4 h-4 rounded-none bg-[#181818] border-white/10 text-[#f5c518] focus:ring-[#f5c518] cursor-pointer"
                       />
                     </label>
                   </div>
@@ -505,7 +503,7 @@ export default function SettingsView() {
                       onChange={handleChange}
                       rows={2}
                       placeholder="Enter announcement text to broadcast..."
-                      className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white focus:outline-none focus:border-[#FFB900] resize-none"
+                      className="w-full px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs text-white focus:outline-none focus:border-[#f5c518] resize-none"
                     />
                   </div>
 
@@ -513,7 +511,7 @@ export default function SettingsView() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-[#FFB900]" />
+                        <Calendar className="w-3.5 h-3.5 text-[#f5c518]" />
                         <span>Start Date</span>
                       </label>
                       <input
@@ -521,13 +519,13 @@ export default function SettingsView() {
                         name="announcementStartAt"
                         value={settings.announcementStartAt}
                         onChange={handleChange}
-                        className="w-full px-3.5 py-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white focus:outline-none focus:border-[#FFB900]"
+                        className="w-full min-h-[44px] px-3.5 py-2 bg-[#181818] border border-white/10 rounded-none text-xs text-white focus:outline-none focus:border-[#f5c518]"
                       />
                     </div>
 
                     <div className="space-y-1.5">
                       <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-[#FF8C00]" />
+                        <Calendar className="w-3.5 h-3.5 text-[#f29a38]" />
                         <span>End Date</span>
                       </label>
                       <input
@@ -535,8 +533,8 @@ export default function SettingsView() {
                         name="announcementEndAt"
                         value={settings.announcementEndAt}
                         onChange={handleChange}
-                        className={`w-full px-3.5 py-2 bg-[#18181B] border rounded-none text-xs text-white focus:outline-none ${
-                          errors.announcementEndAt ? 'border-red-500 focus:border-red-400' : 'border-[#27272A] focus:border-[#FFB900]'
+                        className={`w-full min-h-[44px] px-3.5 py-2 bg-[#181818] border rounded-none text-xs text-white focus:outline-none ${
+                          errors.announcementEndAt ? 'border-red-500 focus:border-red-400' : 'border-white/10 focus:border-[#f5c518]'
                         }`}
                       />
                       {errors.announcementEndAt && <p className="text-[10px] text-red-400 font-body">{errors.announcementEndAt}</p>}
@@ -545,23 +543,23 @@ export default function SettingsView() {
 
                   {/* Public Preview Live Box */}
                   <div className="pt-2">
-                    <div className="p-3.5 bg-[#18181B] border border-[#27272A] rounded-none space-y-2">
-                      <div className="flex items-center justify-between text-[10px] font-headline font-bold uppercase tracking-wider text-[#A1A1AA]">
+                    <div className="p-3.5 bg-[#181818] border border-white/10 rounded-none space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-headline font-bold uppercase tracking-wider text-[#a3a3a3]">
                         <span>PUBLIC PREVIEW</span>
                         <span>{settings.bannerEnabled ? 'STATUS: LIVE' : 'STATUS: HIDDEN'}</span>
                       </div>
                       
-                      <div className="h-px bg-[#27272A] w-full" />
+                      <div className="h-px bg-white/10 w-full" />
 
                       {settings.bannerEnabled ? (
-                        <div className="p-3 bg-[#FFB900]/10 border border-[#FFB900]/30 rounded-none text-xs text-white flex items-center gap-2.5">
-                          <Bell className="w-4 h-4 text-[#FFB900] shrink-0" />
+                        <div className="p-3 bg-[#f5c518]/10 border border-[#f5c518]/30 rounded-none text-xs text-white flex items-center gap-2.5">
+                          <Bell className="w-4 h-4 text-[#f5c518] shrink-0" />
                           <span className="font-body text-xs font-semibold">
                             {settings.announcementBanner || 'No announcement message entered.'}
                           </span>
                         </div>
                       ) : (
-                        <div className="p-3 bg-[#111215] border border-[#27272A] rounded-none text-xs text-[#A1A1AA] italic font-body">
+                        <div className="p-3 bg-[#141414] border border-white/10 rounded-none text-xs text-[#a3a3a3] italic font-body">
                           Announcement banner is currently turned OFF. Enable toggle to display ticker on platform header.
                         </div>
                       )}
@@ -574,24 +572,24 @@ export default function SettingsView() {
 
             {/* SECTION 3: SOCIAL CHANNELS */}
             {activeSection === 'social' && (
-              <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-5 shadow-xl animate-fadeIn">
-                <div className="border-b border-[#27272A] pb-4">
+              <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-5 shadow-xl animate-fadeIn">
+                <div className="border-b border-white/10 pb-4">
                   <h2 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                    <Share2 className="w-4 h-4 text-[#FFB900]" />
+                    <Share2 className="w-4 h-4 text-[#f5c518]" />
                     <span>Social Channels</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-body mt-1">
+                  <p className="text-xs text-[#a3a3a3] font-body mt-1">
                     Manage official MJ ESPORTS community destinations.
                   </p>
                 </div>
 
-                <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-[#A1A1AA] font-body">
+                <div className="p-3 bg-[#181818] border border-white/10 rounded-none text-xs text-[#a3a3a3] font-body">
                   Leave blank if the platform is not currently configured.
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* WhatsApp */}
-                  <div className="p-4 bg-[#18181B] border border-[#27272A] rounded-none space-y-3">
+                  <div className="p-4 bg-[#181818] border border-white/10 rounded-none space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="font-headline text-xs font-bold text-white uppercase flex items-center gap-2">
                         <div className="w-6 h-6 rounded-none bg-[#25D366]/10 border border-[#25D366]/30 flex items-center justify-center text-[#25D366]">
@@ -601,9 +599,9 @@ export default function SettingsView() {
                       </span>
                       <span className="text-[10px] font-mono">
                         {settings.whatsappUrl ? (
-                          <span className="px-2 py-0.5 rounded-none bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/40 uppercase font-bold">Configured</span>
+                          <span className="px-2 py-0.5 rounded-none bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 uppercase font-bold">Configured</span>
                         ) : (
-                          <span className="text-[#A1A1AA] italic">Not configured</span>
+                          <span className="text-[#a3a3a3] italic">Not configured</span>
                         )}
                       </span>
                     </div>
@@ -615,11 +613,11 @@ export default function SettingsView() {
                         value={settings.whatsappUrl}
                         onChange={handleChange}
                         placeholder="https://chat.whatsapp.com/yourcommunity"
-                        className={`w-full px-3.5 py-2.5 bg-[#111215] border rounded-none text-xs font-mono text-white focus:outline-none transition-colors ${
-                          errors.whatsappUrl ? 'border-red-500 focus:border-red-400' : 'border-[#27272A] focus:border-[#FFB900]'
+                        className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#141414] border rounded-none text-xs font-mono text-white focus:outline-none transition-colors ${
+                          errors.whatsappUrl ? 'border-red-500 focus:border-red-400' : 'border-white/10 focus:border-[#f5c518]'
                         }`}
                       />
-                      <p className="text-[11px] text-[#A1A1AA] font-body">
+                      <p className="text-[11px] text-[#a3a3a3] font-body">
                         Official MJ ESPORTS WhatsApp community / channel link.
                       </p>
                       {errors.whatsappUrl && <p className="text-[10px] text-red-400 font-body">{errors.whatsappUrl}</p>}
@@ -627,7 +625,7 @@ export default function SettingsView() {
                   </div>
 
                   {/* Instagram */}
-                  <div className="p-4 bg-[#18181B] border border-[#27272A] rounded-none space-y-3">
+                  <div className="p-4 bg-[#181818] border border-white/10 rounded-none space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="font-headline text-xs font-bold text-white uppercase flex items-center gap-2">
                         <div className="w-6 h-6 rounded-none bg-[#E4405F]/10 border border-[#E4405F]/30 flex items-center justify-center text-[#E4405F]">
@@ -637,9 +635,9 @@ export default function SettingsView() {
                       </span>
                       <span className="text-[10px] font-mono">
                         {settings.instagramUrl ? (
-                          <span className="px-2 py-0.5 rounded-none bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/40 uppercase font-bold">Configured</span>
+                          <span className="px-2 py-0.5 rounded-none bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 uppercase font-bold">Configured</span>
                         ) : (
-                          <span className="text-[#A1A1AA] italic">Not configured</span>
+                          <span className="text-[#a3a3a3] italic">Not configured</span>
                         )}
                       </span>
                     </div>
@@ -651,11 +649,11 @@ export default function SettingsView() {
                         value={settings.instagramUrl}
                         onChange={handleChange}
                         placeholder="https://instagram.com/mjesports"
-                        className={`w-full px-3.5 py-2.5 bg-[#111215] border rounded-none text-xs font-mono text-white focus:outline-none transition-colors ${
-                          errors.instagramUrl ? 'border-red-500 focus:border-red-400' : 'border-[#27272A] focus:border-[#FFB900]'
+                        className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#141414] border rounded-none text-xs font-mono text-white focus:outline-none transition-colors ${
+                          errors.instagramUrl ? 'border-red-500 focus:border-red-400' : 'border-white/10 focus:border-[#f5c518]'
                         }`}
                       />
-                      <p className="text-[11px] text-[#A1A1AA] font-body">
+                      <p className="text-[11px] text-[#a3a3a3] font-body">
                         Official MJ ESPORTS Instagram profile link.
                       </p>
                       {errors.instagramUrl && <p className="text-[10px] text-red-400 font-body">{errors.instagramUrl}</p>}
@@ -667,20 +665,20 @@ export default function SettingsView() {
 
             {/* SECTION 4: TOURNAMENT DEFAULTS */}
             {activeSection === 'tournaments' && (
-              <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-5 shadow-xl animate-fadeIn">
-                <div className="border-b border-[#27272A] pb-4">
+              <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-5 shadow-xl animate-fadeIn">
+                <div className="border-b border-white/10 pb-4">
                   <h2 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                    <Gamepad2 className="w-4 h-4 text-[#10b981]" />
+                    <Gamepad2 className="w-4 h-4 text-emerald-400" />
                     <span>Tournament Defaults</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] font-body mt-1">
+                  <p className="text-xs text-[#a3a3a3] font-body mt-1">
                     Defaults applied when creating new tournaments.
                   </p>
                 </div>
 
                 {/* Informational Notice */}
-                <div className="p-4 bg-[#FFB900]/5 border border-[#FFB900]/20 rounded-none flex items-start gap-3 text-xs text-[#A1A1AA]">
-                  <Info className="w-4 h-4 text-[#FFB900] shrink-0 mt-0.5" />
+                <div className="p-4 bg-[#f5c518]/5 border border-[#f5c518]/20 rounded-none flex items-start gap-3 text-xs text-[#a3a3a3]">
+                  <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
                     <strong className="text-white font-headline uppercase">Notice:</strong> These defaults are used when creating a new tournament. Changing them does not modify existing tournaments.
                   </p>
@@ -692,15 +690,15 @@ export default function SettingsView() {
                     <label className="text-[11px] font-headline font-bold text-white uppercase tracking-wider block">
                       Default Game
                     </label>
-                    <select
+                      <select
                       name="defaultGame"
                       value={settings.defaultGame}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#FFB900] cursor-pointer"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#f5c518] cursor-pointer"
                     >
                       <option value="Free Fire India">Free Fire India</option>
                     </select>
-                    <p className="text-[11px] text-[#A1A1AA] font-body">Preset selection for new bracket setups.</p>
+                    <p className="text-[11px] text-[#a3a3a3] font-body">Preset selection for new bracket setups.</p>
                   </div>
 
                   {/* Default Format */}
@@ -712,13 +710,13 @@ export default function SettingsView() {
                       name="defaultFormat"
                       value={settings.defaultFormat}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#FFB900] cursor-pointer"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#f5c518] cursor-pointer"
                     >
                       <option value="Squad (4P)">Squad (4P)</option>
                       <option value="Duo (2P)">Duo (2P)</option>
                       <option value="Solo (1P)">Solo (1P)</option>
                     </select>
-                    <p className="text-[11px] text-[#A1A1AA] font-body">Squad size configuration default.</p>
+                    <p className="text-[11px] text-[#a3a3a3] font-body">Squad size configuration default.</p>
                   </div>
 
                   {/* Default Registration Status */}
@@ -730,12 +728,12 @@ export default function SettingsView() {
                       name="defaultRegistrationStatus"
                       value={settings.defaultRegistrationStatus}
                       onChange={handleChange}
-                      className="w-full px-3.5 py-2.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-headline font-bold text-[#FFB900] focus:outline-none focus:border-[#FFB900] cursor-pointer"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] border border-white/10 rounded-none text-xs font-headline font-bold text-[#f5c518] focus:outline-none focus:border-[#f5c518] cursor-pointer"
                     >
                       <option value="Open">Open</option>
                       <option value="Closed">Closed</option>
                     </select>
-                    <p className="text-[11px] text-[#A1A1AA] font-body">Initial status upon wizard completion.</p>
+                    <p className="text-[11px] text-[#a3a3a3] font-body">Initial status upon wizard completion.</p>
                   </div>
                 </div>
               </div>
@@ -746,62 +744,62 @@ export default function SettingsView() {
               <div className="space-y-6 animate-fadeIn">
                 
                 {/* Main System Section Card */}
-                <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-5 shadow-xl">
-                  <div className="border-b border-[#27272A] pb-4">
+                <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-5 shadow-xl">
+                  <div className="border-b border-white/10 pb-4">
                     <h2 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                      <Server className="w-4 h-4 text-[#FFB900]" />
+                      <Server className="w-4 h-4 text-[#f5c518]" />
                       <span>System & Platform</span>
                     </h2>
-                    <p className="text-xs text-[#A1A1AA] font-body mt-1">
+                    <p className="text-xs text-[#a3a3a3] font-body mt-1">
                       System information, administrative boundaries and platform configuration status.
                     </p>
                   </div>
 
                   {/* CARD 1 — PLATFORM STATUS */}
-                  <div className="p-4 bg-[#18181B] border border-[#27272A] rounded-none space-y-3">
+                  <div className="p-4 bg-[#181818] border border-white/10 rounded-none space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
-                        <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider block">
+                        <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider block">
                           Platform Status
                         </span>
                         <div className="font-headline font-extrabold text-base text-white flex items-center gap-2 mt-1">
-                          <span className="w-2.5 h-2.5 rounded-none bg-[#10b981] animate-pulse" />
+                          <span className="w-2.5 h-2.5 rounded-none bg-emerald-500 animate-pulse" />
                           <span>Operational</span>
                         </div>
                       </div>
                       <div>
-                        <span className="px-2.5 py-1 bg-[#111215] border border-[#27272A] text-[#A1A1AA] text-[10px] font-headline font-bold uppercase tracking-wider rounded-none">
+                        <span className="px-2.5 py-1 bg-[#141414] border border-white/10 text-[#a3a3a3] text-[10px] font-headline font-bold uppercase tracking-wider rounded-none">
                           STATUS INFORMATION
                         </span>
                       </div>
                     </div>
 
-                    <p className="text-xs text-[#A1A1AA] font-body leading-relaxed">
+                    <p className="text-xs text-[#a3a3a3] font-body leading-relaxed">
                       Current platform configuration status. Operational controls such as maintenance mode will be introduced separately when backend enforcement is implemented.
                     </p>
                   </div>
                 </div>
 
                 {/* CARD 2 — ADMIN ACCESS & SECURITY */}
-                <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 space-y-4 shadow-xl">
-                  <div className="border-b border-[#27272A] pb-3">
+                <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 space-y-4 shadow-xl">
+                  <div className="border-b border-white/10 pb-3">
                     <h3 className="font-headline text-sm sm:text-base font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-[#FFB900]" />
+                      <Shield className="w-4 h-4 text-[#f5c518]" />
                       <span>ADMIN ACCESS & SECURITY</span>
                     </h3>
                   </div>
 
-                  <ul className="space-y-2.5 text-xs text-[#A1A1AA] font-body">
+                  <ul className="space-y-2.5 text-xs text-[#a3a3a3] font-body">
                     <li className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                       <span className="leading-relaxed">Settings are restricted to authorized administrators.</span>
                     </li>
                     <li className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                       <span className="leading-relaxed">Sensitive payment and backend credentials are never stored in client-side settings.</span>
                     </li>
                     <li className="flex items-start gap-2.5">
-                      <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                       <span className="leading-relaxed">Payment gateway secrets and Supabase service credentials remain server-side.</span>
                     </li>
                   </ul>
@@ -811,16 +809,16 @@ export default function SettingsView() {
             )}
 
             {/* 8. SECTION-LEVEL ACTION BAR */}
-            <div className="p-4 bg-[#111215] border border-[#27272A] rounded-none shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="text-xs font-body text-[#A1A1AA] flex items-center gap-2">
+            <div className="p-4 bg-[#141414] border border-white/10 rounded-none shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="text-xs font-body text-[#a3a3a3] flex items-center gap-2">
                 {isDirty ? (
                   <>
-                    <span className="w-2 h-2 rounded-none bg-[#FF8C00]" />
-                    <span className="text-[#FF8C00] font-bold">Unsaved changes detected</span>
+                    <span className="w-2 h-2 rounded-none bg-[#f29a38]" />
+                    <span className="text-[#f29a38] font-bold">Unsaved changes detected</span>
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#10b981]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                     <span>All changes saved to configuration</span>
                   </>
                 )}
@@ -831,7 +829,7 @@ export default function SettingsView() {
                   type="button"
                   onClick={handleReset}
                   disabled={!isDirty || isSaving}
-                  className="flex-1 sm:flex-initial px-4 py-2.5 bg-[#18181B] hover:bg-[#27272A] disabled:opacity-40 text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2.5 bg-[#181818] hover:bg-white/10 disabled:opacity-40 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Reset Changes</span>
@@ -841,9 +839,9 @@ export default function SettingsView() {
                   type="submit"
                   loading={isSaving}
                   loadingText="Saving..."
-                  className="flex-1 sm:flex-initial px-6 py-2.5 bg-[#FFB900] hover:bg-[#FFB900]/90 text-[#000000] rounded-none text-xs font-headline font-extrabold uppercase transition-all  flex items-center justify-center gap-2 cursor-pointer min-h-[40px]"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-6 py-2.5 bg-[#f5c518] hover:bg-[#f5c518]/90 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  <Save className="w-3.5 h-3.5 text-[#000000]" />
+                  <Save className="w-3.5 h-3.5 text-[#090909]" />
                   <span>Save Changes</span>
                 </LoadingButton>
               </div>

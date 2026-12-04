@@ -1,5 +1,4 @@
-import React from 'react'
-import { ArrowLeft, ArrowRight, Bookmark, Rocket, Check, Loader2, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, Rocket, Loader2 } from 'lucide-react'
 
 export default function WizardFooterActions({
   currentStep = 0,
@@ -11,11 +10,10 @@ export default function WizardFooterActions({
   isSubmitting = false,
   isEditing = false,
 }) {
-  const stepTitles = ['GENERAL', 'MATCH & SCHEDULE', 'REGISTRATION & PRIZES']
   const nextTitles = ['Match & Schedule', 'Registration & Prizes', 'Publish']
 
   return (
-    <footer className="w-full bg-[#111215]/95 backdrop-blur-md border-t border-[#27272A] px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 shrink-0 select-none z-30">
+    <footer className="w-full bg-[#141414]/95 backdrop-blur-md border-t border-white/10 px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 shrink-0 select-none z-30">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
         {/* Left Secondary Controls: Cancel & Save Draft */}
         <div className="flex items-center gap-1.5 sm:gap-3">
@@ -23,7 +21,7 @@ export default function WizardFooterActions({
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-none text-xs font-headline font-semibold text-[#A1A1AA] hover:text-white bg-[#18181B] hover:bg-[#18181B] border border-[#27272A] transition-colors cursor-pointer min-h-[40px] sm:min-h-[44px] flex items-center justify-center active:scale-95"
+            className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-none text-xs font-headline font-semibold text-[#a3a3a3] hover:text-white bg-[#181818] hover:bg-[#181818] border border-white/10 transition-colors cursor-pointer min-h-[44px] flex items-center justify-center active:scale-95"
           >
             Cancel
           </button>
@@ -33,9 +31,9 @@ export default function WizardFooterActions({
               type="button"
               onClick={onSaveDraft}
               disabled={isSubmitting}
-              className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-none text-xs font-headline font-semibold text-[#FFFFFF] bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#27272A] transition-colors cursor-pointer min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 active:scale-95"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-none text-xs font-headline font-semibold text-[#FFFFFF] bg-[#181818] hover:bg-white/10 border border-white/10 hover:border-white/20 transition-colors cursor-pointer min-h-[44px] flex items-center gap-1.5 active:scale-95"
             >
-              <Bookmark className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+              <Bookmark className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
               <span className="hidden sm:inline">Save Draft</span>
               <span className="sm:hidden">Draft</span>
             </button>
@@ -43,10 +41,10 @@ export default function WizardFooterActions({
         </div>
 
         {/* Center Indicator (Hidden on small mobile) */}
-        <div className="hidden lg:flex items-center gap-2 text-xs font-mono text-[#A1A1AA] uppercase">
+        <div className="hidden lg:flex items-center gap-2 text-xs font-mono text-[#a3a3a3] uppercase">
           <span>STEP {currentStep + 1} OF 3</span>
-          <span className="w-1.5 h-1.5 rounded-none bg-[#27272A]" />
-          <span className="text-[#FFB900] font-bold">
+          <span className="w-1.5 h-1.5 rounded-none bg-white/10" />
+          <span className="text-[#f5c518] font-bold">
             {currentStep < 2 ? `NEXT: ${nextTitles[currentStep]}` : 'FINAL STEP'}
           </span>
         </div>
@@ -58,9 +56,9 @@ export default function WizardFooterActions({
               type="button"
               onClick={onBack}
               disabled={isSubmitting}
-              className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-none text-xs font-headline font-semibold text-[#FFFFFF] bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#27272A] transition-colors cursor-pointer min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 active:scale-95"
+              className="px-3 sm:px-4 py-2 sm:py-2.5 rounded-none text-xs font-headline font-semibold text-[#FFFFFF] bg-[#181818] hover:bg-white/10 border border-white/10 hover:border-white/20 transition-colors cursor-pointer min-h-[44px] flex items-center gap-1.5 active:scale-95"
             >
-              <ArrowLeft className="w-4 h-4 text-[#A1A1AA] shrink-0" />
+              <ArrowLeft className="w-4 h-4 text-[#a3a3a3] shrink-0" />
               <span>Back</span>
             </button>
           )}
@@ -70,7 +68,7 @@ export default function WizardFooterActions({
               type="button"
               onClick={onNext}
               disabled={isSubmitting}
-              className="px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-none text-xs sm:text-sm font-headline font-bold text-[#000000] bg-[#FFB900] hover:bg-[#FFC933] active:scale-95 transition-all  cursor-pointer min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 sm:gap-2 uppercase tracking-wider"
+              className="px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-none text-xs sm:text-sm font-headline font-bold text-[#090909] bg-[#f5c518] hover:bg-[#f5c518] active:scale-95 transition-all cursor-pointer min-h-[44px] flex items-center gap-1.5 sm:gap-2 uppercase tracking-wider"
             >
               <span className="hidden sm:inline">Next: {nextTitles[currentStep]}</span>
               <span className="sm:hidden">{currentStep === 0 ? 'Next: Match' : 'Next: Prizes'}</span>
@@ -81,7 +79,7 @@ export default function WizardFooterActions({
               type="button"
               onClick={onSubmit}
               disabled={isSubmitting}
-              className="px-4 sm:px-7 py-2 sm:py-2.5 rounded-none text-xs sm:text-sm font-headline font-extrabold text-[#000000] bg-[#FFB900] hover:bg-[#FFC933] active:scale-95 transition-all  cursor-pointer min-h-[40px] sm:min-h-[44px] flex items-center gap-1.5 sm:gap-2 uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
+              className="px-4 sm:px-7 py-2 sm:py-2.5 rounded-none text-xs sm:text-sm font-headline font-extrabold text-[#090909] bg-[#f5c518] hover:bg-[#f5c518] active:scale-95 transition-all cursor-pointer min-h-[44px] flex items-center gap-1.5 sm:gap-2 uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <>

@@ -1,7 +1,7 @@
 import { CheckCircle2, Circle, ChevronRight } from 'lucide-react'
 import { normalizeLifecycleStatus } from '../../../constants/tournamentLifecycle'
 
-export const OPERATIONAL_LIFECYCLE_STAGES = [
+const OPERATIONAL_LIFECYCLE_STAGES = [
   { id: 'CREATE', label: 'CREATE', stages: ['Draft'] },
   { id: 'REGISTRATION', label: 'REGISTRATION', stages: ['Published', 'Registration Open', 'Registration Closed'] },
   { id: 'CHECK_IN', label: 'CHECK-IN', stages: ['Check-in Open', 'Check-in Closed'] },
@@ -11,7 +11,7 @@ export const OPERATIONAL_LIFECYCLE_STAGES = [
   { id: 'COMPLETE', label: 'COMPLETE', stages: ['Completed', 'Prize Distributed', 'Archived'] },
 ]
 
-export default function TournamentLifecycleTracker({ currentStatus = 'Draft', onAdvanceStage, isAdvancing = false }) {
+export default function TournamentLifecycleTracker({ currentStatus = 'Draft' }) {
   const canonical = normalizeLifecycleStatus(currentStatus)
 
   // Find active stage index in operational steps
@@ -19,15 +19,13 @@ export default function TournamentLifecycleTracker({ currentStatus = 'Draft', on
     step.stages.includes(canonical)
   )
 
-  const currentStepObj = OPERATIONAL_LIFECYCLE_STAGES[activeStepIndex !== -1 ? activeStepIndex : 0]
-
   return (
-    <div className="bg-[#000000] border border-[#27272A]/60 rounded-none p-4 space-y-3 shadow-xl">
+    <div className="bg-[#090909] border border-white/10 rounded-none p-4 space-y-3 shadow-xl">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-mono font-bold text-[#A1A1AA] uppercase tracking-wider">
+        <span className="text-[10px] font-mono font-bold text-[#a3a3a3] uppercase tracking-wider">
           TOURNAMENT LIFECYCLE PROGRESSION
         </span>
-        <span className="px-2.5 py-0.5 rounded-none text-[10px] font-mono font-extrabold bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30 uppercase">
+        <span className="px-2.5 py-0.5 rounded-none text-[10px] font-mono font-extrabold bg-[#f5c518]/10 text-[#f5c518] border border-[#f5c518]/30 uppercase">
           STAGE: {canonical}
         </span>
       </div>
@@ -43,24 +41,24 @@ export default function TournamentLifecycleTracker({ currentStatus = 'Draft', on
               <div
                 className={`px-3 py-1.5 rounded-none border flex items-center gap-1.5 transition-all ${
                   isCurrent
-                    ? 'bg-[#FFB900] text-black border-[#FFB900] font-extrabold '
+                    ? 'bg-[#f5c518] text-black border-[#f5c518] font-extrabold '
                     : isCompleted
-                    ? 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40 font-bold'
-                    : 'bg-[#111215] text-[#A1A1AA] border-[#27272A]/60 font-semibold'
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40 font-bold'
+                    : 'bg-[#141414] text-[#a3a3a3] border-white/10 font-semibold'
                 }`}
               >
                 {isCompleted ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                 ) : isCurrent ? (
                   <div className="w-2 h-2 rounded-none bg-black animate-ping" />
                 ) : (
-                  <Circle className="w-3 h-3 text-[#A1A1AA]" />
+                  <Circle className="w-3 h-3 text-[#a3a3a3]" />
                 )}
                 <span>{step.label}</span>
               </div>
 
               {idx < OPERATIONAL_LIFECYCLE_STAGES.length - 1 && (
-                <ChevronRight className="w-3.5 h-3.5 text-[#27272A] shrink-0" />
+                <ChevronRight className="w-3.5 h-3.5 text-white/15 shrink-0" />
               )}
             </div>
           )

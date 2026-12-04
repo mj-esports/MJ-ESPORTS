@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const NAV_GROUPS = [
   {
     id: 'operations',
@@ -49,6 +50,7 @@ export const NAV_GROUPS = [
   },
 ]
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items)
 
 export default function AdminSidebar({
@@ -135,7 +137,13 @@ export default function AdminSidebar({
   }, [tournaments])
 
   useEffect(() => {
-    fetchPendingCounts()
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) fetchPendingCounts()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [fetchPendingCounts])
 
   // Lock body scroll when mobile sidebar drawer is open
@@ -171,7 +179,7 @@ export default function AdminSidebar({
       <nav className="flex-1 space-y-4 overflow-y-auto pr-1">
         {NAV_GROUPS.map((group) => (
           <div key={`nav-group-${group.id}`} className="space-y-1">
-            <div className="px-3 pt-1 pb-1 text-[10px] font-headline font-extrabold uppercase tracking-widest text-[#A1A1AA]/70 select-none">
+            <div className="px-3 pt-1 pb-1 text-[10px] font-headline font-extrabold uppercase tracking-widest text-[#a3a3a3]/70 select-none">
               {group.title}
             </div>
 
@@ -185,16 +193,16 @@ export default function AdminSidebar({
                   <button
                     key={`nav-item-${item.id}`}
                     onClick={() => handleNavClick(item.id)}
-                    className={`w-full px-3 py-2 rounded-none font-headline font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-between min-h-[38px] sm:min-h-[40px] cursor-pointer select-none group ${
+                    className={`w-full px-3 py-2 rounded-none font-headline font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-between min-h-[44px] cursor-pointer select-none group ${
                       active
-                        ? 'bg-[#FFB900] text-[#000000] font-extrabold '
-                        : 'text-[#A1A1AA] hover:text-white hover:bg-[#18181B]'
+                        ? 'bg-[#f5c518] text-[#090909] font-extrabold '
+                        : 'text-[#a3a3a3] hover:text-white hover:bg-[#181818]'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`w-4 h-4 shrink-0 transition-colors ${
-                          active ? 'text-[#000000]' : 'text-[#A1A1AA] group-hover:text-white'
+                          active ? 'text-[#090909]' : 'text-[#a3a3a3] group-hover:text-white'
                         }`}
                       />
                       <span className="truncate">{item.label}</span>
@@ -205,14 +213,14 @@ export default function AdminSidebar({
                         <span
                           className={`px-1.5 py-0.5 rounded-none text-[9px] font-headline font-extrabold leading-none ${
                             active
-                              ? 'bg-[#000000] text-[#FFB900]'
-                              : 'bg-[#FF8C00]/20 text-[#FF8C00] border border-[#FF8C00]/40'
+                              ? 'bg-[#090909] text-[#f5c518]'
+                              : 'bg-[#f29a38]/20 text-[#f29a38] border border-[#f29a38]/40'
                           }`}
                         >
                           {badgeCount}
                         </span>
                       )}
-                      {active && <ChevronRight className="w-3.5 h-3.5 text-[#000000] shrink-0" />}
+                      {active && <ChevronRight className="w-3.5 h-3.5 text-[#090909] shrink-0" />}
                     </div>
                   </button>
                 )
@@ -227,16 +235,16 @@ export default function AdminSidebar({
   return (
     <>
       {/* Desktop Sidebar (Fixed Left Panel >= 1024px) */}
-      <aside className="hidden lg:flex flex-col w-60 bg-[#111215] border-r border-[#27272A] shrink-0 min-h-[calc(100vh-64px)] p-4 space-y-4">
+      <aside className="hidden lg:flex flex-col w-60 bg-[#141414] border-r border-white/10 shrink-0 min-h-[calc(100vh-64px)] p-4 space-y-4">
         {/* Ops Status Header */}
-        <div className="px-3 py-2.5 bg-[#18181B] rounded-none border border-[#27272A] flex items-center gap-2.5 shrink-0">
-          <div className="w-7 h-7 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center text-[#FFB900] font-bold shrink-0">
+        <div className="px-3 py-2.5 bg-[#181818] rounded-none border border-white/10 flex items-center gap-2.5 shrink-0">
+          <div className="w-7 h-7 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 flex items-center justify-center text-[#f5c518] font-bold shrink-0">
             <Shield className="w-3.5 h-3.5" />
           </div>
           <div>
             <h2 className="font-headline text-xs font-bold text-white uppercase tracking-wider leading-none">Ops Console</h2>
-            <span className="font-headline text-[9px] font-bold text-[#10b981] flex items-center gap-1 uppercase mt-1 leading-none">
-              <span className="w-1.5 h-1.5 rounded-none bg-[#10b981] animate-pulse"></span>
+            <span className="font-headline text-[9px] font-bold text-emerald-400 flex items-center gap-1 uppercase mt-1 leading-none">
+              <span className="w-1.5 h-1.5 rounded-none bg-emerald-500 animate-pulse"></span>
               ALL SYSTEMS GO
             </span>
           </div>
@@ -246,11 +254,11 @@ export default function AdminSidebar({
         {renderNavList()}
 
         {/* Global Telemetry Status (Compact Bottom Area) */}
-        <div className="pt-3 border-t border-[#27272A] mt-auto shrink-0">
-          <div className="px-3 py-2 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between text-xs font-body select-none">
-            <span className="text-[#A1A1AA] text-xs">Telemetry Stream:</span>
-            <span className="font-headline font-bold text-[#10b981] text-[10px] uppercase flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-none bg-[#10b981] animate-pulse"></span>
+        <div className="pt-3 border-t border-white/10 mt-auto shrink-0">
+          <div className="px-3 py-2 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between text-xs font-body select-none">
+            <span className="text-[#a3a3a3] text-xs">Telemetry Stream:</span>
+            <span className="font-headline font-bold text-emerald-400 text-[10px] uppercase flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-none bg-emerald-500 animate-pulse"></span>
               ONLINE
             </span>
           </div>
@@ -265,18 +273,18 @@ export default function AdminSidebar({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-64 max-w-[80vw] bg-[#111215] border-r border-[#27272A] p-4 space-y-3 flex flex-col h-full overflow-y-auto shadow-2xl"
+            className="w-64 max-w-[80vw] bg-[#141414] border-r border-white/10 p-4 space-y-3 flex flex-col h-full overflow-y-auto shadow-2xl"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[#27272A] shrink-0">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10 shrink-0">
               <div className="flex items-center gap-2">
-                <Shield className="w-4 h-4 text-[#FFB900]" />
+                <Shield className="w-4 h-4 text-[#f5c518]" />
                 <span className="font-headline font-extrabold text-white text-xs uppercase tracking-wider">
                   Admin Console
                 </span>
               </div>
               <button
                 onClick={() => setMobileOpen(false)}
-                className="p-1.5 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-white min-h-[36px] min-w-[36px] flex items-center justify-center cursor-pointer"
+                className="p-1.5 rounded-none bg-[#181818] border border-white/10 text-[#a3a3a3] hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center cursor-pointer"
                 aria-label="Close Admin Navigation"
               >
                 <X className="w-4 h-4" />
@@ -286,11 +294,11 @@ export default function AdminSidebar({
             {renderNavList()}
 
             {/* Global Telemetry Status for Mobile Drawer */}
-            <div className="pt-3 border-t border-[#27272A] mt-auto shrink-0">
-              <div className="px-3 py-2 bg-[#18181B] rounded-none border border-[#27272A] flex items-center justify-between text-xs font-body select-none">
-                <span className="text-[#A1A1AA] text-xs">Telemetry Stream:</span>
-                <span className="font-headline font-bold text-[#10b981] text-[10px] uppercase flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-none bg-[#10b981] animate-pulse"></span>
+            <div className="pt-3 border-t border-white/10 mt-auto shrink-0">
+              <div className="px-3 py-2 bg-[#181818] rounded-none border border-white/10 flex items-center justify-between text-xs font-body select-none">
+                <span className="text-[#a3a3a3] text-xs">Telemetry Stream:</span>
+                <span className="font-headline font-bold text-emerald-400 text-[10px] uppercase flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-none bg-emerald-500 animate-pulse"></span>
                   ONLINE
                 </span>
               </div>

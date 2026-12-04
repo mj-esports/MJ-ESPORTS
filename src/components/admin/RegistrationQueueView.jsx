@@ -1,39 +1,26 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import {
   ClipboardList,
   CheckCircle2,
-  XCircle,
   Search,
   ShieldCheck,
-  ShieldAlert,
-  User,
-  Mail,
-  Phone,
   Eye,
   X,
   Download,
-  Filter,
-  Users,
-  Gamepad2,
   RefreshCw,
   AlertCircle,
   AlertTriangle,
-  Clock,
-  CreditCard,
-  ChevronRight,
   ZoomIn,
   Copy,
   Check,
   FileImage,
-  ExternalLink,
   Shield
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, PROFILE_PROOFS_BUCKET } from '../../lib/supabase'
-import AuthAlert from '../common/AuthAlert'
 import { useToast } from '../../contexts/ToastContext'
 import { reviewPlayerProof } from '../../services/playerEvidenceService'
 
-export default function RegistrationQueueView({ tournaments = [], updateRegistrationStatus }) {
+export default function RegistrationQueueView({ tournaments = [] }) {
   const { showSuccess, showError, showInfo } = useToast()
   const [activeQueueTab, setActiveQueueTab] = useState('ALL') // 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'
   const [searchQuery, setSearchQuery] = useState('')
@@ -41,16 +28,15 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
   const [selectedDetail, setSelectedDetail] = useState(null)
   const [rejectTarget, setRejectTarget] = useState(null)
   const [rejectionReason, setRejectionReason] = useState('')
-  const [alert, setAlert] = useState(null)
   const [liveRegistrations, setLiveRegistrations] = useState([])
   const [loading, setLoading] = useState(true)
-  const [updatingId, setUpdatingId] = useState(null)
   const [isSubmittingReview, setIsSubmittingReview] = useState(false)
   const [copiedUid, setCopiedUid] = useState(false)
 
   // Evidence state for currently selected drawer registration
   const [proofEvidence, setProofEvidence] = useState(null)
   const [loadingProof, setLoadingProof] = useState(false)
+  const [proofImageError, setProofImageError] = useState(false)
   const [isScreenshotModalOpen, setIsScreenshotModalOpen] = useState(false)
 
   // Predefined standard rejection reasons for quick admin selection
@@ -62,8 +48,8 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
     'Evidence appears edited, outdated, or from a different account.',
   ]
 
-  // Fetch registrations from Supabase or fallback
-  const fetchRegistrations = async () => {
+  // Fetch registrations from Supabase
+  const fetchRegistrations = useCallback(async () => {
     setLoading(true)
     try {
       if (isSupabaseConfigured) {
@@ -126,23 +112,37 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
     } finally {
       setLoading(false)
     }
-  }
+  }, [tournaments])
 
   useEffect(() => {
-    fetchRegistrations()
-  }, [tournaments])
+    let isMounted = true
+    Promise.resolve().then(() => {
+      if (isMounted) fetchRegistrations()
+    })
+    return () => {
+      isMounted = false
+    }
+  }, [fetchRegistrations])
 
   // Load player proof evidence when selectedDetail changes
   useEffect(() => {
+    let isMounted = true
+
     if (!selectedDetail) {
-      setProofEvidence(null)
-      return
+      Promise.resolve().then(() => {
+        if (isMounted) {
+          setProofEvidence(null)
+          setProofImageError(false)
+        }
+      })
+      return () => {
+        isMounted = false
+      }
     }
 
-    let isMounted = true
-    setLoadingProof(true)
-
     const loadEvidenceForRegistration = async () => {
+      setLoadingProof(true)
+      setProofImageError(false)
       try {
         if (isSupabaseConfigured) {
           let query = supabase
@@ -170,7 +170,8 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             if (isMounted) {
               setProofEvidence({
                 ...data,
-                signedUrl: signedUrl || 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80',
+                signedUrl,
+                unavailableReason: signedUrl ? null : 'Signed screenshot URL could not be generated from storage.',
               })
               setLoadingProof(false)
               return
@@ -178,18 +179,18 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
           }
         }
 
-        // Local / Mock fallback evidence
         if (isMounted) {
           setProofEvidence({
-            id: `ev-reg-${selectedDetail.id}`,
-            user_id: selectedDetail.userId || `user-${selectedDetail.id}`,
-            game: 'Free Fire',
-            game_uid: selectedDetail.freeFireUid || '5189204120',
-            canonical_ign: selectedDetail.captainName || 'KA¹⁷ Mjᶠᶠ',
-            status: selectedDetail.identityStatus || (selectedDetail.status === 'Approved' ? 'VERIFIED' : 'PENDING'),
-            signedUrl: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80',
-            storage_path: `${selectedDetail.userId || 'demo'}/proof.png`,
-            created_at: selectedDetail.createdAt || new Date().toISOString(),
+            id: null,
+            user_id: selectedDetail.userId || null,
+            game: 'Free Fire India',
+            game_uid: selectedDetail.freeFireUid || '—',
+            canonical_ign: selectedDetail.captainName || '—',
+            status: selectedDetail.identityStatus || 'PENDING',
+            signedUrl: null,
+            storage_path: null,
+            created_at: selectedDetail.createdAt || null,
+            unavailableReason: 'No screenshot proof uploaded in storage for this player.',
           })
           setLoadingProof(false)
         }
@@ -197,18 +198,22 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
         console.warn('[Fetch Evidence Notice]:', err)
         if (isMounted) {
           setProofEvidence({
-            id: `ev-reg-${selectedDetail.id}`,
-            game_uid: selectedDetail.freeFireUid || '5189204120',
-            canonical_ign: selectedDetail.captainName || 'KA¹⁷ Mjᶠᶠ',
-            status: 'PENDING',
-            signedUrl: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=80',
+            id: null,
+            user_id: selectedDetail.userId || null,
+            game_uid: selectedDetail.freeFireUid || '—',
+            canonical_ign: selectedDetail.captainName || '—',
+            status: selectedDetail.identityStatus || 'PENDING',
+            signedUrl: null,
+            unavailableReason: 'Unable to load proof screenshot from storage.',
           })
           setLoadingProof(false)
         }
       }
     }
 
-    loadEvidenceForRegistration()
+    Promise.resolve().then(() => {
+      if (isMounted) loadEvidenceForRegistration()
+    })
 
     return () => {
       isMounted = false
@@ -371,13 +376,13 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
     <div className="space-y-5 font-body antialiased">
 
       {/* 1. QUEUE HEADER & ROSTER EXPORT */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-[#141414] border border-white/10 rounded-none p-4 sm:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-headline text-lg sm:text-xl font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-            <ClipboardList className="w-5 h-5 text-[#FFB900]" />
+            <ClipboardList className="w-5 h-5 text-[#f5c518]" />
             <span>Registration Queue Moderation</span>
           </h2>
-          <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
+          <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
             Review incoming squad registrations, inspect Free Fire profile screenshot evidence, and verify player identity.
           </p>
         </div>
@@ -386,7 +391,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
           <button
             onClick={fetchRegistrations}
             disabled={loading}
-            className="p-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] rounded-none transition-all cursor-pointer disabled:opacity-50 min-h-[36px] min-w-[36px] flex items-center justify-center"
+            className="p-2 bg-[#181818] hover:bg-white/10 border border-white/10 text-[#a3a3a3] hover:text-[#f5c518] rounded-none transition-all cursor-pointer disabled:opacity-50 min-h-[44px] min-w-[44px] flex items-center justify-center"
             title="Sync Queue"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -395,19 +400,17 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
           <button
             onClick={exportCSV}
             disabled={liveRegistrations.length === 0}
-            className="px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#FFB900]/40 text-white rounded-none text-xs font-headline font-bold uppercase transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+            className="min-h-[44px] px-3.5 py-2 bg-[#181818] hover:bg-white/10 border border-white/10 hover:border-[#f5c518]/40 text-white rounded-none text-xs font-headline font-bold uppercase transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
           >
-            <Download className="w-3.5 h-3.5 text-[#FFB900]" />
+            <Download className="w-3.5 h-3.5 text-[#f5c518]" />
             <span>Export CSV</span>
           </button>
         </div>
       </div>
 
-      {alert && <AuthAlert type={alert.type} message={alert.message} />}
-
       {/* 2. FILTER TABS WITH REAL LIVE COUNTS */}
       <div className="space-y-3">
-        <div className="flex items-center gap-2 border-b border-[#27272A] pb-2 overflow-x-auto text-xs font-headline font-bold">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-2 overflow-x-auto text-xs font-headline font-bold">
           {[
             { id: 'ALL', label: 'All Registrations', count: counts.ALL },
             { id: 'PENDING', label: 'Pending Review', count: counts.PENDING },
@@ -417,13 +420,13 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             <button
               key={`q-tab-${tab.id}`}
               onClick={() => setActiveQueueTab(tab.id)}
-              className={`px-3.5 py-2 rounded-none text-xs uppercase transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 ${activeQueueTab === tab.id
-                ? 'bg-[#FFB900] text-[#000000] font-extrabold shadow-sm'
-                : 'text-[#A1A1AA] hover:text-white bg-[#111215] hover:bg-[#18181B] border border-[#27272A]'
+              className={`min-h-[44px] px-3.5 py-2 rounded-none text-xs uppercase transition-all whitespace-nowrap cursor-pointer flex items-center gap-2 ${activeQueueTab === tab.id
+                ? 'bg-[#f5c518] text-[#090909] font-extrabold shadow-sm'
+                : 'text-[#a3a3a3] hover:text-white bg-[#141414] hover:bg-[#181818] border border-white/10'
                 }`}
             >
               <span>{tab.label}</span>
-              <span className={`px-1.5 py-0.2 rounded-none text-[10px] font-mono ${activeQueueTab === tab.id ? 'bg-[#000000]/20 text-[#000000]' : 'bg-[#18181B] text-white'
+              <span className={`px-1.5 py-0.2 rounded-none text-[10px] font-mono ${activeQueueTab === tab.id ? 'bg-[#090909]/20 text-[#090909]' : 'bg-[#181818] text-white'
                 }`}>
                 {tab.count}
               </span>
@@ -432,15 +435,15 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
         </div>
 
         {/* Search & Tournament Selector Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#111215] border border-[#27272A] rounded-none p-3 shadow-xl">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#141414] border border-white/10 rounded-none p-3 shadow-xl">
           <div className="relative">
-            <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#a3a3a3] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search team name, captain, UID, or email..."
-              className="w-full pl-9 pr-3 py-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#FFB900]"
+              className="w-full min-h-[44px] pl-9 pr-3 py-2 bg-[#181818] border border-white/10 rounded-none text-xs text-white placeholder-[#a3a3a3] focus:outline-none focus:border-[#f5c518]"
             />
           </div>
 
@@ -448,7 +451,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             <select
               value={selectedTournamentFilter}
               onChange={(e) => setSelectedTournamentFilter(e.target.value)}
-              className="w-full p-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white focus:outline-none focus:border-[#FFB900] font-headline font-bold cursor-pointer"
+              className="w-full min-h-[44px] p-2 bg-[#181818] border border-white/10 rounded-none text-xs text-white focus:outline-none focus:border-[#f5c518] font-headline font-bold cursor-pointer"
             >
               <option value="ALL">All Tournaments</option>
               {tournaments.map((t) => (
@@ -460,17 +463,17 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
       </div>
 
       {/* 3. REGISTRATIONS TABLE (DESKTOP >= 1024px) */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none overflow-hidden shadow-xl">
+      <div className="bg-[#141414] border border-white/10 rounded-none overflow-hidden shadow-xl">
         {loading ? (
-          <div className="p-12 text-center text-[#A1A1AA] space-y-2">
-            <div className="w-6 h-6 border-2 border-[#FFB900] border-t-transparent rounded-none animate-spin mx-auto"></div>
+          <div className="p-12 text-center text-[#a3a3a3] space-y-2">
+            <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto"></div>
             <span className="text-xs">Synchronizing queue...</span>
           </div>
         ) : filteredRegistrations.length === 0 ? (
-          <div className="p-12 text-center text-[#A1A1AA] font-body space-y-2">
-            <ClipboardList className="w-8 h-8 text-[#A1A1AA] mx-auto opacity-40" />
+          <div className="p-12 text-center text-[#a3a3a3] font-body space-y-2">
+            <ClipboardList className="w-8 h-8 text-[#a3a3a3] mx-auto opacity-40" />
             <p className="text-sm font-bold text-white font-headline uppercase">No Registrations Found</p>
-            <p className="text-xs text-[#A1A1AA]">No squad registrations match the current filter parameters.</p>
+            <p className="text-xs text-[#a3a3a3]">No squad registrations match the current filter parameters.</p>
           </div>
         ) : (
           <>
@@ -478,7 +481,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             <div className="hidden lg:block overflow-x-auto w-full">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#18181B] border-b border-[#27272A] text-[#A1A1AA] text-[10px] font-headline uppercase font-bold tracking-wider">
+                  <tr className="bg-[#181818] border-b border-white/10 text-[#a3a3a3] text-[10px] font-headline uppercase font-bold tracking-wider">
                     <th className="py-3 px-4">Ref ID</th>
                     <th className="py-3 px-4">Tournament</th>
                     <th className="py-3 px-4">Player / IGN</th>
@@ -488,30 +491,30 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                     <th className="py-3 px-4 text-right pr-4">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#27272A]">
+                <tbody className="divide-y divide-white/10">
                   {filteredRegistrations.map((r) => {
                     const isPending = r.status === 'Pending' || (!r.isFreeTournament && r.paymentStatus === 'Pending')
                     const isApproved = r.status === 'Approved' || r.status === 'Confirmed'
 
                     return (
-                      <tr key={`q-row-${r.id}`} className="hover:bg-[#18181B]/80 transition-colors">
-                        <td className="py-3 px-4 font-mono font-bold text-[#FFB900]">{r.referenceId}</td>
+                      <tr key={`q-row-${r.id}`} className="hover:bg-[#181818]/80 transition-colors">
+                        <td className="py-3 px-4 font-mono font-bold text-[#f5c518]">{r.referenceId}</td>
                         <td className="py-3 px-4 font-headline font-bold text-white max-w-[200px] truncate" title={r.tournamentTitle}>
                           {r.tournamentTitle}
                         </td>
                         <td className="py-3 px-4 font-headline font-bold text-white">
                           <div className="flex flex-col">
                             <span>{r.captainName}</span>
-                            <span className="text-[10px] text-[#A1A1AA] font-normal">{r.teamName}</span>
+                            <span className="text-[10px] text-[#a3a3a3] font-normal">{r.teamName}</span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono text-[#FFB900] font-bold">{r.freeFireUid}</td>
+                        <td className="py-3 px-4 font-mono text-[#f5c518] font-bold">{r.freeFireUid}</td>
                         <td className="py-3 px-4">
                           <span className={`px-2 py-0.5 rounded-none text-[9px] font-mono font-bold uppercase border inline-flex items-center gap-1 ${r.identityStatus === 'VERIFIED'
-                            ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/40'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40'
                             : r.identityStatus === 'REJECTED'
                               ? 'bg-red-950/40 text-red-400 border-red-800'
-                              : 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/40'
+                              : 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/40'
                             }`}>
                             <Shield className="w-2.5 h-2.5" />
                             {r.identityStatus === 'VERIFIED' ? 'VERIFIED' : r.identityStatus === 'REJECTED' ? 'REJECTED' : 'RECORDED'}
@@ -519,9 +522,9 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                         </td>
                         <td className="py-3 px-4">
                           <span className={`px-2.5 py-0.5 rounded-none text-[9px] font-headline font-bold uppercase border ${isApproved
-                            ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/40'
+                            ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40'
                             : isPending
-                              ? 'bg-[#FF8C00]/10 text-[#FF8C00] border-[#FF8C00]/40'
+                              ? 'bg-[#f29a38]/10 text-[#f29a38] border-[#f29a38]/40'
                               : 'bg-red-950/40 text-red-400 border-red-800'
                             }`}>
                             {r.status}
@@ -531,7 +534,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               onClick={() => setSelectedDetail(r)}
-                              className="px-3 py-1 bg-[#18181B] hover:bg-[#27272A] text-[#FFB900] border border-[#27272A] hover:border-[#FFB900]/40 rounded-none text-[10px] font-headline font-bold uppercase transition-colors cursor-pointer flex items-center gap-1"
+                              className="px-3 py-1 bg-[#181818] hover:bg-white/10 text-[#f5c518] border border-white/10 hover:border-[#f5c518]/40 rounded-none text-[10px] font-headline font-bold uppercase transition-colors cursor-pointer flex items-center gap-1"
                               title="Inspect Registration Details & Identity Proof"
                             >
                               <Eye className="w-3 h-3" />
@@ -547,7 +550,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             </div>
 
             {/* Mobile Stacked Cards (< 1024px) */}
-            <div className="lg:hidden divide-y divide-[#27272A]">
+            <div className="lg:hidden divide-y divide-white/10">
               {filteredRegistrations.map((r) => {
                 const isPending = r.status === 'Pending' || (!r.isFreeTournament && r.paymentStatus === 'Pending')
                 const isApproved = r.status === 'Approved' || r.status === 'Confirmed'
@@ -555,20 +558,20 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                 return (
                   <div key={`m-q-${r.id}`} className="p-4 space-y-2 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-mono text-[#FFB900] font-bold">{r.referenceId}</span>
+                      <span className="font-mono text-[#f5c518] font-bold">{r.referenceId}</span>
                       <div className="flex items-center gap-1.5">
                         <span className={`px-2 py-0.5 rounded-none text-[9px] font-mono font-bold uppercase border ${r.identityStatus === 'VERIFIED'
-                          ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/40'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40'
                           : r.identityStatus === 'REJECTED'
                             ? 'bg-red-950 text-red-400 border-red-800'
-                            : 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/40'
+                            : 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/40'
                           }`}>
                           ID: {r.identityStatus === 'VERIFIED' ? 'VERIFIED' : r.identityStatus === 'REJECTED' ? 'REJECTED' : 'RECORDED'}
                         </span>
                         <span className={`px-2 py-0.5 rounded-none text-[9px] font-headline font-bold uppercase border ${isApproved
-                          ? 'bg-[#10b981]/10 text-[#10b981] border-[#10b981]/40'
+                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40'
                           : isPending
-                            ? 'bg-[#FF8C00]/10 text-[#FF8C00] border-[#FF8C00]/40'
+                            ? 'bg-[#f29a38]/10 text-[#f29a38] border-[#f29a38]/40'
                             : 'bg-red-950 text-red-400 border-red-800'
                           }`}>
                           {r.status}
@@ -578,18 +581,18 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
 
                     <div>
                       <h4 className="font-headline font-bold text-white text-sm">{r.captainName}</h4>
-                      <p className="text-[10px] text-[#A1A1AA]">{r.tournamentTitle} &bull; {r.teamName}</p>
+                      <p className="text-[10px] text-[#a3a3a3]">{r.tournamentTitle} &bull; {r.teamName}</p>
                     </div>
 
-                    <div className="bg-[#18181B] p-2.5 rounded-none border border-[#27272A] space-y-1 font-body text-[11px]">
-                      <p>Free Fire UID: <span className="text-[#FFB900] font-mono font-bold">{r.freeFireUid}</span></p>
-                      <p>WhatsApp: <span className="text-[#10b981] font-mono">{r.whatsappNumber}</span></p>
+                    <div className="bg-[#181818] p-2.5 rounded-none border border-white/10 space-y-1 font-body text-[11px]">
+                      <p>Free Fire UID: <span className="text-[#f5c518] font-mono font-bold">{r.freeFireUid}</span></p>
+                      <p>WhatsApp: <span className="text-emerald-400 font-mono">{r.whatsappNumber}</span></p>
                     </div>
 
                     <div className="flex items-center gap-2 pt-1">
                       <button
                         onClick={() => setSelectedDetail(r)}
-                        className="flex-1 py-1.5 bg-[#FFB900]/10 hover:bg-[#FFB900]/20 text-[#FFB900] border border-[#FFB900]/40 rounded-none font-headline font-bold uppercase text-[10px] cursor-pointer flex items-center justify-center gap-1"
+                        className="flex-1 py-1.5 bg-[#f5c518]/10 hover:bg-[#f5c518]/20 text-[#f5c518] border border-[#f5c518]/40 rounded-none font-headline font-bold uppercase text-[10px] cursor-pointer flex items-center justify-center gap-1"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         <span>Inspect Proof & Details</span>
@@ -612,13 +615,13 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
           onClick={() => setSelectedDetail(null)}
         >
           <div
-            className="w-full max-w-md bg-[#111215] border-l border-[#27272A] h-full p-4 sm:p-5 overflow-y-auto shadow-2xl space-y-3"
+            className="w-full max-w-md bg-[#141414] border-l border-white/10 h-full p-4 sm:p-5 overflow-y-auto shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             {/* DRAWER HEADER */}
-            <div className="flex items-start justify-between border-b border-[#27272A] pb-2">
+            <div className="flex items-start justify-between border-b border-white/10 pb-2">
               <div>
-                <span className="font-mono text-xs font-bold text-[#FFB900] block">
+                <span className="font-mono text-xs font-bold text-[#f5c518] block">
                   {selectedDetail.referenceId}
                 </span>
                 <h3 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase mt-0.5">
@@ -627,7 +630,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
               </div>
               <button
                 onClick={() => setSelectedDetail(null)}
-                className="p-1.5 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-none bg-[#181818] border border-white/10 text-[#a3a3a3] hover:text-white cursor-pointer"
                 title="Close Drawer"
               >
                 <X className="w-4 h-4" />
@@ -635,53 +638,53 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             </div>
 
             {/* SECTION: PLAYER DETAILS (COMPACT LABEL/VALUE LAYOUT) */}
-            <div className="p-3 bg-[#18181B] rounded-none border border-[#27272A] space-y-1.5 text-xs font-body">
+            <div className="p-3 bg-[#181818] rounded-none border border-white/10 space-y-1.5 text-xs font-body">
               <div className="flex justify-between items-center py-0.5">
-                <span className="text-[#A1A1AA]">Tournament</span>
+                <span className="text-[#a3a3a3]">Tournament</span>
                 <span className="font-bold text-white font-headline text-right truncate max-w-[200px]" title={selectedDetail.tournamentTitle}>
                   {selectedDetail.tournamentTitle}
                 </span>
               </div>
-              <div className="flex justify-between items-center py-0.5 border-t border-[#27272A]/60 pt-1">
-                <span className="text-[#A1A1AA]">IGN / Display Name</span>
+              <div className="flex justify-between items-center py-0.5 border-t border-white/10 pt-1">
+                <span className="text-[#a3a3a3]">IGN / Display Name</span>
                 <span className="font-bold text-white">{selectedDetail.captainName}</span>
               </div>
-              <div className="flex justify-between items-center py-0.5 border-t border-[#27272A]/60 pt-1">
-                <span className="text-[#A1A1AA]">Free Fire UID</span>
+              <div className="flex justify-between items-center py-0.5 border-t border-white/10 pt-1">
+                <span className="text-[#a3a3a3]">Free Fire UID</span>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono font-bold text-[#FFB900]">{selectedDetail.freeFireUid}</span>
+                  <span className="font-mono font-bold text-[#f5c518]">{selectedDetail.freeFireUid}</span>
                   <button
                     onClick={() => handleCopyUid(selectedDetail.freeFireUid)}
-                    className="p-0.5 text-[#A1A1AA] hover:text-[#FFB900] cursor-pointer"
+                    className="p-0.5 text-[#a3a3a3] hover:text-[#f5c518] cursor-pointer"
                     title="Copy UID"
                   >
-                    {copiedUid ? <Check className="w-3 h-3 text-[#10b981]" /> : <Copy className="w-3 h-3" />}
+                    {copiedUid ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   </button>
                 </div>
               </div>
-              <div className="flex justify-between items-center py-0.5 border-t border-[#27272A]/60 pt-1">
-                <span className="text-[#A1A1AA]">Full Name</span>
+              <div className="flex justify-between items-center py-0.5 border-t border-white/10 pt-1">
+                <span className="text-[#a3a3a3]">Full Name</span>
                 <span className="text-white font-medium">{selectedDetail.fullName || selectedDetail.teamName}</span>
               </div>
-              <div className="flex justify-between items-center py-0.5 border-t border-[#27272A]/60 pt-1">
-                <span className="text-[#A1A1AA]">Email</span>
-                <span className="text-[#A1A1AA] font-mono">{selectedDetail.email || 'N/A'}</span>
+              <div className="flex justify-between items-center py-0.5 border-t border-white/10 pt-1">
+                <span className="text-[#a3a3a3]">Email</span>
+                <span className="text-[#a3a3a3] font-mono">{selectedDetail.email || 'N/A'}</span>
               </div>
-              <div className="flex justify-between items-center py-0.5 border-t border-[#27272A]/60 pt-1">
-                <span className="text-[#A1A1AA]">WhatsApp</span>
-                <span className="font-mono text-[#10b981] font-bold">{selectedDetail.whatsappNumber}</span>
+              <div className="flex justify-between items-center py-0.5 border-t border-white/10 pt-1">
+                <span className="text-[#a3a3a3]">WhatsApp</span>
+                <span className="font-mono text-emerald-400 font-bold">{selectedDetail.whatsappNumber}</span>
               </div>
 
               {/* Optional Teammates inside compact card */}
               {selectedDetail.teammateUids && selectedDetail.teammateUids.length > 0 && (
-                <div className="border-t border-[#27272A] pt-1.5 mt-1 space-y-1">
-                  <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase block">
+                <div className="border-t border-white/10 pt-1.5 mt-1 space-y-1">
+                  <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase block">
                     Squad Roster UIDs
                   </span>
                   <div className="grid grid-cols-2 gap-1 font-mono text-[11px]">
                     {selectedDetail.teammateUids.map((uid, idx) => (
-                      <div key={`tm-uid-${idx}`} className="p-1 bg-[#111215] rounded-none border border-[#27272A] text-[#FFB900] truncate">
-                        <span className="text-[#A1A1AA] text-[9px] mr-1">P{idx + 2}:</span>
+                      <div key={`tm-uid-${idx}`} className="p-1 bg-[#141414] rounded-none border border-white/10 text-[#f5c518] truncate">
+                        <span className="text-[#a3a3a3] text-[9px] mr-1">P{idx + 2}:</span>
                         {uid}
                       </div>
                     ))}
@@ -691,19 +694,19 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             </div>
 
             {/* SECTION: IDENTITY VERIFICATION (STREAMLINED MANUAL WORKFLOW) */}
-            <div className="p-3 bg-[#18181B] rounded-none border border-[#27272A] space-y-2">
+            <div className="p-3 bg-[#181818] rounded-none border border-white/10 space-y-2">
 
               {/* Header & Status */}
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-headline font-bold text-white uppercase flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#FFB900]" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#f5c518]" />
                   <span>Identity Verification</span>
                 </span>
                 <span className={`px-2 py-0.5 rounded-none text-[9px] font-mono font-bold uppercase border ${(proofEvidence?.status || selectedDetail.identityStatus) === 'VERIFIED'
-                  ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
                   : (proofEvidence?.status || selectedDetail.identityStatus) === 'REJECTED'
                     ? 'bg-red-950/50 text-red-400 border-red-800'
-                    : 'bg-[#FF8C00]/15 text-[#FF8C00] border-[#FF8C00]/40'
+                    : 'bg-[#f29a38]/15 text-[#f29a38] border-[#f29a38]/40'
                   }`}>
                   Status: {proofEvidence?.status || selectedDetail.identityStatus || 'PENDING'}
                 </span>
@@ -711,37 +714,50 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
 
               {/* Identity Proof Credentials */}
               <div className="space-y-1">
-                <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase block">
+                <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase block">
                   Identity Proof
                 </span>
                 <div className="grid grid-cols-2 gap-1.5 text-xs font-mono">
-                  <div className="p-1.5 bg-[#111215] rounded-none border border-[#27272A]">
-                    <span className="text-[9px] text-[#A1A1AA] uppercase block">Registered UID</span>
-                    <span className="text-[#FFB900] font-bold truncate block">{selectedDetail.freeFireUid}</span>
+                  <div className="p-1.5 bg-[#141414] rounded-none border border-white/10">
+                    <span className="text-[9px] text-[#a3a3a3] uppercase block">Registered UID</span>
+                    <span className="text-[#f5c518] font-bold truncate block">{selectedDetail.freeFireUid}</span>
                   </div>
-                  <div className="p-1.5 bg-[#111215] rounded-none border border-[#27272A]">
-                    <span className="text-[9px] text-[#A1A1AA] uppercase block">Registered IGN</span>
+                  <div className="p-1.5 bg-[#141414] rounded-none border border-white/10">
+                    <span className="text-[9px] text-[#a3a3a3] uppercase block">Registered IGN</span>
                     <span className="text-white font-bold truncate block">{selectedDetail.captainName}</span>
                   </div>
                 </div>
               </div>
 
               {/* Profile Screenshot Preview Image */}
-              {proofEvidence?.signedUrl && (
+              {proofEvidence?.signedUrl && !proofImageError ? (
                 <div
                   onClick={() => setIsScreenshotModalOpen(true)}
-                  className="relative h-24 sm:h-28 rounded-none overflow-hidden border border-[#27272A] hover:border-[#FFB900]/60 transition-colors cursor-pointer group bg-[#000000]"
+                  className="relative h-24 sm:h-28 rounded-none overflow-hidden border border-white/10 hover:border-[#f5c518]/60 transition-colors cursor-pointer group bg-[#090909]"
                 >
                   <img
                     src={proofEvidence.signedUrl}
                     alt="Profile Screenshot Preview"
+                    onError={() => setProofImageError(true)}
                     className="w-full h-full object-cover opacity-85 group-hover:opacity-100 group-hover:scale-105 transition-all duration-200"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent flex items-end p-2">
                     <span className="text-[10px] text-white font-mono font-bold flex items-center gap-1">
-                      <ZoomIn className="w-3 h-3 text-[#FFB900]" />
+                      <ZoomIn className="w-3 h-3 text-[#f5c518]" />
                       Click to Inspect Screenshot
                     </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3.5 rounded-none border border-dashed border-white/15 bg-[#090909] flex items-center gap-3 text-left">
+                  <AlertCircle className="w-4 h-4 text-[#f29a38] shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-white uppercase tracking-wide">
+                      Proof Screenshot Unavailable
+                    </p>
+                    <p className="text-[10px] text-[#a3a3a3] font-body truncate">
+                      {proofEvidence?.unavailableReason || 'No storage proof found for this player.'}
+                    </p>
                   </div>
                 </div>
               )}
@@ -749,25 +765,25 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
               {/* Action: View Profile Screenshot */}
               <button
                 onClick={() => setIsScreenshotModalOpen(true)}
-                className="w-full py-1.5 bg-[#111215] hover:bg-[#27272A] text-[#FFB900] border border-[#FFB900]/40 rounded-none text-xs font-headline font-bold uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-[44px] py-2 bg-[#141414] hover:bg-white/10 text-[#f5c518] border border-[#f5c518]/40 rounded-none text-xs font-headline font-bold uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>View Profile Screenshot</span>
               </button>
 
               {/* Verification Actions (Single authoritative location) */}
-              <div className="flex items-center gap-2 pt-1 border-t border-[#27272A]/60">
+              <div className="flex items-center gap-2 pt-1 border-t border-white/10">
                 {(proofEvidence?.status || selectedDetail.identityStatus) !== 'VERIFIED' ? (
                   <button
                     onClick={handleVerifyIdentity}
                     disabled={isSubmittingReview}
-                    className="flex-1 py-2 bg-[#10b981] hover:bg-[#10b981]/90 text-slate-950 rounded-none text-xs font-headline font-extrabold uppercase transition-all  flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="flex-1 min-h-[44px] py-2 bg-emerald-500 hover:bg-emerald-500/90 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{isSubmittingReview ? 'Verifying...' : '✓ Verify Identity'}</span>
                   </button>
                 ) : (
-                  <div className="flex-1 py-2 bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/40 rounded-none text-xs font-headline font-bold uppercase text-center flex items-center justify-center gap-1.5">
+                  <div className="flex-1 min-h-[44px] py-2 bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 rounded-none text-xs font-headline font-bold uppercase text-center flex items-center justify-center gap-1.5">
                     <CheckCircle2 className="w-4 h-4" />
                     <span>✓ Verified</span>
                   </div>
@@ -788,18 +804,18 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
 
             {/* PAID TOURNAMENTS ONLY: PAYMENT STATUS (Completely omitted for free tournaments) */}
             {!isFreeTournament && (
-              <div className="p-2.5 bg-[#18181B] rounded-none border border-[#27272A] space-y-1 text-xs font-body">
+              <div className="p-2.5 bg-[#181818] rounded-none border border-white/10 space-y-1 text-xs font-body">
                 <div className="flex justify-between items-center">
-                  <span className="text-[#A1A1AA]">Entry Fee</span>
+                  <span className="text-[#a3a3a3]">Entry Fee</span>
                   <span className="text-white font-mono font-bold">{selectedDetail.entryFee}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-[#A1A1AA]">Payment Status</span>
+                  <span className="text-[#a3a3a3]">Payment Status</span>
                   <span className={`font-mono font-bold uppercase ${selectedDetail.paymentStatus === 'Paid' || selectedDetail.paymentStatus === 'VERIFIED'
-                    ? 'text-[#10b981]'
+                    ? 'text-emerald-400'
                     : selectedDetail.paymentStatus === 'Rejected'
                       ? 'text-red-400'
-                      : 'text-[#FF8C00]'
+                      : 'text-[#f29a38]'
                     }`}>
                     {selectedDetail.paymentStatus || 'PENDING'}
                   </span>
@@ -811,7 +827,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
             <div className="pt-1">
               <button
                 onClick={() => setSelectedDetail(null)}
-                className="w-full py-2 text-xs font-headline font-bold bg-[#18181B] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none uppercase cursor-pointer transition-colors"
+                className="w-full py-2 text-xs font-headline font-bold bg-[#181818] hover:bg-white/10 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none uppercase cursor-pointer transition-colors"
               >
                 Close Drawer
               </button>
@@ -829,74 +845,81 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
           onClick={() => setIsScreenshotModalOpen(false)}
         >
           <div
-            className="bg-[#111215] border border-[#27272A] rounded-none max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+            className="bg-[#141414] border border-white/10 rounded-none max-w-3xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Top Bar */}
-            <div className="p-3.5 bg-[#18181B] border-b border-[#27272A] flex items-center justify-between">
+            <div className="p-3.5 bg-[#181818] border-b border-white/10 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FileImage className="w-5 h-5 text-[#FFB900]" />
+                <FileImage className="w-5 h-5 text-[#f5c518]" />
                 <div>
                   <h3 className="font-headline font-extrabold text-sm sm:text-base text-white uppercase">
                     Free Fire Profile Screenshot Proof
                   </h3>
-                  <span className="text-[10px] text-[#A1A1AA] font-mono">
+                  <span className="text-[10px] text-[#a3a3a3] font-mono">
                     Player: <strong className="text-white">{selectedDetail.captainName}</strong> &bull; Ref: {selectedDetail.referenceId}
                   </span>
                 </div>
               </div>
               <button
                 onClick={() => setIsScreenshotModalOpen(false)}
-                className="p-1.5 rounded-none bg-[#111215] border border-[#27272A] text-[#A1A1AA] hover:text-white cursor-pointer"
+                className="p-1.5 rounded-none bg-[#141414] border border-white/10 text-[#a3a3a3] hover:text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Comparison Bar */}
-            <div className="p-2.5 bg-[#000000] border-b border-[#27272A] grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
-              <div className="flex items-center justify-between p-2 bg-[#111215] rounded-none border border-[#27272A]">
-                <span className="text-[#A1A1AA]">Submitted Free Fire UID:</span>
-                <span className="text-[#FFB900] font-bold text-sm">{selectedDetail.freeFireUid}</span>
+            <div className="p-2.5 bg-[#090909] border-b border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono">
+              <div className="flex items-center justify-between p-2 bg-[#141414] rounded-none border border-white/10">
+                <span className="text-[#a3a3a3]">Submitted Free Fire UID:</span>
+                <span className="text-[#f5c518] font-bold text-sm">{selectedDetail.freeFireUid}</span>
               </div>
-              <div className="flex items-center justify-between p-2 bg-[#111215] rounded-none border border-[#27272A]">
-                <span className="text-[#A1A1AA]">Submitted IGN:</span>
+              <div className="flex items-center justify-between p-2 bg-[#141414] rounded-none border border-white/10">
+                <span className="text-[#a3a3a3]">Submitted IGN:</span>
                 <span className="text-white font-bold text-sm">{selectedDetail.captainName}</span>
               </div>
             </div>
 
             {/* Image Preview Canvas */}
-            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-[#000000] min-h-[260px]">
+            <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-[#090909] min-h-[260px]">
               {loadingProof ? (
-                <div className="p-8 text-center text-[#A1A1AA] space-y-2">
-                  <div className="w-6 h-6 border-2 border-[#FFB900] border-t-transparent rounded-none animate-spin mx-auto"></div>
+                <div className="p-8 text-center text-[#a3a3a3] space-y-2">
+                  <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto"></div>
                   <p className="text-xs">Generating secure signed preview URL...</p>
                 </div>
-              ) : proofEvidence?.signedUrl ? (
+              ) : proofEvidence?.signedUrl && !proofImageError ? (
                 <img
                   src={proofEvidence.signedUrl}
                   alt="Free Fire Profile Proof Screenshot"
-                  className="max-h-[55vh] w-auto max-w-full object-contain rounded-none border border-[#27272A] shadow-xl"
+                  onError={() => setProofImageError(true)}
+                  className="max-h-[55vh] w-auto max-w-full object-contain rounded-none border border-white/10 shadow-xl"
                 />
               ) : (
-                <div className="p-8 text-center text-[#A1A1AA]">
-                  <AlertCircle className="w-8 h-8 text-[#FF8C00] mx-auto mb-2" />
-                  <p className="text-xs font-bold text-white">No Screenshot File Available</p>
-                  <p className="text-[10px] text-[#A1A1AA]">No storage object found for this registration.</p>
+                <div className="p-8 text-center text-[#a3a3a3] max-w-sm border border-dashed border-white/15 bg-[#141414] rounded-none">
+                  <AlertCircle className="w-8 h-8 text-[#f29a38] mx-auto mb-2" />
+                  <p className="text-xs font-bold text-white uppercase tracking-wide">
+                    {proofImageError ? 'Screenshot Failed to Load' : 'No Screenshot File Available'}
+                  </p>
+                  <p className="text-[11px] text-[#a3a3a3] mt-1">
+                    {proofImageError
+                      ? 'The signed storage URL could not be rendered.'
+                      : proofEvidence?.unavailableReason || 'No storage object found for this registration.'}
+                  </p>
                 </div>
               )}
             </div>
 
             {/* Modal Bottom Actions */}
-            <div className="p-3 bg-[#18181B] border-t border-[#27272A] flex flex-col sm:flex-row items-center justify-between gap-3">
-              <span className="text-[11px] text-[#A1A1AA] font-body">
+            <div className="p-3 bg-[#181818] border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <span className="text-[11px] text-[#a3a3a3] font-body">
                 Verify that <strong>UID</strong> and <strong>IGN</strong> match the profile header shown above.
               </span>
 
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => setIsScreenshotModalOpen(false)}
-                  className="flex-1 sm:flex-initial px-4 py-1.5 bg-[#111215] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase cursor-pointer"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 bg-[#141414] hover:bg-white/10 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase cursor-pointer"
                 >
                   Close
                 </button>
@@ -915,7 +938,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                     handleVerifyIdentity()
                   }}
                   disabled={isSubmittingReview || (proofEvidence?.status || selectedDetail.identityStatus) === 'VERIFIED'}
-                  className="flex-1 sm:flex-initial px-5 py-1.5 bg-[#10b981] hover:bg-[#10b981]/90 text-slate-950 rounded-none text-xs font-headline font-extrabold uppercase  cursor-pointer disabled:opacity-50"
+                  className="flex-1 sm:flex-initial px-5 py-1.5 bg-emerald-500 hover:bg-emerald-500/90 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase  cursor-pointer disabled:opacity-50"
                 >
                   {isSubmittingReview ? 'Verifying...' : '✓ Verify Identity'}
                 </button>
@@ -930,7 +953,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
       {/* ======================================================================= */}
       {rejectTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 max-w-md w-full space-y-3.5 shadow-2xl">
+          <div className="bg-[#141414] border border-white/10 rounded-none p-5 max-w-md w-full space-y-3.5 shadow-2xl">
             <div className="flex items-center gap-3 text-red-400">
               <div className="w-9 h-9 rounded-none bg-red-950/60 border border-red-500/30 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5 text-red-400" />
@@ -939,17 +962,17 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                 <h3 className="font-headline font-extrabold text-sm uppercase text-white">
                   Reject Registration & Identity Proof
                 </h3>
-                <p className="text-xs text-[#A1A1AA] font-body">This will reject the slot and log the verification audit reason.</p>
+                <p className="text-xs text-[#a3a3a3] font-body">This will reject the slot and log the verification audit reason.</p>
               </div>
             </div>
 
-            <p className="text-xs text-[#A1A1AA] font-body">
-              Rejecting registration for player <strong className="text-white">{rejectTarget.captainName}</strong> ({rejectTarget.teamName}) &bull; Ref: <span className="font-mono text-[#FFB900]">{rejectTarget.referenceId}</span>.
+            <p className="text-xs text-[#a3a3a3] font-body">
+              Rejecting registration for player <strong className="text-white">{rejectTarget.captainName}</strong> ({rejectTarget.teamName}) &bull; Ref: <span className="font-mono text-[#f5c518]">{rejectTarget.referenceId}</span>.
             </p>
 
             {/* Standard Quick Reasons */}
             <div className="space-y-1">
-              <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase block">
+              <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase block">
                 Select Standard Rejection Reason:
               </span>
               <div className="space-y-1">
@@ -959,7 +982,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                     onClick={() => setRejectionReason(r)}
                     className={`w-full text-left p-2 rounded-none text-xs font-body transition-colors border ${rejectionReason === r
                       ? 'bg-red-950/40 text-white border-red-500'
-                      : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border-[#27272A]'
+                      : 'bg-[#181818] text-[#a3a3a3] hover:text-white border-white/10'
                       }`}
                   >
                     {r}
@@ -970,7 +993,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
 
             {/* Custom Reason Input */}
             <div className="space-y-1">
-              <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase block">
+              <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase block">
                 Custom Feedback / Audit Notes:
               </span>
               <textarea
@@ -978,7 +1001,7 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                 onChange={(e) => setRejectionReason(e.target.value)}
                 placeholder="Enter specific rejection reason for the player..."
                 rows={2}
-                className="w-full p-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white placeholder-[#A1A1AA] focus:outline-none focus:border-red-500 font-body"
+                className="w-full p-2 bg-[#181818] border border-white/10 rounded-none text-xs text-white placeholder-[#a3a3a3] focus:outline-none focus:border-red-500 font-body"
               />
             </div>
 
@@ -988,14 +1011,14 @@ export default function RegistrationQueueView({ tournaments = [], updateRegistra
                   setRejectTarget(null)
                   setRejectionReason('')
                 }}
-                className="flex-1 py-2 bg-[#18181B] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-2 bg-[#181818] hover:bg-white/10 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={() => handleConfirmRejection(rejectionReason)}
                 disabled={isSubmittingReview || !rejectionReason.trim()}
-                className="flex-1 py-2 bg-red-600 hover:bg-red-500 text-white rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer shadow-lg shadow-red-600/30 disabled:opacity-50"
+                className="flex-1 min-h-[44px] py-2 bg-red-600 hover:bg-red-500 text-white rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer shadow-lg shadow-red-600/30 disabled:opacity-50"
               >
                 {isSubmittingReview ? 'Rejecting...' : 'Confirm Rejection'}
               </button>

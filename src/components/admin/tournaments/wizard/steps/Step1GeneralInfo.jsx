@@ -1,4 +1,3 @@
-import React from 'react'
 import {
   Trophy,
   Gamepad2,
@@ -8,7 +7,6 @@ import {
   CheckCircle2,
   ShieldCheck,
   Globe,
-  Radio,
   BarChart3,
   Info,
   Lock,
@@ -74,14 +72,14 @@ export default function Step1GeneralInfo({
   return (
     <div className="space-y-6 sm:space-y-8 select-none">
       {/* 1. SECTION INTRODUCTION */}
-      <div className="border-b border-[#27272A] pb-4 sm:pb-5">
+      <div className="border-b border-white/10 pb-4 sm:pb-5">
         <div className="flex items-center gap-2 mb-1">
-          <span className="w-2 h-2 rounded-none bg-[#FFB900]" />
+          <span className="w-2 h-2 rounded-none bg-[#f5c518]" />
           <h1 className="font-headline text-xl sm:text-2xl md:text-3xl font-bold text-white tracking-tight">
             01. GENERAL
           </h1>
         </div>
-        <p className="text-xs sm:text-sm text-[#A1A1AA] font-body">
+        <p className="text-xs sm:text-sm text-[#a3a3a3] font-body">
           Set up the tournament identity, title, competitive platform, and roster squad format.
         </p>
       </div>
@@ -91,15 +89,15 @@ export default function Step1GeneralInfo({
         {/* Left Column (8 cols) */}
         <div className="lg:col-span-8 space-y-6">
           {/* CARD 1: TOURNAMENT IDENTITY */}
-          <div className="bg-[#111215] rounded-none border border-[#27272A] p-5 sm:p-6 space-y-5 shadow-lg">
-            <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
-              <div className="flex items-center gap-2 text-[#FFB900]">
+          <div className="bg-[#141414] rounded-none border border-white/10 p-5 sm:p-6 space-y-5 shadow-lg">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 text-[#f5c518]">
                 <Trophy className="w-4 h-4" />
                 <h2 className="font-headline text-xs font-bold tracking-widest uppercase text-white">
                   Tournament Identity
                 </h2>
               </div>
-              <span className="text-[10px] font-mono text-[#FFB900] px-2 py-0.5 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/20 uppercase">
+              <span className="text-[10px] font-mono text-[#f5c518] px-2 py-0.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/20 uppercase">
                 MANDATORY STEP
               </span>
             </div>
@@ -112,9 +110,9 @@ export default function Step1GeneralInfo({
                   className="font-headline font-bold tracking-wider text-[#FFFFFF] uppercase flex items-center gap-1"
                 >
                   <span>Tournament Name</span>
-                  <span className="text-[#FFB900]">*</span>
+                  <span className="text-[#f5c518]">*</span>
                 </label>
-                <span className="font-mono text-[11px] text-[#A1A1AA]">
+                <span className="font-mono text-[11px] text-[#a3a3a3]">
                   {(form.title || '').length} / 70 characters
                 </span>
               </div>
@@ -127,12 +125,12 @@ export default function Step1GeneralInfo({
                   onChange={handleTitleChange}
                   maxLength={70}
                   placeholder="e.g. Free Fire India Scrim Series: Bermuda Blitz #24"
-                  className={`w-full h-11 bg-[#18181B] border rounded-none px-4 pr-10 text-white font-body text-sm placeholder:text-[#A1A1AA]/60 focus:outline-none transition-colors ${formErrors.title
+                  className={`w-full h-11 bg-[#181818] border rounded-none px-4 pr-10 text-white font-body text-sm placeholder:text-[#a3a3a3]/60 focus:outline-none transition-colors ${formErrors.title
                     ? 'border-[#ef4444] focus:border-[#ef4444]'
-                    : 'border-[#27272A] focus:border-[#FFB900]'
+                    : 'border-white/10 focus:border-[#f5c518]'
                     }`}
                 />
-                <div className="absolute right-3.5 top-3.5 text-[#A1A1AA] pointer-events-none">
+                <div className="absolute right-3.5 top-3.5 text-[#a3a3a3] pointer-events-none">
                   <Edit3 className="w-4 h-4 shrink-0" />
                 </div>
               </div>
@@ -143,7 +141,7 @@ export default function Step1GeneralInfo({
                   <span>{formErrors.title}</span>
                 </p>
               ) : (
-                <p className="text-xs text-[#A1A1AA] font-body leading-relaxed">
+                <p className="text-xs text-[#a3a3a3] font-body leading-relaxed">
                   This title will be broadcasted on leaderboards, lobby invites, and player receipts.
                 </p>
               )}
@@ -155,9 +153,9 @@ export default function Step1GeneralInfo({
                 Competitive Game & Platform
               </label>
 
-              <div className="p-3.5 sm:p-4 rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-between gap-3">
+              <div className="p-3.5 sm:p-4 rounded-none bg-[#181818] border border-white/10 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-center text-[#FFB900] font-headline font-black text-sm shrink-0">
+                  <div className="w-11 h-11 rounded-none bg-[#181818] border border-white/10 flex items-center justify-center text-[#f5c518] font-headline font-black text-sm shrink-0">
                     FF
                   </div>
                   <div className="min-w-0">
@@ -165,18 +163,18 @@ export default function Step1GeneralInfo({
                       <span className="font-headline font-bold text-white text-sm tracking-wide">
                         FREE FIRE INDIA
                       </span>
-                      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30">
+                      <span className="px-2 py-0.5 rounded-none text-[10px] font-mono font-bold bg-[#f5c518]/10 text-[#f5c518] border border-[#f5c518]/30">
                         OFFICIAL
                       </span>
                     </div>
-                    <span className="text-xs text-[#A1A1AA] flex items-center gap-1.5 mt-0.5 truncate">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+                    <span className="text-xs text-[#a3a3a3] flex items-center gap-1.5 mt-0.5 truncate">
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                       <span className="truncate">Garena Verified Arbiter Protocol Integrated</span>
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-none bg-[#111215] border border-[#27272A] text-[#A1A1AA] text-xs font-mono shrink-0">
+                <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-none bg-[#141414] border border-white/10 text-[#a3a3a3] text-xs font-mono shrink-0">
                   <Lock className="w-3 h-3" />
                   <span className="hidden sm:inline">LOCKED TO CLIENT</span>
                 </div>
@@ -185,18 +183,18 @@ export default function Step1GeneralInfo({
           </div>
 
           {/* CARD 2: MATCH MODE SELECTOR */}
-          <div className="bg-[#111215] rounded-none border border-[#27272A] p-5 sm:p-6 space-y-4 shadow-lg">
-            <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
-              <div className="flex items-center gap-2 text-[#FFB900]">
+          <div className="bg-[#141414] rounded-none border border-white/10 p-5 sm:p-6 space-y-4 shadow-lg">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 text-[#f5c518]">
                 <Gamepad2 className="w-4 h-4" />
                 <h2 className="font-headline text-xs font-bold tracking-widest uppercase text-white">
                   Match Mode
                 </h2>
               </div>
-              <span className="text-[10px] font-mono text-[#A1A1AA]">LOBBY ROSTER MATRIX</span>
+              <span className="text-[10px] font-mono text-[#a3a3a3]">LOBBY ROSTER MATRIX</span>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#A1A1AA] font-body">
+            <p className="text-xs sm:text-sm text-[#a3a3a3] font-body">
               Select the roster composition per entry slot. Dynamic player limits calculate automatically.
             </p>
 
@@ -211,46 +209,46 @@ export default function Step1GeneralInfo({
                     type="button"
                     onClick={() => handleModeSelect(m.id)}
                     className={`relative text-left p-4 rounded-none border transition-all cursor-pointer flex flex-col justify-between min-h-[165px] ${isSelected
-                      ? 'bg-[#18181B] border-2 border-[#FFB900] shadow-lg /5'
-                      : 'bg-[#18181B] border-[#27272A] hover:border-[#27272A] opacity-80 hover:opacity-100'
+                      ? 'bg-[#181818] border-2 border-[#f5c518] shadow-lg /5'
+                      : 'bg-[#181818] border-white/10 hover:border-white/20 opacity-80 hover:opacity-100'
                       }`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-2.5">
                         <span
                           className={`w-8 h-8 rounded-none flex items-center justify-center shrink-0 ${isSelected
-                            ? 'bg-[#FFB900]/20 text-[#FFB900] border border-[#FFB900]'
-                            : 'bg-[#111215] text-[#A1A1AA] border border-[#27272A]'
+                            ? 'bg-[#f5c518]/20 text-[#f5c518] border border-[#f5c518]'
+                            : 'bg-[#141414] text-[#a3a3a3] border border-white/10'
                             }`}
                         >
                           <IconComponent className="w-4 h-4 shrink-0" />
                         </span>
 
                         {isSelected ? (
-                          <span className="flex items-center gap-1 text-[10px] font-mono font-bold text-[#FFB900] px-2 py-0.5 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 shrink-0">
+                          <span className="flex items-center gap-1 text-[10px] font-mono font-bold text-[#f5c518] px-2 py-0.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 shrink-0">
                             <CheckCircle2 className="w-3 h-3 shrink-0" />
                             <span>SELECTED</span>
                           </span>
                         ) : (
-                          <span className="text-[10px] font-mono text-[#A1A1AA] px-2 py-0.5 rounded-none bg-[#111215] border border-[#27272A] shrink-0">
+                          <span className="text-[10px] font-mono text-[#a3a3a3] px-2 py-0.5 rounded-none bg-[#141414] border border-white/10 shrink-0">
                             {m.badge}
                           </span>
                         )}
                       </div>
 
                       <h3
-                        className={`font-headline text-base font-bold tracking-wider uppercase transition-colors ${isSelected ? 'text-[#FFB900]' : 'text-white'
+                        className={`font-headline text-base font-bold tracking-wider uppercase transition-colors ${isSelected ? 'text-[#f5c518]' : 'text-white'
                           }`}
                       >
                         {m.label}
                       </h3>
-                      <p className="text-xs text-[#A1A1AA] font-body mt-1 leading-snug">
+                      <p className="text-xs text-[#a3a3a3] font-body mt-1 leading-snug">
                         {m.desc}
                       </p>
                     </div>
 
                     <div
-                      className={`mt-4 pt-3 border-t text-[11px] font-mono flex items-center justify-between ${isSelected ? 'border-[#FFB900]/20 text-[#FFB900]' : 'border-[#27272A] text-[#A1A1AA]'
+                      className={`mt-4 pt-3 border-t text-[11px] font-mono flex items-center justify-between ${isSelected ? 'border-[#f5c518]/20 text-[#f5c518]' : 'border-white/10 text-[#a3a3a3]'
                         }`}
                     >
                       <span>{m.stats}</span>
@@ -262,43 +260,43 @@ export default function Step1GeneralInfo({
           </div>
 
           {/* CARD 3: REGION & SERVER SCOPE */}
-          <div className="bg-[#111215] rounded-none border border-[#27272A] p-5 sm:p-6 space-y-4 shadow-lg">
-            <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
-              <div className="flex items-center gap-2 text-[#FFB900]">
+          <div className="bg-[#141414] rounded-none border border-white/10 p-5 sm:p-6 space-y-4 shadow-lg">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 text-[#f5c518]">
                 <Globe className="w-4 h-4 shrink-0" />
                 <h2 className="font-headline text-xs font-bold tracking-widest uppercase text-white">
                   Region & Server Scope
                 </h2>
               </div>
-              <span className="text-[10px] font-mono text-[#A1A1AA]">SERVER NODE</span>
+              <span className="text-[10px] font-mono text-[#a3a3a3]">SERVER NODE</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="block font-headline text-xs font-bold tracking-wider text-[#A1A1AA] uppercase">
+                <label className="block font-headline text-xs font-bold tracking-wider text-[#a3a3a3] uppercase">
                   Server Region
                 </label>
-                <div className="w-full h-11 bg-[#18181B] border border-[#27272A] rounded-none px-3.5 flex items-center justify-between text-white text-xs font-mono">
+                <div className="w-full h-11 bg-[#181818] border border-white/10 rounded-none px-3.5 flex items-center justify-between text-white text-xs font-mono">
                   <span className="flex items-center gap-2 truncate">
-                    <span className="w-2 h-2 rounded-none bg-[#10b981] shrink-0" />
+                    <span className="w-2 h-2 rounded-none bg-emerald-500 shrink-0" />
                     <span className="truncate">South Asia / India (IN-DELHI)</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded-none text-[10px] font-bold bg-[#111215] text-[#10b981] border border-[#10b981]/30 shrink-0">
+                  <span className="px-2 py-0.5 rounded-none text-[10px] font-bold bg-[#141414] text-emerald-400 border border-emerald-500/30 shrink-0">
                     LOW LATENCY
                   </span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block font-headline text-xs font-bold tracking-wider text-[#A1A1AA] uppercase">
+                <label className="block font-headline text-xs font-bold tracking-wider text-[#a3a3a3] uppercase">
                   Format Classification
                 </label>
-                <div className="w-full h-11 bg-[#18181B] border border-[#27272A] rounded-none px-3.5 flex items-center justify-between text-white text-xs font-mono">
+                <div className="w-full h-11 bg-[#181818] border border-white/10 rounded-none px-3.5 flex items-center justify-between text-white text-xs font-mono">
                   <span className="flex items-center gap-2 truncate">
-                    <Trophy className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+                    <Trophy className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
                     <span className="truncate">Invitational & Open Scrims</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded-none text-[10px] font-bold bg-[#111215] text-[#A1A1AA] border border-[#27272A] shrink-0">
+                  <span className="px-2 py-0.5 rounded-none text-[10px] font-bold bg-[#141414] text-[#a3a3a3] border border-white/10 shrink-0">
                     TIER-1
                   </span>
                 </div>
@@ -309,15 +307,15 @@ export default function Step1GeneralInfo({
 
         {/* Right Column: CAPACITY MATRIX (4 cols) */}
         <div className="lg:col-span-4 space-y-6">
-          <div className="bg-[#111215] rounded-none border border-[#27272A] p-5 sm:p-6 lg:sticky lg:top-4 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
-              <div className="flex items-center gap-2 text-[#FFB900]">
+          <div className="bg-[#141414] rounded-none border border-white/10 p-5 sm:p-6 lg:sticky lg:top-4 space-y-5 shadow-xl">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2 text-[#f5c518]">
                 <BarChart3 className="w-4 h-4" />
                 <h2 className="font-headline text-xs font-bold tracking-widest uppercase text-white">
                   Capacity Matrix
                 </h2>
               </div>
-              <span className="px-2 py-0.5 rounded-none bg-[#18181B] text-[10px] font-mono font-bold text-[#10b981] border border-[#10b981]/30">
+              <span className="px-2 py-0.5 rounded-none bg-[#181818] text-[10px] font-mono font-bold text-emerald-400 border border-emerald-500/30">
                 CALCULATED
               </span>
             </div>
@@ -325,82 +323,82 @@ export default function Step1GeneralInfo({
             {/* Capacity Meter */}
             <div className="space-y-2">
               <div className="flex justify-between items-baseline">
-                <span className="font-headline text-xs font-bold text-[#A1A1AA] uppercase tracking-wider">
+                <span className="font-headline text-xs font-bold text-[#a3a3a3] uppercase tracking-wider">
                   Lobby Saturation
                 </span>
-                <span className="font-headline text-xl font-bold text-[#FFB900] tracking-tight">
-                  {currentPlayers} <span className="text-xs font-normal text-[#A1A1AA]">/ {roomCap} Players</span>
+                <span className="font-headline text-xl font-bold text-[#f5c518] tracking-tight">
+                  {currentPlayers} <span className="text-xs font-normal text-[#a3a3a3]">/ {roomCap} Players</span>
                 </span>
               </div>
 
               {/* Progress Bar */}
-              <div className="w-full h-2.5 rounded-none bg-[#18181B] overflow-hidden p-0.5 border border-[#27272A]">
+              <div className="w-full h-2.5 rounded-none bg-[#181818] overflow-hidden p-0.5 border border-white/10">
                 <div
-                  className="h-full rounded-none bg-gradient-to-r from-[#FFB900] to-[#FFB900] transition-all duration-300 "
+                  className="h-full rounded-none bg-gradient-to-r from-[#f5c518] to-[#f5c518] transition-all duration-300 "
                   style={{ width: `${occupancyPercent}%` }}
                 />
               </div>
 
-              <div className="flex justify-between text-[11px] font-mono text-[#A1A1AA] pt-0.5">
-                <span className="text-[#FFB900]">{occupancyPercent}% Allocated</span>
+              <div className="flex justify-between text-[11px] font-mono text-[#a3a3a3] pt-0.5">
+                <span className="text-[#f5c518]">{occupancyPercent}% Allocated</span>
                 <span>{spectatorSlots} Spectator Slots Reserved</span>
               </div>
             </div>
 
             {/* Metrics Breakdown Table */}
-            <div className="divide-y divide-[#27272A] border border-[#27272A] rounded-none overflow-hidden bg-[#18181B]">
+            <div className="divide-y divide-white/10 border border-white/10 rounded-none overflow-hidden bg-[#181818]">
               <div className="flex items-center justify-between px-3.5 py-2.5 text-xs font-body">
-                <span className="text-[#A1A1AA]">Active Match Mode</span>
-                <span className="font-headline font-bold text-[#FFB900] uppercase">
+                <span className="text-[#a3a3a3]">Active Match Mode</span>
+                <span className="font-headline font-bold text-[#f5c518] uppercase">
                   {currentMode === 'solo' ? 'SOLO (1P)' : currentMode === 'duo' ? 'DUO (2P)' : 'SQUAD (4P)'}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2.5 text-xs font-body">
-                <span className="text-[#A1A1AA]">Total Team Slots</span>
+                <span className="text-[#a3a3a3]">Total Team Slots</span>
                 <span className="font-headline font-bold text-white">
                   {currentTeams} {capInfo.teamUnit}
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2.5 text-xs font-body">
-                <span className="text-[#A1A1AA]">Combatants per Slot</span>
+                <span className="text-[#a3a3a3]">Combatants per Slot</span>
                 <span className="font-headline font-bold text-white">
                   {capInfo.teamSize} Players
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3.5 py-2.5 text-xs font-body bg-[#18181B]">
+              <div className="flex items-center justify-between px-3.5 py-2.5 text-xs font-body bg-[#181818]">
                 <span className="text-[#FFFFFF] font-medium">Max Active Players</span>
-                <span className="font-headline font-extrabold text-[#FFB900] text-sm">
+                <span className="font-headline font-extrabold text-[#f5c518] text-sm">
                   {currentPlayers} Players
                 </span>
               </div>
               <div className="flex items-center justify-between px-3.5 py-2.5 text-xs font-body">
-                <span className="text-[#A1A1AA]">Lobby Max Room Cap</span>
+                <span className="text-[#a3a3a3]">Lobby Max Room Cap</span>
                 <span className="font-mono text-white font-bold">{roomCap} Slots</span>
               </div>
             </div>
 
             {/* System Diagnostics Checklist */}
-            <div className="p-3.5 rounded-none bg-[#18181B] border border-[#27272A] space-y-2">
-              <span className="font-headline text-[10px] font-bold text-[#A1A1AA] uppercase tracking-widest block">
+            <div className="p-3.5 rounded-none bg-[#181818] border border-white/10 space-y-2">
+              <span className="font-headline text-[10px] font-bold text-[#a3a3a3] uppercase tracking-widest block">
                 System Diagnostics
               </span>
               <div className="flex items-center gap-2 text-xs text-white">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Garena Custom Room Card: Available</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-white">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Dedicated Observer Slots: {spectatorSlots} Assigned</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-white">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#10b981] shrink-0" />
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Anti-Cheat Telemetry: High Sensitivity</span>
               </div>
             </div>
 
             {/* Help Tip */}
-            <div className="flex items-start gap-2.5 p-3 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA]">
-              <Info className="w-4 h-4 text-[#FFB900] shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3 rounded-none bg-[#181818] border border-white/10 text-[#a3a3a3]">
+              <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
               <p className="text-[11px] leading-relaxed">
                 Step 1 locks the maximum squad count for round-robin bracket generations. Limits cannot be reduced once match operations begin.
               </p>

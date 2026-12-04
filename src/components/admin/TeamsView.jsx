@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import {
   Shield,
   Search,
@@ -6,18 +6,11 @@ import {
   Gamepad2,
   Users,
   Trophy,
-  CheckCircle2,
-  Ban,
-  Trash2,
   Eye,
   X,
   RefreshCw,
   Crown,
-  Check,
-  Building2,
-  Calendar,
-  DollarSign,
-  AlertTriangle
+  Check
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 import AuthAlert from '../common/AuthAlert'
@@ -31,11 +24,10 @@ export default function TeamsView({ tournaments = [] }) {
   const [alert, setAlert] = useState(null)
   const [selectedTeam, setSelectedTeam] = useState(null)
   const [dbTeams, setDbTeams] = useState([])
-  const [teamMembersMap, setTeamMembersMap] = useState({})
   const [loading, setLoading] = useState(true)
   const [updatingTeamId, setUpdatingTeamId] = useState(null)
 
-  const fetchTeamsAndRosters = async () => {
+  const fetchTeamsAndRosters = useCallback(async () => {
     setLoading(true)
     try {
       if (isSupabaseConfigured) {
@@ -56,7 +48,6 @@ export default function TeamsView({ tournaments = [] }) {
           if (!membersByTeam[m.team_id]) membersByTeam[m.team_id] = []
           membersByTeam[m.team_id].push(m)
         })
-        setTeamMembersMap(membersByTeam)
 
         // Process dynamic teams combining DB teams and tournament registered teams
         const dynamicTeamsMap = {}
@@ -145,18 +136,24 @@ export default function TeamsView({ tournaments = [] }) {
     } finally {
       setLoading(false)
     }
-  }
+  }, [tournaments])
 
   useEffect(() => {
-    fetchTeamsAndRosters()
-  }, [tournaments])
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) fetchTeamsAndRosters()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [fetchTeamsAndRosters])
 
   // Dynamic KPI Header calculations
   const kpis = useMemo(() => {
     const totalTeams = dbTeams.length
     const activeTeams = dbTeams.filter((t) => t.status !== 'Suspended').length
     const verifiedTeams = dbTeams.filter((t) => t.status === 'Verified').length
-    const totalPlayersInTeams = dbTeams.reduce((acc, t) => acc + (t.members?.length || 4), 0)
+    const totalPlayersInTeams = dbTeams.reduce((acc, t) => acc + (t.members?.length ?? 0), 0)
 
     return { totalTeams, activeTeams, verifiedTeams, totalPlayersInTeams }
   }, [dbTeams])
@@ -207,36 +204,13 @@ export default function TeamsView({ tournaments = [] }) {
     }
   }
 
-  const handleRemoveTeam = async (teamId) => {
-    if (updatingTeamId) return
-    if (!window.confirm('Are you sure you want to remove this team from the directory?')) return
-
-    setUpdatingTeamId(teamId)
-    try {
-      if (isSupabaseConfigured && !teamId.startsWith('reg-')) {
-        await supabase.from('teams').delete().eq('id', teamId)
-      }
-
-      setDbTeams((prev) => prev.filter((t) => t.id !== teamId))
-      if (selectedTeam && selectedTeam.id === teamId) setSelectedTeam(null)
-
-      setAlert({ type: 'success', message: 'Team successfully removed.' })
-      showSuccess('Team removed from directory.', 'Team Removed')
-    } catch (err) {
-      setAlert({ type: 'error', message: err.message || 'Failed to remove team.' })
-      showError(err, 'Remove Failed')
-    } finally {
-      setUpdatingTeamId(null)
-    }
-  }
-
   return (
     <div className="space-y-6 antialiased">
       
       {/* 1. MODULE HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900] text-[10px] font-mono font-bold uppercase tracking-wider mb-1">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518] text-[10px] font-mono font-bold uppercase tracking-wider mb-1">
             <Shield className="w-3.5 h-3.5" />
             <span>SQUAD ROSTER CONTROL</span>
           </div>
@@ -247,9 +221,9 @@ export default function TeamsView({ tournaments = [] }) {
 
         <button
           onClick={fetchTeamsAndRosters}
-          className="px-4 py-2 bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#FFB900] rounded-none text-xs font-mono font-bold text-white transition-all flex items-center gap-2 uppercase shrink-0"
+          className="min-h-[44px] px-4 py-2 bg-[#181818] hover:bg-white/10 border border-white/10 hover:border-[#f5c518] rounded-none text-xs font-mono font-bold text-white transition-all flex items-center gap-2 uppercase shrink-0 cursor-pointer"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-[#FFB900] ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-[#f5c518] ${loading ? 'animate-spin' : ''}`} />
           <span>Sync Roster Directory</span>
         </button>
       </div>
@@ -258,52 +232,52 @@ export default function TeamsView({ tournaments = [] }) {
 
       {/* 2. STATS KPI HEADER */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 font-mono text-xs">
-        <div className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-4 space-y-2 shadow-xl">
-          <span className="text-[#A1A1AA] uppercase font-bold text-[10px] block">Total Squads</span>
-          <span className="font-headline text-2xl font-black text-[#FFB900] block">{kpis.totalTeams}</span>
-          <span className="text-[10px] text-[#A1A1AA] block">REGISTERED SQUADS</span>
+        <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-4 space-y-2 shadow-xl">
+          <span className="text-[#a3a3a3] uppercase font-bold text-[10px] block">Total Squads</span>
+          <span className="font-headline text-2xl font-black text-[#f5c518] block">{kpis.totalTeams}</span>
+          <span className="text-[10px] text-[#a3a3a3] block">REGISTERED SQUADS</span>
         </div>
 
-        <div className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-4 space-y-2 shadow-xl">
-          <span className="text-[#A1A1AA] uppercase font-bold text-[10px] block">Active Squads</span>
+        <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-4 space-y-2 shadow-xl">
+          <span className="text-[#a3a3a3] uppercase font-bold text-[10px] block">Active Squads</span>
           <span className="font-headline text-2xl font-black text-white block">{kpis.activeTeams}</span>
-          <span className="text-[10px] text-[#A1A1AA] block">ELIGIBLE SQUADS</span>
+          <span className="text-[10px] text-[#a3a3a3] block">ELIGIBLE SQUADS</span>
         </div>
 
-        <div className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-4 space-y-2 shadow-xl">
-          <span className="text-[#A1A1AA] uppercase font-bold text-[10px] block">Verified Squads</span>
-          <span className="font-headline text-2xl font-black text-[#10B981] block">{kpis.verifiedTeams}</span>
-          <span className="text-[10px] text-[#10B981] block">VERIFIED SQUADS</span>
+        <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-4 space-y-2 shadow-xl">
+          <span className="text-[#a3a3a3] uppercase font-bold text-[10px] block">Verified Squads</span>
+          <span className="font-headline text-2xl font-black text-emerald-400 block">{kpis.verifiedTeams}</span>
+          <span className="text-[10px] text-emerald-400 block">VERIFIED SQUADS</span>
         </div>
 
-        <div className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-4 space-y-2 shadow-xl">
-          <span className="text-[#A1A1AA] uppercase font-bold text-[10px] block">Total Team Players</span>
-          <span className="font-headline text-2xl font-black text-[#FF8C00] block">{kpis.totalPlayersInTeams}</span>
-          <span className="text-[10px] text-[#FF8C00] block">ROSTERED PLAYERS</span>
+        <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-4 space-y-2 shadow-xl">
+          <span className="text-[#a3a3a3] uppercase font-bold text-[10px] block">Total Team Players</span>
+          <span className="font-headline text-2xl font-black text-[#f29a38] block">{kpis.totalPlayersInTeams}</span>
+          <span className="text-[10px] text-[#f29a38] block">ROSTERED PLAYERS</span>
         </div>
       </div>
 
       {/* 3. SEARCH & MULTI-FILTER BAR */}
-      <div className="flex flex-col lg:flex-row gap-3 bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-4 shadow-xl">
+      <div className="flex flex-col lg:flex-row gap-3 bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-4 shadow-xl">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3.5 top-3" />
+          <Search className="w-4 h-4 text-[#a3a3a3] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search teams by squad name, tag, or captain name..."
-            className="w-full pl-10 pr-4 py-2.5 bg-[#000000] border border-[#27272A] rounded-none text-xs text-white placeholder-[#71717A] focus:outline-none focus:border-[#FFB900] font-mono transition-colors"
+            className="w-full min-h-[44px] pl-10 pr-4 py-2.5 bg-[#090909] border border-white/10 rounded-none text-xs text-white placeholder-[#a3a3a3] focus:outline-none focus:border-[#f5c518] font-mono transition-colors"
           />
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
           {/* Game Filter */}
           <div className="flex items-center gap-2">
-            <Gamepad2 className="w-4 h-4 text-[#A1A1AA]" />
+            <Gamepad2 className="w-4 h-4 text-[#a3a3a3]" />
             <select
               value={gameFilter}
               onChange={(e) => setGameFilter(e.target.value)}
-              className="bg-[#000000] border border-[#27272A] text-white text-xs font-mono font-bold rounded-none px-3 py-2.5 focus:outline-none focus:border-[#FFB900]"
+              className="min-h-[44px] bg-[#090909] border border-white/10 text-white text-xs font-mono font-bold rounded-none px-3 py-2.5 focus:outline-none focus:border-[#f5c518]"
             >
               <option value="ALL">ALL GAMES</option>
               <option value="FREEFIRE">FREE FIRE INDIA</option>
@@ -312,11 +286,11 @@ export default function TeamsView({ tournaments = [] }) {
 
           {/* Status Filter */}
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-[#A1A1AA]" />
+            <Filter className="w-4 h-4 text-[#a3a3a3]" />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-[#000000] border border-[#27272A] text-white text-xs font-mono font-bold rounded-none px-3 py-2.5 focus:outline-none focus:border-[#FFB900]"
+              className="min-h-[44px] bg-[#090909] border border-white/10 text-white text-xs font-mono font-bold rounded-none px-3 py-2.5 focus:outline-none focus:border-[#f5c518]"
             >
               <option value="ALL">ALL STATUS</option>
               <option value="VERIFIED">VERIFIED</option>
@@ -329,18 +303,18 @@ export default function TeamsView({ tournaments = [] }) {
 
       {/* 4. TEAM CARDS GRID */}
       {loading ? (
-        <div className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-12 text-center text-[#A1A1AA] font-mono text-xs space-y-3 shadow-xl">
-          <div className="w-7 h-7 border-2 border-[#FFB900] border-t-transparent rounded-none animate-spin mx-auto"></div>
+        <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-12 text-center text-[#a3a3a3] font-mono text-xs space-y-3 shadow-xl">
+          <div className="w-7 h-7 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto"></div>
           <span>Loading team rosters and competitive records...</span>
         </div>
       ) : filteredTeams.length === 0 ? (
-        <div className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-12 text-center space-y-3 shadow-xl">
-          <Shield className="w-12 h-12 text-[#FFB900] mx-auto opacity-40 animate-pulse" />
+        <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-12 text-center space-y-3 shadow-xl">
+          <Shield className="w-12 h-12 text-[#f5c518] mx-auto opacity-40 animate-pulse" />
           <div className="space-y-1 max-w-md mx-auto">
             <h3 className="font-headline text-base sm:text-lg font-bold text-white uppercase tracking-wider">
               No registered teams found.
             </h3>
-            <p className="text-xs text-[#A1A1AA]">
+            <p className="text-xs text-[#a3a3a3]">
               Teams will appear here after tournament registrations or squad profile setup.
             </p>
           </div>
@@ -350,18 +324,18 @@ export default function TeamsView({ tournaments = [] }) {
           {filteredTeams.map((team) => (
             <div
               key={team.id}
-              className="bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] hover:border-[#FFB900]/40 rounded-none p-5 space-y-4 shadow-xl transition-all flex flex-col justify-between"
+              className="bg-[#181818]/60 backdrop-blur-md border border-white/10 hover:border-[#f5c518]/40 rounded-none p-5 space-y-4 shadow-xl transition-all flex flex-col justify-between"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-white/5 pb-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-none bg-[#000000] border border-[#FFB900]/40 flex items-center justify-center font-headline text-sm font-black text-[#FFB900] font-mono">
+                    <div className="w-10 h-10 rounded-none bg-[#090909] border border-[#f5c518]/40 flex items-center justify-center font-headline text-sm font-black text-[#f5c518] font-mono">
                       [{team.tag}]
                     </div>
                     <div>
                       <h3 className="font-headline text-base font-extrabold text-white uppercase">{team.name}</h3>
-                      <span className="text-[11px] text-[#A1A1AA] font-mono font-semibold flex items-center gap-1">
-                        <Gamepad2 className="w-3.5 h-3.5 text-[#FFB900]" />
+                      <span className="text-[11px] text-[#a3a3a3] font-mono font-semibold flex items-center gap-1">
+                        <Gamepad2 className="w-3.5 h-3.5 text-[#f5c518]" />
                         {team.game}
                       </span>
                     </div>
@@ -369,10 +343,10 @@ export default function TeamsView({ tournaments = [] }) {
 
                   <span className={`px-3 py-1 rounded-none text-[10px] font-mono font-bold uppercase border ${
                     team.status === 'Verified'
-                      ? 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40'
                       : team.status === 'Suspended'
                       ? 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/40'
-                      : 'bg-[#FF8C00]/10 text-[#FF8C00] border-[#FF8C00]/40'
+                      : 'bg-[#f29a38]/10 text-[#f29a38] border-[#f29a38]/40'
                   }`}>
                     {team.status}
                   </span>
@@ -380,16 +354,16 @@ export default function TeamsView({ tournaments = [] }) {
 
                 {/* Team Captain & Matches */}
                 <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                  <div className="p-2.5 bg-[#000000] rounded-none border border-[#27272A]">
-                    <span className="text-[10px] text-[#A1A1AA] block uppercase">Squad Captain</span>
+                  <div className="p-2.5 bg-[#090909] rounded-none border border-white/10">
+                    <span className="text-[10px] text-[#a3a3a3] block uppercase">Squad Captain</span>
                     <span className="font-bold text-white block truncate flex items-center gap-1 font-sans">
-                      <Crown className="w-3.5 h-3.5 text-[#FF8C00]" />
+                      <Crown className="w-3.5 h-3.5 text-[#f29a38]" />
                       {team.captain}
                     </span>
                   </div>
-                  <div className="p-2.5 bg-[#000000] rounded-none border border-[#27272A]">
-                    <span className="text-[10px] text-[#A1A1AA] block uppercase">Matches / Wins</span>
-                    <span className="font-bold text-[#FFB900] block">
+                  <div className="p-2.5 bg-[#090909] rounded-none border border-white/10">
+                    <span className="text-[10px] text-[#a3a3a3] block uppercase">Matches / Wins</span>
+                    <span className="font-bold text-[#f5c518] block">
                       {team.matchesPlayed} Matches &bull; {team.wins} Wins
                     </span>
                   </div>
@@ -400,7 +374,7 @@ export default function TeamsView({ tournaments = [] }) {
               <div className="flex items-center gap-2 pt-2 border-t border-white/5 font-mono text-xs">
                 <button
                   onClick={() => setSelectedTeam(team)}
-                  className="flex-1 py-2 bg-[#000000] hover:bg-[#27272A] text-[#FFB900] border border-[#27272A] hover:border-[#FFB900] rounded-none font-bold uppercase transition-colors flex items-center justify-center gap-1.5"
+                  className="flex-1 min-h-[44px] py-2 bg-[#090909] hover:bg-white/10 text-[#f5c518] border border-white/10 hover:border-[#f5c518] rounded-none font-bold uppercase transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>Roster Ranks</span>
@@ -408,7 +382,7 @@ export default function TeamsView({ tournaments = [] }) {
 
                 <button
                   onClick={() => handleUpdateTeamStatus(team.id, team.status === 'Verified' ? 'Pending' : 'Verified')}
-                  className="p-2 rounded-none bg-[#10B981]/10 hover:bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 transition-colors"
+                  className="min-h-[44px] min-w-[44px] p-2 rounded-none bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition-colors flex items-center justify-center cursor-pointer"
                   title="Toggle Verification Status"
                 >
                   <Check className="w-4 h-4" />
@@ -423,17 +397,17 @@ export default function TeamsView({ tournaments = [] }) {
       {/* 5. TEAM PROFILE & ROSTER MODAL VIEW */}
       {selectedTeam && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-[#111215] border border-[#27272A] rounded-none max-w-2xl w-full p-6 space-y-6 shadow-2xl relative">
+          <div className="bg-[#141414] border border-white/10 rounded-none max-w-2xl w-full p-6 space-y-6 shadow-2xl relative">
             <button
               onClick={() => setSelectedTeam(null)}
-              className="absolute top-5 right-5 p-2 rounded-none bg-[#000000] border border-[#27272A] text-[#A1A1AA] hover:text-white"
+              className="absolute top-4 right-4 min-h-[44px] min-w-[44px] p-2 rounded-none bg-[#090909] border border-white/10 text-[#a3a3a3] hover:text-white flex items-center justify-center cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
 
             {/* Basic Team Info */}
-            <div className="flex items-center gap-4 border-b border-[#27272A]/60 pb-4">
-              <div className="w-16 h-16 rounded-none bg-[#000000] border border-[#FFB900] flex items-center justify-center text-xl font-extrabold text-[#FFB900]">
+            <div className="flex items-center gap-4 border-b border-white/10 pb-4">
+              <div className="w-16 h-16 rounded-none bg-[#090909] border border-[#f5c518] flex items-center justify-center text-xl font-extrabold text-[#f5c518]">
                 [{selectedTeam.tag}]
               </div>
               <div className="space-y-1">
@@ -441,46 +415,46 @@ export default function TeamsView({ tournaments = [] }) {
                   <h3 className="font-display-lg text-lg font-extrabold text-white uppercase">{selectedTeam.name}</h3>
                   <span className={`px-2 py-0.5 rounded-none text-[10px] font-mono font-extrabold uppercase border ${
                     selectedTeam.status === 'Verified'
-                      ? 'bg-[#10B981]/10 text-[#10B981] border-[#10B981]/40'
+                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/40'
                       : selectedTeam.status === 'Suspended'
                       ? 'bg-red-950 text-[#EF4444] border-red-800'
-                      : 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/40'
+                      : 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/40'
                   }`}>
                     {selectedTeam.status}
                   </span>
                 </div>
-                <p className="text-xs text-[#A1A1AA]">Game: <strong className="text-[#FFB900]">{selectedTeam.game}</strong></p>
-                <span className="text-[10px] text-[#A1A1AA] font-mono block">Registered: {selectedTeam.createdAt}</span>
+                <p className="text-xs text-[#a3a3a3]">Game: <strong className="text-[#f5c518]">{selectedTeam.game}</strong></p>
+                <span className="text-[10px] text-[#a3a3a3] font-mono block">Registered: {selectedTeam.createdAt}</span>
               </div>
             </div>
 
             {/* Roster Members Table */}
             <div className="space-y-3">
               <h4 className="font-display-lg text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Users className="w-4 h-4 text-[#FFB900]" />
+                <Users className="w-4 h-4 text-[#f5c518]" />
                 <span>Active Squad Roster ({selectedTeam.members?.length || 0})</span>
               </h4>
 
-              <div className="bg-[#000000] border border-[#27272A]/60 rounded-none overflow-hidden text-xs">
+              <div className="bg-[#090909] border border-white/10 rounded-none overflow-hidden text-xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-[#27272A]/60 text-[#A1A1AA] font-label-caps">
+                    <tr className="border-b border-white/10 text-[#a3a3a3] font-label-caps">
                       <th className="p-2.5 pl-3">Player Name</th>
                       <th className="p-2.5">Game UID</th>
                       <th className="p-2.5 text-right pr-3">Role</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#27272A]/40">
+                  <tbody className="divide-y divide-white/10">
                     {selectedTeam.members?.map((m, idx) => (
-                      <tr key={`mem-row-${idx}`} className="hover:bg-[#18181B]">
+                      <tr key={`mem-row-${idx}`} className="hover:bg-[#181818]">
                         <td className="p-2.5 pl-3 font-bold text-white flex items-center gap-2">
-                          {m.role === 'Captain' && <Crown className="w-3.5 h-3.5 text-[#FFB900]" />}
+                          {m.role === 'Captain' && <Crown className="w-3.5 h-3.5 text-[#f5c518]" />}
                           <span>{m.player_name}</span>
                         </td>
-                        <td className="p-2.5 font-mono text-[#FFB900] font-bold">{m.game_uid}</td>
+                        <td className="p-2.5 font-mono text-[#f5c518] font-bold">{m.game_uid}</td>
                         <td className="p-2.5 text-right pr-3">
                           <span className={`px-2 py-0.5 rounded-none text-[9px] font-mono font-extrabold uppercase border ${
-                            m.role === 'Captain' ? 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/40' : 'bg-[#111215] text-[#A1A1AA] border-[#27272A]'
+                            m.role === 'Captain' ? 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/40' : 'bg-[#141414] text-[#a3a3a3] border-white/10'
                           }`}>
                             {m.role || 'Member'}
                           </span>
@@ -494,50 +468,50 @@ export default function TeamsView({ tournaments = [] }) {
 
             {/* Performance Statistics */}
             <div className="grid grid-cols-4 gap-3 text-xs font-mono">
-              <div className="p-3 bg-[#000000] rounded-none border border-[#27272A]/40 text-center space-y-0.5">
-                <span className="text-[9px] text-[#A1A1AA] uppercase font-bold block">Matches</span>
+              <div className="p-3 bg-[#090909] rounded-none border border-white/10 text-center space-y-0.5">
+                <span className="text-[9px] text-[#a3a3a3] uppercase font-bold block">Matches</span>
                 <span className="font-extrabold text-white text-base">{selectedTeam.matchesPlayed}</span>
               </div>
-              <div className="p-3 bg-[#000000] rounded-none border border-[#27272A]/40 text-center space-y-0.5">
-                <span className="text-[9px] text-[#A1A1AA] uppercase font-bold block">Wins</span>
-                <span className="font-extrabold text-[#10B981] text-base">{selectedTeam.wins}</span>
+              <div className="p-3 bg-[#090909] rounded-none border border-white/10 text-center space-y-0.5">
+                <span className="text-[9px] text-[#a3a3a3] uppercase font-bold block">Wins</span>
+                <span className="font-extrabold text-emerald-400 text-base">{selectedTeam.wins}</span>
               </div>
-              <div className="p-3 bg-[#000000] rounded-none border border-[#27272A]/40 text-center space-y-0.5">
-                <span className="text-[9px] text-[#A1A1AA] uppercase font-bold block">Entries</span>
-                <span className="font-extrabold text-[#FFB900] text-base">{selectedTeam.tournamentHistory?.length || 0}</span>
+              <div className="p-3 bg-[#090909] rounded-none border border-white/10 text-center space-y-0.5">
+                <span className="text-[9px] text-[#a3a3a3] uppercase font-bold block">Entries</span>
+                <span className="font-extrabold text-[#f5c518] text-base">{selectedTeam.tournamentHistory?.length || 0}</span>
               </div>
-              <div className="p-3 bg-[#000000] rounded-none border border-[#27272A]/40 text-center space-y-0.5">
-                <span className="text-[9px] text-[#A1A1AA] uppercase font-bold block">Earnings</span>
-                <span className="font-extrabold text-[#FF8C00] text-base">{selectedTeam.earnings}</span>
+              <div className="p-3 bg-[#090909] rounded-none border border-white/10 text-center space-y-0.5">
+                <span className="text-[9px] text-[#a3a3a3] uppercase font-bold block">Earnings</span>
+                <span className="font-extrabold text-[#f29a38] text-base">{selectedTeam.earnings}</span>
               </div>
             </div>
 
             {/* Tournament History */}
             <div className="space-y-2">
               <h4 className="font-display-lg text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-[#FF8C00]" />
+                <Trophy className="w-4 h-4 text-[#f29a38]" />
                 <span>Tournament History</span>
               </h4>
               <div className="max-h-40 overflow-y-auto space-y-2 pr-1">
                 {selectedTeam.tournamentHistory && selectedTeam.tournamentHistory.length > 0 ? (
                   selectedTeam.tournamentHistory.map((h, idx) => (
-                    <div key={`thist-${idx}`} className="p-2.5 bg-[#000000] rounded-none border border-[#27272A]/60 text-xs flex justify-between items-center">
+                    <div key={`thist-${idx}`} className="p-2.5 bg-[#090909] rounded-none border border-white/10 text-xs flex justify-between items-center">
                       <span className="font-bold text-white">{h.tournament_title || h.tournamentTitle || 'Official Cup'}</span>
-                      <span className="font-mono text-[#10B981]">{h.status || 'Approved'}</span>
+                      <span className="font-mono text-emerald-400">{h.status || 'Approved'}</span>
                     </div>
                   ))
                 ) : (
-                  <div className="p-3 text-center bg-[#000000] rounded-none border border-[#27272A]/60 text-xs text-[#A1A1AA]">
+                  <div className="p-3 text-center bg-[#090909] rounded-none border border-white/10 text-xs text-[#a3a3a3]">
                     No tournament entries recorded yet.
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#27272A]/60 flex justify-end">
+            <div className="pt-2 border-t border-white/10 flex justify-end">
               <button
                 onClick={() => setSelectedTeam(null)}
-                className="px-5 py-2 bg-[#FFB900] hover:bg-[#FFB900] text-[#000000] font-extrabold text-xs uppercase tracking-wider rounded-none "
+                className="min-h-[44px] px-5 py-2 bg-[#f5c518] hover:bg-[#f5c518] text-[#090909] font-extrabold text-xs uppercase tracking-wider rounded-none cursor-pointer"
               >
                 Close Profile
               </button>
