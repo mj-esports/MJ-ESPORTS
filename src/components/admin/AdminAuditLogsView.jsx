@@ -1,100 +1,167 @@
-import { useState } from 'react'
-import { Shield, Search, Filter, Clock, User, AlertTriangle, FileText, CheckCircle2, RefreshCw, Lock, ArrowDownToLine } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Shield, Search, Clock, User, RefreshCw, ArrowDownToLine } from 'lucide-react'
 import EmptyState from '../common/EmptyState'
+import { supabase, isSupabaseConfigured } from '../../lib/supabase'
+
+function inferSeverity(action = '') {
+  const normalized = String(action || '').toUpperCase()
+  if (
+    normalized.includes('CANCEL') ||
+    normalized.includes('VOID') ||
+    normalized.includes('SUSPEND') ||
+    normalized.includes('DELETE')
+  ) {
+    return 'CRITICAL'
+  }
+  if (
+    normalized.includes('REJECT') ||
+    normalized.includes('OVERRIDE') ||
+    normalized.includes('REUPLOAD') ||
+    normalized.includes('CLOSE') ||
+    normalized.includes('DISQUALIFY')
+  ) {
+    return 'WARNING'
+  }
+  return 'INFO'
+}
+
+function formatDetails(raw) {
+  if (!raw) return 'No additional metadata recorded.'
+  if (typeof raw === 'string') return raw
+  try {
+    const entries = Object.entries(raw).filter(([, val]) => val !== null && val !== undefined && val !== '')
+    if (entries.length === 0) return 'No additional metadata recorded.'
+    return entries.map(([key, val]) => `${key}: ${typeof val === 'object' ? JSON.stringify(val) : val}`).join(' • ')
+  } catch {
+    return String(raw)
+  }
+}
 
 export default function AdminAuditLogsView() {
   const [searchQuery, setSearchQuery] = useState('')
-  const [severityFilter, setSeverityFilter] = useState('ALL') // 'ALL' | 'INFO' | 'WARNING' | 'CRITICAL'
-  const [categoryFilter, setCategoryFilter] = useState('ALL') // 'ALL' | 'TOURNAMENT' | 'PAYMENT' | 'MATCH' | 'SECURITY'
+  const [severityFilter, setSeverityFilter] = useState('ALL')
+  const [categoryFilter, setCategoryFilter] = useState('ALL')
+  const [auditLogs, setAuditLogs] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const [auditLogs, setAuditLogs] = useState([
-    {
-      id: 'audit-101',
-      timestamp: '2026-08-04 18:42:10',
-      admin: 'mjesports.team@gmail.com',
-      action: 'PUBLISH_ROOM_CREDENTIALS',
-      category: 'MATCH',
-      severity: 'INFO',
-      details: 'Published Room ID: 984102, Pass: 7781 for tournament "Free Fire India Pro Scrims T1".',
-      ip: '103.24.12.89',
-    },
-    {
-      id: 'audit-102',
-      timestamp: '2026-08-04 18:15:30',
-      admin: 'mjesports.team@gmail.com',
-      action: 'APPROVE_PAYMENT_PROOF',
-      category: 'PAYMENT',
-      severity: 'INFO',
-      details: 'Approved payment proof transaction ID TXN-998214 for squad "Team SouL".',
-      ip: '103.24.12.89',
-    },
-    {
-      id: 'audit-103',
-      timestamp: '2026-08-04 17:50:00',
-      admin: 'mjesports.team@gmail.com',
-      action: 'START_MATCH_LOBBY',
-      category: 'MATCH',
-      severity: 'INFO',
-      details: 'Updated match status to LIVE for tournament "Weekly Showdown #45".',
-      ip: '103.24.12.89',
-    },
-    {
-      id: 'audit-104',
-      timestamp: '2026-08-04 16:30:12',
-      admin: 'mjesports.team@gmail.com',
-      action: 'SUSPEND_PLAYER_ACCOUNT',
-      category: 'SECURITY',
-      severity: 'WARNING',
-      details: 'Suspended player account UID: 88210349 for toxic chat violation.',
-      ip: '103.24.12.89',
-    },
-    {
-      id: 'audit-105',
-      timestamp: '2026-08-04 15:10:45',
-      admin: 'mjesports.team@gmail.com',
-      action: 'REJECT_PAYMENT_PROOF',
-      category: 'PAYMENT',
-      severity: 'WARNING',
-      details: 'Rejected unverified UPI payment screenshot for user player392@gmail.com.',
-      ip: '103.24.12.89',
-    },
-    {
-      id: 'audit-106',
-      timestamp: '2026-08-04 14:00:00',
-      admin: 'SYSTEM_AUTOSCALER',
-      action: 'ADMIN_PROMOTION_VERIFIED',
-      category: 'SECURITY',
-      severity: 'CRITICAL',
-      details: 'Verified RBAC admin privileges for mjesports.team@gmail.com in public.user_roles.',
-      ip: '127.0.0.1',
-    },
-  ])
+  const fetchAuditLogs = useCallback(async () => {
+    setLoading(true)
+    try {
+      if (!isSupabaseConfigured) {
+        setAuditLogs([])
+        return
+      }
 
-  const filteredLogs = auditLogs.filter((log) => {
-    const matchesSearch =
-      log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.details.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.admin.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesSeverity = severityFilter === 'ALL' || log.severity === severityFilter
-    const matchesCategory = categoryFilter === 'ALL' || log.category === categoryFilter
-    return matchesSearch && matchesSeverity && matchesCategory
-  })
+      const [
+        { data: matchLogs, error: matchErr },
+        { data: evidenceLogs, error: evErr },
+        { data: roleRows },
+      ] = await Promise.all([
+        supabase
+          .from('match_operations_audit_log')
+          .select('id, tournament_id, match_id, action, actor_id, details, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        supabase
+          .from('player_evidence_audit_logs')
+          .select('id, evidence_id, previous_status, new_status, admin_id, rejection_reason, created_at')
+          .order('created_at', { ascending: false })
+          .limit(100),
+        supabase.from('user_roles').select('user_id, email, username'),
+      ])
+
+      if (matchErr) console.warn('[AdminAuditLogs match_operations_audit_log Notice]:', matchErr.message)
+      if (evErr) console.warn('[AdminAuditLogs player_evidence_audit_logs Notice]:', evErr.message)
+
+      const actorLookup = {}
+      ;(roleRows || []).forEach((r) => {
+        if (r?.user_id) {
+          actorLookup[String(r.user_id)] = r.email || r.username || String(r.user_id)
+        }
+      })
+
+      const normalizedMatchLogs = (matchLogs || []).map((row) => ({
+        id: `match-${row.id}`,
+        createdAt: row.created_at || '',
+        timestamp: row.created_at ? new Date(row.created_at).toLocaleString() : '—',
+        actor: row.actor_id ? actorLookup[String(row.actor_id)] || `UID:${String(row.actor_id).slice(0, 8)}` : 'System / RPC',
+        action: row.action || 'MATCH_OPERATION',
+        category: 'MATCH',
+        severity: inferSeverity(row.action),
+        details: [
+          row.tournament_id ? `Tournament: ${row.tournament_id}` : null,
+          formatDetails(row.details),
+        ]
+          .filter(Boolean)
+          .join(' • '),
+      }))
+
+      const normalizedEvidenceLogs = (evidenceLogs || []).map((row) => {
+        const actionName = `IDENTITY_${String(row.new_status || 'UPDATED').toUpperCase()}`
+        return {
+          id: `evidence-${row.id}`,
+          createdAt: row.created_at || '',
+          timestamp: row.created_at ? new Date(row.created_at).toLocaleString() : '—',
+          actor: row.admin_id ? actorLookup[String(row.admin_id)] || `UID:${String(row.admin_id).slice(0, 8)}` : 'Admin Reviewer',
+          action: actionName,
+          category: 'IDENTITY',
+          severity: inferSeverity(row.new_status),
+          details: `Proof ${String(row.evidence_id || '').slice(0, 8)}: ${row.previous_status || 'PENDING'} → ${row.new_status}${row.rejection_reason ? ` • Reason: ${row.rejection_reason}` : ''}`,
+        }
+      })
+
+      const merged = [...normalizedMatchLogs, ...normalizedEvidenceLogs].sort((a, b) =>
+        String(b.createdAt).localeCompare(String(a.createdAt))
+      )
+      setAuditLogs(merged)
+    } catch (err) {
+      console.warn('[AdminAuditLogs Fetch Exception]:', err)
+      setAuditLogs([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) fetchAuditLogs()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [fetchAuditLogs])
+
+  const filteredLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return auditLogs.filter((log) => {
+      const matchesSearch =
+        !q ||
+        log.action.toLowerCase().includes(q) ||
+        log.details.toLowerCase().includes(q) ||
+        log.actor.toLowerCase().includes(q)
+      const matchesSeverity = severityFilter === 'ALL' || log.severity === severityFilter
+      const matchesCategory = categoryFilter === 'ALL' || log.category === categoryFilter
+      return matchesSearch && matchesSeverity && matchesCategory
+    })
+  }, [auditLogs, searchQuery, severityFilter, categoryFilter])
 
   const getSeverityBadge = (severity) => {
     switch (severity) {
       case 'CRITICAL':
-        return 'bg-[#ef4444]/10 text-[#ef4444] border-[#ef4444]/40'
+        return 'bg-red-950/40 text-red-400 border-red-500/40'
       case 'WARNING':
-        return 'bg-[#FF8C00]/10 text-[#FF8C00] border-[#FF8C00]/40'
+        return 'bg-[#f29a38]/10 text-[#f29a38] border-[#f29a38]/40'
       default:
-        return 'bg-[#FFB900]/10 text-[#FFB900] border-[#FFB900]/40'
+        return 'bg-[#f5c518]/10 text-[#f5c518] border-[#f5c518]/40'
     }
   }
 
   const exportAuditCSV = () => {
-    const headers = ['ID,Timestamp,Admin,Action,Category,Severity,Details,IP']
+    if (filteredLogs.length === 0) return
+    const headers = ['ID,Timestamp,Actor,Action,Category,Severity,Details']
     const rows = filteredLogs.map((l) =>
-      `"${l.id}","${l.timestamp}","${l.admin}","${l.action}","${l.category}","${l.severity}","${l.details.replace(/"/g, '""')}","${l.ip}"`
+      `"${l.id}","${l.timestamp}","${String(l.actor).replace(/"/g, '""')}","${l.action}","${l.category}","${l.severity}","${String(l.details).replace(/"/g, '""')}"`
     )
     const csvContent = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n')
     const encodedUri = encodeURI(csvContent)
@@ -108,40 +175,57 @@ export default function AdminAuditLogsView() {
 
   return (
     <div className="space-y-6">
-      
+
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#18181B]/60 backdrop-blur-md border border-[#27272A] rounded-none p-4 shadow-xl">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#141414] border border-white/10 rounded-none p-4 shadow-xl">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center text-[#FFB900]">
+          <div className="w-10 h-10 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 flex items-center justify-center text-[#f5c518] shrink-0">
             <Shield className="w-5 h-5" />
           </div>
           <div>
             <h2 className="font-headline text-base font-black text-white uppercase tracking-wider">
               Administrative Audit Telemetry
             </h2>
-            <p className="text-xs text-[#A1A1AA] font-mono">Immutable audit record of all administrative actions & security events</p>
+            <p className="text-xs text-[#a3a3a3] font-mono">
+              Live database audit trail from match operations &amp; identity review logs
+            </p>
           </div>
         </div>
 
-        <button
-          onClick={exportAuditCSV}
-          className="px-4 py-2 bg-[#000000] hover:bg-[#27272A] text-[#FFB900] border border-[#27272A] hover:border-[#FFB900] rounded-none text-xs font-mono font-bold uppercase transition-all flex items-center justify-center gap-2 min-h-[44px]"
-        >
-          <ArrowDownToLine className="w-4 h-4" />
-          <span>Export Audit CSV</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={fetchAuditLogs}
+            disabled={loading}
+            className="min-h-[44px] min-w-[44px] p-2.5 bg-[#090909] hover:bg-[#181818] text-[#a3a3a3] hover:text-[#f5c518] border border-white/10 rounded-none transition-all cursor-pointer flex items-center justify-center disabled:opacity-50"
+            title="Refresh Audit Logs"
+            aria-label="Refresh Audit Logs"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={exportAuditCSV}
+            disabled={filteredLogs.length === 0}
+            className="min-h-[44px] px-4 py-2 bg-[#090909] hover:bg-white/10 text-[#f5c518] border border-white/10 hover:border-[#f5c518] rounded-none text-xs font-mono font-bold uppercase transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+          >
+            <ArrowDownToLine className="w-4 h-4" />
+            <span>Export Audit CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#18181B]/60 p-4 rounded-none border border-[#27272A]">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#141414] p-4 rounded-none border border-white/10">
         <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#a3a3a3] absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search audit actions or admins..."
-            className="w-full bg-[#000000] border border-[#27272A] rounded-none pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#FFB900] focus:outline-none font-mono h-[38px]"
+            placeholder="Search audit actions or actors..."
+            className="w-full min-h-[44px] bg-[#090909] border border-white/10 rounded-none pl-9 pr-3 py-2 text-xs text-white placeholder-[#a3a3a3] focus:border-[#f5c518] focus:outline-none font-mono"
           />
         </div>
 
@@ -149,18 +233,17 @@ export default function AdminAuditLogsView() {
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="bg-[#000000] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono h-[38px] w-full sm:w-auto"
+            className="min-h-[44px] bg-[#090909] border border-white/10 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono w-full sm:w-auto cursor-pointer"
           >
             <option value="ALL">All Categories</option>
             <option value="MATCH">Match Ops</option>
-            <option value="PAYMENT">Payment Verification</option>
-            <option value="SECURITY">Security & RBAC</option>
+            <option value="IDENTITY">Identity Review</option>
           </select>
 
           <select
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value)}
-            className="bg-[#000000] border border-[#27272A] rounded-none px-3 py-2 text-xs text-white focus:border-[#FFB900] focus:outline-none font-mono h-[38px] w-full sm:w-auto"
+            className="min-h-[44px] bg-[#090909] border border-white/10 rounded-none px-3 py-2 text-xs text-white focus:border-[#f5c518] focus:outline-none font-mono w-full sm:w-auto cursor-pointer"
           >
             <option value="ALL">All Severities</option>
             <option value="INFO">Info</option>
@@ -171,15 +254,28 @@ export default function AdminAuditLogsView() {
       </div>
 
       {/* Audit Log Table / Cards */}
-      {filteredLogs.length === 0 ? (
+      {loading ? (
+        <div className="bg-[#141414] border border-white/10 rounded-none p-10 text-center space-y-2 text-[#a3a3a3] font-mono text-xs">
+          <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto" />
+          <p>Loading database audit logs...</p>
+        </div>
+      ) : filteredLogs.length === 0 ? (
         <EmptyState
           type="search"
-          sentence="No administrative audit records match your filter criteria."
-          ctaText="Reset Audit Filters"
+          sentence={
+            auditLogs.length === 0
+              ? 'No database audit records have been logged yet.'
+              : 'No administrative audit records match your filter criteria.'
+          }
+          ctaText={auditLogs.length === 0 ? 'Refresh Audit Logs' : 'Reset Audit Filters'}
           onCtaClick={() => {
-            setSearchQuery('')
-            setSeverityFilter('ALL')
-            setCategoryFilter('ALL')
+            if (auditLogs.length === 0) {
+              fetchAuditLogs()
+            } else {
+              setSearchQuery('')
+              setSeverityFilter('ALL')
+              setCategoryFilter('ALL')
+            }
           }}
         />
       ) : (
@@ -187,7 +283,7 @@ export default function AdminAuditLogsView() {
           {filteredLogs.map((log) => (
             <div
               key={log.id}
-              className="bg-[#18181B]/60 border border-[#27272A] hover:border-[#FFB900]/40 rounded-none p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all shadow-md font-mono"
+              className="bg-[#141414] border border-white/10 hover:border-[#f5c518]/40 rounded-none p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all shadow-md font-mono"
             >
               <div className="space-y-1.5 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -195,25 +291,24 @@ export default function AdminAuditLogsView() {
                     {log.severity}
                   </span>
                   <span className="font-extrabold text-xs text-white uppercase">{log.action}</span>
-                  <span className="text-[10px] text-[#A1A1AA]">&bull; {log.category}</span>
+                  <span className="text-[10px] text-[#a3a3a3]">&bull; {log.category}</span>
                 </div>
-                <p className="text-xs text-[#A1A1AA] leading-relaxed">{log.details}</p>
-                <div className="flex items-center gap-4 text-[10px] text-[#71717A] pt-1">
+                <p className="text-xs text-[#a3a3a3] leading-relaxed break-words">{log.details}</p>
+                <div className="flex items-center gap-4 flex-wrap text-[10px] text-[#a3a3a3] pt-1">
                   <span className="flex items-center gap-1">
-                    <User className="w-3 h-3 text-[#FFB900]" />
-                    {log.admin}
+                    <User className="w-3 h-3 text-[#f5c518]" />
+                    {log.actor}
                   </span>
                   <span className="flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-[#A1A1AA]" />
+                    <Clock className="w-3 h-3 text-[#a3a3a3]" />
                     {log.timestamp}
                   </span>
-                  <span>IP: {log.ip}</span>
                 </div>
               </div>
 
               <div className="shrink-0">
-                <span className="text-[10px] text-[#10B981] font-bold bg-[#10B981]/10 border border-[#10B981]/30 px-2.5 py-1 rounded-none">
-                  LOGGED
+                <span className="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-none">
+                  VERIFIED LOG
                 </span>
               </div>
             </div>

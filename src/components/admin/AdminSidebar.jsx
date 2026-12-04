@@ -8,6 +8,7 @@ import {
   CreditCard,
   BarChart3,
   Settings,
+  Bell,
   ChevronRight,
   Shield,
   X,
@@ -45,6 +46,8 @@ export const NAV_GROUPS = [
     id: 'system',
     title: 'SYSTEM',
     items: [
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'audit-logs', label: 'Audit Logs', icon: Shield },
       { id: 'settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -164,6 +167,7 @@ export default function AdminSidebar({
     if (itemId === 'finance' && activeTab === 'payments') return true
     if (itemId === 'reports' && activeTab === 'analytics') return true
     if (itemId === 'matches' && activeTab === 'match-control') return true
+    if (itemId === 'audit-logs' && activeTab === 'audit') return true
     return false
   }
 

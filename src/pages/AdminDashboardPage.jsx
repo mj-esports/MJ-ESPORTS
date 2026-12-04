@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useParams, useLocation } from 'react-router-dom'
 import { useTournaments } from '../contexts/TournamentContext'
 import AdminHeader from '../components/admin/AdminHeader'
@@ -6,7 +6,6 @@ import AdminSidebar, { NAV_ITEMS } from '../components/admin/AdminSidebar'
 import CommandCenterView from '../components/admin/CommandCenterView'
 import FinanceDashboardView from '../components/admin/FinanceDashboardView'
 import TournamentCenterView from '../components/admin/TournamentCenterView'
-import RegistrationQueueView from '../components/admin/RegistrationQueueView'
 import PaymentVerificationView from '../components/admin/PaymentVerificationView'
 import MatchControlView from '../components/admin/MatchControlView'
 import PlayerDirectoryView from '../components/admin/PlayerDirectoryView'
@@ -32,7 +31,7 @@ export default function AdminDashboardPage({ defaultTab }) {
   const params = useParams()
   const location = useLocation()
 
-  const resolveTab = () => {
+  const resolveTab = useCallback(() => {
     if (defaultTab) return defaultTab
     if (params.tab) {
       const normalizedParam = params.tab.toLowerCase()
@@ -41,6 +40,8 @@ export default function AdminDashboardPage({ defaultTab }) {
       if (normalizedParam === 'leaderboards' || normalizedParam === 'leaderboard') return 'results'
       if (normalizedParam === 'payments') return 'finance'
       if (normalizedParam === 'analytics') return 'reports'
+      if (normalizedParam === 'audit' || normalizedParam === 'audit-logs') return 'audit-logs'
+      if (normalizedParam === 'notifications') return 'notifications'
       const found = NAV_ITEMS.find((item) => item.id === normalizedParam)
       if (found) return found.id
     }
@@ -53,16 +54,17 @@ export default function AdminDashboardPage({ defaultTab }) {
       if (normalizedQuery === 'leaderboards' || normalizedQuery === 'leaderboard') return 'results'
       if (normalizedQuery === 'payments') return 'finance'
       if (normalizedQuery === 'analytics') return 'reports'
+      if (normalizedQuery === 'audit' || normalizedQuery === 'audit-logs') return 'audit-logs'
+      if (normalizedQuery === 'notifications') return 'notifications'
       const found = NAV_ITEMS.find((item) => item.id === normalizedQuery)
       if (found) return found.id
     }
     return 'dashboard'
-  }
+  }, [defaultTab, params.tab, location.search])
 
   const [activeTab, setActiveTab] = useState(resolveTab)
   const [selectedTournamentIdForTab, setSelectedTournamentIdForTab] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [adminSearch, setAdminSearch] = useState('')
 
   const handleTabChange = (tab, tournamentId = null) => {
     setActiveTab(tab)
@@ -72,17 +74,21 @@ export default function AdminDashboardPage({ defaultTab }) {
   }
 
   // Sub-tab states for advanced options inside pages
-  const [tournamentsSubTab, setTournamentsSubTab] = useState('center') // 'center' | 'queue'
   const [playersSubTab, setPlayersSubTab] = useState('directory') // 'directory' | 'teams'
   const [paymentsSubTab, setPaymentsSubTab] = useState('finance') // 'finance' | 'verification'
   const [reportsSubTab, setReportsSubTab] = useState('reports') // 'reports' | 'telemetry'
 
   useEffect(() => {
-    const target = resolveTab()
-    if (target !== activeTab) {
-      setActiveTab(target)
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      const target = resolveTab()
+      setActiveTab((prev) => (prev === target ? prev : target))
+    })
+    return () => {
+      cancelled = true
     }
-  }, [params.tab, location.search, defaultTab])
+  }, [resolveTab])
 
   const activeNavItem = NAV_ITEMS.find((item) => item.id === activeTab) || NAV_ITEMS[0]
 
@@ -92,7 +98,6 @@ export default function AdminDashboardPage({ defaultTab }) {
       {/* 2026 Figma Admin Top Header */}
       <AdminHeader
         pageTitle={activeNavItem.label}
-        onSearch={(query) => setAdminSearch(query)}
         onOpenMobileSidebar={() => setMobileOpen(true)}
       />
 
@@ -131,7 +136,7 @@ export default function AdminDashboardPage({ defaultTab }) {
                 <div className="flex items-center bg-[#181818] p-1 rounded-none border border-white/10 text-xs font-headline font-bold uppercase tracking-wider">
                   <button
                     onClick={() => setPlayersSubTab('directory')}
-                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                       playersSubTab === 'directory'
                         ? 'bg-[#f5c518] text-[#090909] font-black'
                         : 'text-[#a3a3a3] hover:text-white'
@@ -141,7 +146,7 @@ export default function AdminDashboardPage({ defaultTab }) {
                   </button>
                   <button
                     onClick={() => setPlayersSubTab('teams')}
-                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                       playersSubTab === 'teams'
                         ? 'bg-[#f5c518] text-[#090909] font-black'
                         : 'text-[#a3a3a3] hover:text-white'
@@ -156,7 +161,7 @@ export default function AdminDashboardPage({ defaultTab }) {
                 <div className="flex items-center bg-[#181818] p-1 rounded-none border border-white/10 text-xs font-headline font-bold uppercase tracking-wider">
                   <button
                     onClick={() => setPaymentsSubTab('finance')}
-                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                       paymentsSubTab === 'finance'
                         ? 'bg-[#f5c518] text-[#090909] font-black'
                         : 'text-[#a3a3a3] hover:text-white'
@@ -166,7 +171,7 @@ export default function AdminDashboardPage({ defaultTab }) {
                   </button>
                   <button
                     onClick={() => setPaymentsSubTab('verification')}
-                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                       paymentsSubTab === 'verification'
                         ? 'bg-[#f5c518] text-[#090909] font-black'
                         : 'text-[#a3a3a3] hover:text-white'
@@ -181,7 +186,7 @@ export default function AdminDashboardPage({ defaultTab }) {
                 <div className="flex items-center bg-[#181818] p-1 rounded-none border border-white/10 text-xs font-headline font-bold uppercase tracking-wider">
                   <button
                     onClick={() => setReportsSubTab('reports')}
-                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                       reportsSubTab === 'reports'
                         ? 'bg-[#f5c518] text-[#090909] font-black'
                         : 'text-[#a3a3a3] hover:text-white'
@@ -191,7 +196,7 @@ export default function AdminDashboardPage({ defaultTab }) {
                   </button>
                   <button
                     onClick={() => setReportsSubTab('telemetry')}
-                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[36px] ${
+                    className={`px-3.5 py-1.5 rounded-none transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] ${
                       reportsSubTab === 'telemetry'
                         ? 'bg-[#f5c518] text-[#090909] font-black'
                         : 'text-[#a3a3a3] hover:text-white'
@@ -271,6 +276,12 @@ export default function AdminDashboardPage({ defaultTab }) {
                 {reportsSubTab === 'telemetry' && <AnalyticsView tournaments={tournaments} />}
               </>
             )}
+
+            {/* Broadcast Notifications */}
+            {activeTab === 'notifications' && <AdminNotificationsView />}
+
+            {/* Audit Logs */}
+            {activeTab === 'audit-logs' && <AdminAuditLogsView />}
 
             {/* System Settings */}
             {activeTab === 'settings' && <SettingsView />}
