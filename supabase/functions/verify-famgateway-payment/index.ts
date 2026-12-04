@@ -12,7 +12,7 @@ import {
 
 const FAMGATEWAY_EXPIRED_STATUSES = new Set(['EXPIRED'])
 const FAMGATEWAY_FAILED_STATUSES = new Set(['FAILED', 'CANCELLED'])
-const GATEWAY_FETCH_TIMEOUT_MS = 6000
+const GATEWAY_FETCH_TIMEOUT_MS = 4000
 const PENDING_BANK_CONFIRMATION_MESSAGE =
   'Bank confirmation is still in progress. Please wait a few seconds and check again.'
 
@@ -277,26 +277,27 @@ serve(async (req: Request) => {
       )
     }
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+    const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim()
+    const supabaseAnonKey = (Deno.env.get('SUPABASE_ANON_KEY') || '').trim()
+    const supabaseServiceKey = (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '').trim()
     const famgatewayApiKey = (Deno.env.get('FAMGATEWAY_API_KEY') || '').trim()
     const famgatewayApiUrl = (Deno.env.get('FAMGATEWAY_API_URL') || 'https://famgateway.in/api').trim()
 
-    // 1. Authenticate caller strictly
-    const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Authorization: authHeader } },
-    })
-    const { data: { user }, error: authError } = await supabaseClient.auth.getUser()
-
-    if (authError || !user) {
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey) {
+      logStructuredVerifyEvent('error', {
+        error_code: 'SUPABASE_CONFIG_INVALID',
+        message: 'Required Supabase runtime environment variables are missing.',
+      })
       return new Response(
-        JSON.stringify({ error: 'Unauthorized: invalid or expired session' }),
-        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        JSON.stringify({
+          error: 'Payment verification service configuration is incomplete. Please contact support.',
+          error_code: 'SUPABASE_CONFIG_INVALID',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    // 2. Parse request payload
+    // 1. Parse and validate request payload before issuing concurrent network calls
     let body: any
     try {
       body = await req.json()
@@ -307,7 +308,7 @@ serve(async (req: Request) => {
       )
     }
 
-    const { order_id, tournament_id } = body
+    const { order_id, tournament_id } = body || {}
 
     if (!order_id || !tournament_id) {
       return new Response(
@@ -320,7 +321,7 @@ serve(async (req: Request) => {
     const cleanTournamentId = String(tournament_id).trim()
 
     // Reject mock order identifiers as invalid/unverifiable payment references
-    if (cleanOrderId.startsWith('ORD_MOCK_') || /^TEST[-_]/i.test(cleanOrderId)) {
+    if (!cleanOrderId || !cleanTournamentId || cleanOrderId.startsWith('ORD_MOCK_') || /^TEST[-_]/i.test(cleanOrderId)) {
       return new Response(
         JSON.stringify({
           error: 'Invalid order reference: mock orders cannot be verified.',
@@ -330,18 +331,41 @@ serve(async (req: Request) => {
       )
     }
 
+    // 2. Parallelize caller JWT authentication and DB-first payment row lookup
+    const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    })
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
 
-    // 3. DB-first lookup: inspect existing payment record before any external FamGateway request
-    const { data: paymentRecord, error: fetchError } = await supabaseAdmin
-      .from('tournament_payments')
-      .select('*')
-      .eq('provider_order_id', cleanOrderId)
-      .eq('tournament_id', cleanTournamentId)
-      .eq('user_id', user.id)
-      .single()
+    const [
+      { data: { user }, error: authError },
+      { data: paymentRecord, error: fetchError },
+    ] = await Promise.all([
+      supabaseClient.auth.getUser(),
+      supabaseAdmin
+        .from('tournament_payments')
+        .select('*')
+        .eq('provider_order_id', cleanOrderId)
+        .eq('tournament_id', cleanTournamentId)
+        .maybeSingle(),
+    ])
 
-    if (fetchError || !paymentRecord) {
+    // Strict auth check FIRST before exposing any payment record outcome
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: invalid or expired session' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    // 3. Enforce ownership (user_id === user.id), tournament scope, and order ID match in memory
+    if (
+      fetchError ||
+      !paymentRecord ||
+      paymentRecord.user_id !== user.id ||
+      String(paymentRecord.tournament_id) !== cleanTournamentId ||
+      paymentRecord.provider_order_id !== cleanOrderId
+    ) {
       return new Response(
         JSON.stringify({ error: 'Payment order record not found for this tournament and user' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -354,6 +378,7 @@ serve(async (req: Request) => {
         .from('tournament_registrations')
         .select('id, tournament_id, team_name, captain_name, free_fire_uid, captain_phone, email, mode, teammates, teammate_igns, status, payment_status, payment_id, transaction_id, registered_at')
         .eq('id', paymentRecord.registration_id)
+        .eq('tournament_id', cleanTournamentId)
         .maybeSingle()
 
       return new Response(
@@ -582,7 +607,7 @@ serve(async (req: Request) => {
       })
       rawVerifyText = await verifyRes.text()
     } catch (fetchErr: any) {
-      const isTimeout = fetchErr?.name === 'AbortError'
+      const isTimeout = fetchErr?.name === 'AbortError' || fetchErr?.name === 'TimeoutError'
       logStructuredVerifyEvent('warn', {
         error_code: isTimeout ? 'GATEWAY_TIMEOUT' : 'GATEWAY_FETCH_ERROR',
         message: isTimeout
