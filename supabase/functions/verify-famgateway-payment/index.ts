@@ -283,35 +283,6 @@ serve(async (req: Request) => {
     const famgatewayApiKey = (Deno.env.get('FAMGATEWAY_API_KEY') || '').trim()
     const famgatewayApiUrl = (Deno.env.get('FAMGATEWAY_API_URL') || 'https://famgateway.in/api').trim()
 
-    // Fail-closed credential check: Reject missing, empty, or whitespace-only API keys
-    if (!famgatewayApiKey) {
-      console.error('[verify-famgateway-payment] FAMGATEWAY_API_KEY is not configured in Supabase Edge Function Secrets')
-      return new Response(
-        JSON.stringify({
-          error: 'Payment verification service is misconfigured. Please contact support.',
-          error_code: 'GATEWAY_SECRET_NOT_CONFIGURED',
-        }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
-    // Validate gateway API URL format fail-closed
-    try {
-      const parsedApiUrl = new URL(famgatewayApiUrl)
-      if (parsedApiUrl.protocol !== 'http:' && parsedApiUrl.protocol !== 'https:') {
-        throw new Error('Invalid protocol')
-      }
-    } catch {
-      console.error('[verify-famgateway-payment] FAMGATEWAY_API_URL is invalid:', famgatewayApiUrl)
-      return new Response(
-        JSON.stringify({
-          error: 'Payment verification service configuration is invalid. Please contact support.',
-          error_code: 'GATEWAY_CONFIG_INVALID',
-        }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
-    }
-
     // 1. Authenticate caller strictly
     const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -361,7 +332,7 @@ serve(async (req: Request) => {
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
 
-    // 3. Fetch existing pending/verified payment record
+    // 3. DB-first lookup: inspect existing payment record before any external FamGateway request
     const { data: paymentRecord, error: fetchError } = await supabaseAdmin
       .from('tournament_payments')
       .select('*')
@@ -377,26 +348,35 @@ serve(async (req: Request) => {
       )
     }
 
-    // 4. Idempotency guards
-    if (paymentRecord.status === 'CONSUMED') {
+    // 4. DB-first fast path & idempotency guards (short-circuits before calling FamGateway)
+    if (paymentRecord.status === 'CONSUMED' && paymentRecord.registration_id) {
+      const { data: existingRegistration } = await supabaseAdmin
+        .from('tournament_registrations')
+        .select('id, tournament_id, team_name, captain_name, free_fire_uid, captain_phone, email, mode, teammates, teammate_igns, status, payment_status, payment_id, transaction_id, registered_at')
+        .eq('id', paymentRecord.registration_id)
+        .maybeSingle()
+
       return new Response(
         JSON.stringify({
           success: true,
           status: 'CONSUMED',
           already_consumed: true,
           registration_id: paymentRecord.registration_id,
+          teamRecord: existingRegistration || null,
           payment_id: paymentRecord.id,
           order_id: paymentRecord.provider_order_id,
-          utr: paymentRecord.metadata?.bank_utr || null,
+          utr: paymentRecord.metadata?.verified_utr || paymentRecord.metadata?.bank_utr || null,
           provider_payment_id: paymentRecord.provider_payment_id,
           payment_reference: paymentRecord.provider_payment_id,
+          amount: paymentRecord.amount,
+          currency: paymentRecord.currency || 'INR',
           message: 'Payment has already been confirmed and consumed for registration.',
         }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
 
-    if (paymentRecord.status === 'VERIFIED') {
+    if (paymentRecord.status === 'VERIFIED' || paymentRecord.status === 'CONSUMED') {
       // Historical test payments protection: Preserve in VERIFIED state for operator review
       if (PROTECTED_TEST_ORDERS.has(cleanOrderId) || PROTECTED_TEST_ORDERS.has(paymentRecord.provider_order_id)) {
         return new Response(
@@ -548,6 +528,34 @@ serve(async (req: Request) => {
     // We proceed to query FamGateway to verify whether the bank captured the payment late.
     if (paymentRecord.status === 'FAILED') {
       console.log(`[verify-famgateway-payment] Order ${cleanOrderId} is locally marked FAILED. Querying FamGateway for late capture confirmation...`)
+    }
+
+    // Fail-closed gateway credential check right before external FamGateway API verification
+    if (!famgatewayApiKey) {
+      console.error('[verify-famgateway-payment] FAMGATEWAY_API_KEY is not configured in Supabase Edge Function Secrets')
+      return new Response(
+        JSON.stringify({
+          error: 'Payment verification service is misconfigured. Please contact support.',
+          error_code: 'GATEWAY_SECRET_NOT_CONFIGURED',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    try {
+      const parsedApiUrl = new URL(famgatewayApiUrl)
+      if (parsedApiUrl.protocol !== 'http:' && parsedApiUrl.protocol !== 'https:') {
+        throw new Error('Invalid protocol')
+      }
+    } catch {
+      console.error('[verify-famgateway-payment] FAMGATEWAY_API_URL is invalid:', famgatewayApiUrl)
+      return new Response(
+        JSON.stringify({
+          error: 'Payment verification service configuration is invalid. Please contact support.',
+          error_code: 'GATEWAY_CONFIG_INVALID',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
     // 5. Query FamGateway API v2: GET /api/verify-order.php?order_id={order_id}

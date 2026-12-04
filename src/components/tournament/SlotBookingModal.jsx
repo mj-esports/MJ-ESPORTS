@@ -365,7 +365,7 @@ function evaluateRegistrationValidation({
 }
 
 export default function SlotBookingModal({ tournament, onClose, onRegistered }) {
-  const { registerTeam, registerTeamWithWallet } = useTournaments()
+  const { registerTeam, registerTeamWithWallet, refreshUserTournamentState } = useTournaments()
   const { user, profile } = useAuth()
   const { showSuccess, showError } = useToast()
   const navigate = useNavigate()
@@ -517,8 +517,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const consecutivePollCountRef = useRef(0)
   const recheckPendingRef = useRef(false)
   const runVerificationRef = useRef(null)
+  const realtimeConsumedHandlerRef = useRef(null)
   const recoveryRanRef = useRef(false)
   const lastFocusCheckAtRef = useRef(0)
+  const orderCreatedAtRef = useRef(0)
+  const lastAppReturnAtRef = useRef(0)
   const activeStepRef = useRef(activeStep)
   const hasSavedDraftRef = useRef(hasSavedDraftContent(initialDraft, user, profile))
 
@@ -841,10 +844,89 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
   }, [hasUnsavedOrActiveFlow])
 
+  const famgatewayOrderId = famgatewaySession?.orderId || null
+  const famgatewayPaymentRecordId = famgatewaySession?.paymentRecordId || null
+  const famgatewayOrderCreatedAt = Number(famgatewaySession?.createdAt) || 0
+
+  const finalizeConfirmedSlot = useCallback(
+    ({ registeredRecord, effectivePayload, paymentId, fallbackRef }) => {
+      const cleanName = isSolo
+        ? ''
+        : (registeredRecord?.team_name || effectivePayload?.name || sanitizeString(formData.teamName))
+      const cleanCaptain =
+        registeredRecord?.captain_name ||
+        registeredRecord?.captain_ign ||
+        effectivePayload?.captain ||
+        toCanonicalIgn(formData.captainName)
+      const cleanUid =
+        registeredRecord?.free_fire_uid ||
+        registeredRecord?.captain_uid ||
+        effectivePayload?.freeFireUid ||
+        sanitizeString(formData.freeFireUid)
+      const resolvedRefId =
+        effectivePayload?.refId ||
+        registeredRecord?.registration_ref ||
+        registeredRecord?.team_name ||
+        'REG-CONFIRMED'
+
+      isTerminalRef.current = true
+      cleanupPaymentListeners()
+      clearRegistrationDraft(tournamentId, userId)
+      setError(null)
+      setPendingStatusBanner(null)
+      setIsVerifyingFamgateway(false)
+      setSubmittingStep('')
+      setFamgatewaySession(null)
+      setIsRecoveredPayment(false)
+
+      showSuccess(
+        'Payment & Registration Confirmed',
+        `Slot Confirmed • Ref: ${resolvedRefId || paymentId || fallbackRef}`
+      )
+
+      if (onRegistered && registeredRecord) {
+        onRegistered(registeredRecord)
+      }
+      Promise.resolve(refreshUserTournamentState?.()).catch(() => {})
+
+      setRegistrationSummary({
+        refId: resolvedRefId,
+        teamName: cleanName,
+        captain: cleanCaptain,
+        mode,
+        freeFireUid: cleanUid,
+        teammates: effectivePayload?.teammates || [],
+        teammateIgns: effectivePayload?.teammateIgns || [],
+        status: registeredRecord?.status || 'Approved',
+        paymentStatus: registeredRecord?.payment_status || 'Paid',
+        paymentId: paymentId || fallbackRef,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        registeredRecord,
+      })
+      setActiveStep('confirmed')
+    },
+    [
+      cleanupPaymentListeners,
+      formData.captainName,
+      formData.freeFireUid,
+      formData.teamName,
+      isSolo,
+      mode,
+      onRegistered,
+      refreshUserTournamentState,
+      showSuccess,
+      tournamentId,
+      userId,
+    ]
+  )
+
   // Process authoritative server verification result
   const processVerificationResult = useCallback(
     async (verifyRes, currentOrderId) => {
-      if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
+      if (
+        !isMountedRef.current ||
+        activeOrderIdRef.current !== (currentOrderId || famgatewayPaymentRecordId)
+      ) {
         return false
       }
 
@@ -927,31 +1009,12 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
         }
 
-        clearRegistrationDraft(tournamentId, userId)
-        showSuccess(
-          'Payment & Registration Confirmed',
-          `Slot Confirmed • Ref: ${effectivePayload?.refId || verifyRes.utr || currentOrderId}`
-        )
-        if (onRegistered) onRegistered(registeredRecord)
-
-        setRegistrationSummary({
-          refId: effectivePayload?.refId || registeredRecord?.team_name || 'REG-CONFIRMED',
-          teamName: isSolo ? '' : (registeredRecord?.team_name || effectivePayload.name || sanitizeString(formData.teamName)),
-          captain: registeredRecord?.captain_name || effectivePayload.captain || toCanonicalIgn(formData.captainName),
-          mode,
-          freeFireUid: registeredRecord?.free_fire_uid || effectivePayload.freeFireUid || sanitizeString(formData.freeFireUid),
-          teammates: effectivePayload?.teammates || [],
-          teammateIgns: effectivePayload?.teammateIgns || [],
-          status: 'Approved',
-          paymentStatus: 'Paid',
-          paymentId: verifyRes.utr || currentOrderId,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        finalizeConfirmedSlot({
           registeredRecord,
+          effectivePayload,
+          paymentId: verifyRes.utr || currentOrderId,
+          fallbackRef: currentOrderId,
         })
-        setActiveStep('confirmed')
-        setFamgatewaySession(null)
-        setIsRecoveredPayment(false)
-        setIsVerifyingFamgateway(false)
         return true
       } else if (normalizedStatus === 'EXPIRED' || normalizedStatus === 'FAILED') {
         isTerminalRef.current = true
@@ -986,25 +1049,123 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     },
     [
       cleanupPaymentListeners,
+      famgatewayPaymentRecordId,
+      finalizeConfirmedSlot,
       formData,
       handleCapacitySaturationRefund,
       isDuo,
       isSolo,
       isSquad,
       mode,
-      onRegistered,
       pendingRegistrationPayload,
       registerTeam,
       showError,
-      showSuccess,
       tournamentId,
       userId,
     ]
   )
 
-  const famgatewayOrderId = famgatewaySession?.orderId
+  const handleRealtimeConsumedRow = useCallback(
+    (newRow, currentOrderId) => {
+      if (!newRow || !isMountedRef.current || isTerminalRef.current) return
+      const activeKey = famgatewayOrderId || famgatewayPaymentRecordId
+      if (!activeKey || activeOrderIdRef.current !== activeKey) return
 
-  // Core verification runner with concurrency guard and bounded exponential backoff
+      const fallbackTeammatesCount = isDuo ? 1 : isSquad ? 3 : 0
+      const regMeta = newRow?.metadata?.registration_data || {}
+      const effectivePayload = pendingRegistrationPayload || {
+        refId: regMeta.refId || `REG-MJ-${Date.now().toString(36).toUpperCase()}`,
+        name:
+          regMeta.name ||
+          (isSolo
+            ? (toCanonicalIgn(formData.teamName || formData.playerIgn || formData.captainName) || 'Solo Player')
+            : sanitizeString(formData.teamName)),
+        captain: regMeta.captain || toCanonicalIgn(formData.captainName),
+        email: regMeta.email || sanitizeString(formData.email),
+        freeFireUid: regMeta.freeFireUid || sanitizeString(formData.freeFireUid),
+        whatsappNumber: regMeta.whatsappNumber || sanitizeString(formData.whatsappNumber),
+        mode,
+        teammates:
+          Array.isArray(regMeta.teammates) && regMeta.teammates.length > 0
+            ? regMeta.teammates
+            : formData.teammates.slice(0, fallbackTeammatesCount).map((t) => sanitizeString(t)),
+        teammateIgns:
+          Array.isArray(regMeta.teammateIgns) && regMeta.teammateIgns.length > 0
+            ? regMeta.teammateIgns
+            : formData.teammateIgns.slice(0, fallbackTeammatesCount).map((t) => toCanonicalIgn(t)),
+      }
+
+      const paymentRef =
+        newRow?.metadata?.verified_utr ||
+        newRow?.metadata?.bank_utr ||
+        newRow?.provider_payment_id ||
+        currentOrderId ||
+        newRow?.provider_order_id
+
+      const registeredRecord = {
+        id: newRow.registration_id,
+        team_name: effectivePayload.name,
+        captain_name: effectivePayload.captain,
+        captain_ign: effectivePayload.captain,
+        free_fire_uid: effectivePayload.freeFireUid,
+        captain_uid: effectivePayload.freeFireUid,
+        captain_phone: effectivePayload.whatsappNumber,
+        email: effectivePayload.email,
+        mode,
+        registration_ref: effectivePayload.refId,
+        status: 'Approved',
+        payment_status: 'Paid',
+        payment_id: newRow.id,
+        transaction_id: paymentRef,
+      }
+
+      finalizeConfirmedSlot({
+        registeredRecord,
+        effectivePayload,
+        paymentId: paymentRef,
+        fallbackRef: currentOrderId || newRow?.provider_order_id || newRow.id,
+      })
+    },
+    [
+      famgatewayOrderId,
+      famgatewayPaymentRecordId,
+      finalizeConfirmedSlot,
+      formData.captainName,
+      formData.email,
+      formData.freeFireUid,
+      formData.playerIgn,
+      formData.teamName,
+      formData.teammateIgns,
+      formData.teammates,
+      formData.whatsappNumber,
+      isDuo,
+      isSolo,
+      isSquad,
+      mode,
+      pendingRegistrationPayload,
+    ]
+  )
+
+  useEffect(() => {
+    realtimeConsumedHandlerRef.current = handleRealtimeConsumedRow
+  }, [handleRealtimeConsumedRow])
+
+  // Adaptive polling schedule: 2.5s burst for first 15s (or 15s after UPI app return), 4s for 15-45s, 7s after
+  const getAdaptivePollDelayMs = useCallback(() => {
+    const now = Date.now()
+    const sinceOrderMs = orderCreatedAtRef.current > 0 ? Math.max(0, now - orderCreatedAtRef.current) : 0
+    const sinceReturnMs = lastAppReturnAtRef.current > 0 ? Math.max(0, now - lastAppReturnAtRef.current) : Infinity
+
+    if (sinceOrderMs < 15000 || sinceReturnMs < 15000) {
+      return 2500
+    }
+    if (sinceOrderMs < 45000 || sinceReturnMs < 45000) {
+      return 4000
+    }
+    return 7000
+  }, [])
+
+  // Core verification runner with concurrency guard and adaptive polling cadence
   const runVerification = useCallback(
     async (trigger = 'poll') => {
       const currentOrderId = famgatewayOrderId
@@ -1014,9 +1175,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
       // Concurrency lock: strictly prevent overlapping verification requests
       if (verificationInFlightRef.current || isPollingRef.current) {
-        if (trigger === 'realtime') {
-          // If a poll is in-flight when Realtime signals an update, queue an immediate recheck
-          recheckPendingRef.current = true
+        if (trigger === 'realtime' || trigger === 'focus') {
+          // If a poll is in-flight when Realtime or app-return triggers, queue an immediate recheck
+          recheckPendingRef.current = trigger
         }
         return verificationPromiseRef.current
       }
@@ -1049,7 +1210,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             tournamentId,
           })
 
-          if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
+          if (!isMountedRef.current || activeOrderIdRef.current !== (currentOrderId || famgatewayPaymentRecordId)) {
             return null
           }
 
@@ -1065,12 +1226,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               isRetryableError: false,
             })
 
-            // Schedule next poll with bounded exponential backoff: 2s -> 3s -> 4.5s -> 6s max
             consecutivePollCountRef.current += 1
-            const delays = [2000, 3000, 4500, 6000]
-            const nextDelay = delays[Math.min(consecutivePollCountRef.current, delays.length - 1)]
+            const nextDelay = getAdaptivePollDelayMs()
 
-            if (isMountedRef.current && !isTerminalRef.current && activeOrderIdRef.current === currentOrderId) {
+            if (isMountedRef.current && !isTerminalRef.current && activeOrderIdRef.current === (currentOrderId || famgatewayPaymentRecordId)) {
               pollTimeoutRef.current = setTimeout(() => {
                 runVerificationRef.current?.('poll')
               }, nextDelay)
@@ -1078,7 +1237,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
           return verifyRes
         } catch (err) {
-          if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) return null
+          if (!isMountedRef.current || activeOrderIdRef.current !== (currentOrderId || famgatewayPaymentRecordId)) return null
           console.warn(`[FamGateway ${trigger} Verification Warning]:`, err?.message)
 
           setError(null)
@@ -1089,11 +1248,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             isRetryableError: true,
           })
 
-          // On non-terminal transient failure, schedule next poll with backoff
-          if (!isTerminalRef.current && activeOrderIdRef.current === currentOrderId) {
+          // On non-terminal transient failure, schedule next poll with adaptive cadence
+          if (!isTerminalRef.current && activeOrderIdRef.current === (currentOrderId || famgatewayPaymentRecordId)) {
             consecutivePollCountRef.current += 1
-            const delays = [2000, 3000, 4500, 6000]
-            const nextDelay = delays[Math.min(consecutivePollCountRef.current, delays.length - 1)]
+            const nextDelay = getAdaptivePollDelayMs()
             pollTimeoutRef.current = setTimeout(() => {
               runVerificationRef.current?.('poll')
             }, nextDelay)
@@ -1109,10 +1267,16 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             setIsVerifyingFamgateway(false)
           }
 
-          // Drain any pending Realtime trigger if state is not terminal
-          if (recheckPendingRef.current && !isTerminalRef.current && isMountedRef.current && activeOrderIdRef.current === currentOrderId) {
+          // Drain any queued Realtime or focus trigger immediately if state is not terminal
+          if (
+            recheckPendingRef.current &&
+            !isTerminalRef.current &&
+            isMountedRef.current &&
+            activeOrderIdRef.current === (currentOrderId || famgatewayPaymentRecordId)
+          ) {
+            const queuedTrigger = typeof recheckPendingRef.current === 'string' ? recheckPendingRef.current : 'realtime'
             recheckPendingRef.current = false
-            runVerificationRef.current?.('realtime')
+            runVerificationRef.current?.(queuedTrigger)
           }
         }
       })()
@@ -1120,7 +1284,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       verificationPromiseRef.current = verificationPromise
       return verificationPromise
     },
-    [famgatewayOrderId, processVerificationResult, tournamentId]
+    [famgatewayOrderId, famgatewayPaymentRecordId, getAdaptivePollDelayMs, processVerificationResult, tournamentId]
   )
   useEffect(() => {
     runVerificationRef.current = runVerification
@@ -1177,6 +1341,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             registeredRecord: settledReg,
           })
           if (onRegistered) onRegistered(settledReg)
+          Promise.resolve(refreshUserTournamentState?.()).catch(() => {})
           return
         }
 
@@ -1243,6 +1408,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           })
           if (onRegistered) onRegistered({ id: matchedPayment.registration_id })
+          Promise.resolve(refreshUserTournamentState?.()).catch(() => {})
           return
         }
 
@@ -1313,16 +1479,19 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     numericEntryFee,
     onRegistered,
     pendingRegistrationPayload,
+    refreshUserTournamentState,
     tournament?.id,
     user?.id,
     user?.user_metadata?.freeFireUid,
     user?.user_metadata?.username,
   ])
 
-  // Supabase Realtime payment subscription + safe self-scheduling polling fallback
+  // Supabase Realtime payment subscription + adaptive polling + UPI app-switch check
   useEffect(() => {
     const currentOrderId = famgatewayOrderId
-    if (!currentOrderId) {
+    const currentPaymentRecordId = famgatewayPaymentRecordId
+    const activeKey = currentOrderId || currentPaymentRecordId
+    if (!activeKey) {
       cleanupPaymentListeners()
       activeOrderIdRef.current = null
       isTerminalRef.current = false
@@ -1331,21 +1500,29 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       isPollingRef.current = false
       verificationInFlightRef.current = false
       verificationPromiseRef.current = null
+      orderCreatedAtRef.current = 0
+      lastAppReturnAtRef.current = 0
       return
     }
 
-    activeOrderIdRef.current = currentOrderId
+    cleanupPaymentListeners()
+    activeOrderIdRef.current = activeKey
     isTerminalRef.current = false
     consecutivePollCountRef.current = 0
     recheckPendingRef.current = false
     isPollingRef.current = false
     verificationInFlightRef.current = false
     verificationPromiseRef.current = null
+    orderCreatedAtRef.current = famgatewayOrderCreatedAt > 0 ? famgatewayOrderCreatedAt : Date.now()
+    lastAppReturnAtRef.current = 0
 
     // 1. Establish Supabase Realtime channel for instant server-pushed payment status
     if (isSupabaseConfigured && supabase) {
       try {
-        const channelName = `payment_order_${currentOrderId}`
+        const channelName = `payment_order_${activeKey}`
+        const realtimeFilter = currentOrderId
+          ? `provider_order_id=eq.${currentOrderId}`
+          : `id=eq.${currentPaymentRecordId}`
         const channel = supabase
           .channel(channelName)
           .on(
@@ -1354,7 +1531,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               event: 'UPDATE',
               schema: 'public',
               table: 'tournament_payments',
-              filter: `provider_order_id=eq.${currentOrderId}`,
+              filter: realtimeFilter,
             },
             (payload) => {
               const newRow = payload?.new
@@ -1362,18 +1539,31 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 !newRow ||
                 !isMountedRef.current ||
                 isTerminalRef.current ||
-                activeOrderIdRef.current !== currentOrderId ||
-                (newRow.provider_order_id && newRow.provider_order_id !== currentOrderId)
+                activeOrderIdRef.current !== activeKey ||
+                (currentOrderId && newRow.provider_order_id && newRow.provider_order_id !== currentOrderId) ||
+                (!currentOrderId && currentPaymentRecordId && newRow.id && newRow.id !== currentPaymentRecordId)
               ) {
                 return
               }
 
               const status = String(newRow.status || '').toUpperCase()
 
-              // Security Rule: NEVER trust client-side Realtime event as standalone proof of payment.
-              // Always trigger server-side verification.
+              // Instant confirmation path when server webhook already consumed payment & linked registration_id
+              if (status === 'CONSUMED' && newRow.registration_id) {
+                realtimeConsumedHandlerRef.current?.(
+                  newRow,
+                  currentOrderId || newRow.provider_order_id
+                )
+                return
+              }
+
+              // Payment verified cleanly but slot not yet linked: immediately invoke Edge Function allocation
+              if (status === 'VERIFIED' && !newRow.registration_id) {
+                runVerificationRef.current?.('realtime')
+                return
+              }
+
               if (
-                status === 'VERIFIED' ||
                 status === 'CONSUMED' ||
                 status === 'FAILED' ||
                 status === 'EXPIRED' ||
@@ -1398,17 +1588,20 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       }
     }
 
-    // 2. Start initial polling after 2000ms as a reliable fallback / primary poll
-    pollTimeoutRef.current = setTimeout(() => {
-      runVerificationRef.current?.('poll')
-    }, 2000)
+    // 2. Start adaptive polling fallback (only needed when an order_id is present for verification API)
+    if (currentOrderId) {
+      const initialDelayMs = getAdaptivePollDelayMs()
+      pollTimeoutRef.current = setTimeout(() => {
+        runVerificationRef.current?.('poll')
+      }, initialDelayMs)
+    }
 
-    // 3. Mobile UPI app-switch auto-check when returning from GPay/PhonePe/Paytm (3000ms debounce)
+    // 3. Mobile UPI app-switch auto-check when returning from GPay/PhonePe/Paytm (1000ms debounce)
     const handleAppSwitchReturn = () => {
       if (
         !isMountedRef.current ||
         isTerminalRef.current ||
-        activeOrderIdRef.current !== currentOrderId
+        activeOrderIdRef.current !== activeKey
       ) {
         return
       }
@@ -1419,13 +1612,15 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         return
       }
       const now = Date.now()
-      if (now - lastFocusCheckAtRef.current < 3000) {
-        return
-      }
-      if (verificationInFlightRef.current || isPollingRef.current) {
+      if (now - lastFocusCheckAtRef.current < 1000) {
         return
       }
       lastFocusCheckAtRef.current = now
+      lastAppReturnAtRef.current = now
+      if (verificationInFlightRef.current || isPollingRef.current) {
+        recheckPendingRef.current = 'focus'
+        return
+      }
       runVerificationRef.current?.('focus')
     }
 
@@ -1452,7 +1647,13 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       }
       cleanupPaymentListeners()
     }
-  }, [famgatewayOrderId, cleanupPaymentListeners])
+  }, [
+    famgatewayOrderId,
+    famgatewayPaymentRecordId,
+    famgatewayOrderCreatedAt,
+    getAdaptivePollDelayMs,
+    cleanupPaymentListeners,
+  ])
 
   const handleManualStatusCheck = async () => {
     if (!famgatewayOrderId || isTerminalRef.current || isManualVerificationRef.current) return
