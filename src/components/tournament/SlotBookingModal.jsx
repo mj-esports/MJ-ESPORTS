@@ -24,7 +24,7 @@ import {
 import { useTournaments } from '../../contexts/TournamentContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
-import { isSupabaseConfigured, supabase } from '../../lib/supabase'
+import { isSupabaseConfigured, rawSupabaseUrl, supabase } from '../../lib/supabase'
 import { uploadProfileProof } from '../../services/playerEvidenceService'
 import {
   fetchUserWallet,
@@ -522,6 +522,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const lastFocusCheckAtRef = useRef(0)
   const orderCreatedAtRef = useRef(0)
   const lastAppReturnAtRef = useRef(0)
+  const prewarmedOrderIdRef = useRef(null)
   const activeStepRef = useRef(activeStep)
   const hasSavedDraftRef = useRef(hasSavedDraftContent(initialDraft, user, profile))
 
@@ -1150,16 +1151,20 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     realtimeConsumedHandlerRef.current = handleRealtimeConsumedRow
   }, [handleRealtimeConsumedRow])
 
-  // Adaptive polling schedule: 2.5s burst for first 15s (or 15s after UPI app return), 4s for 15-45s, 7s after
+  // Adaptive polling schedule: 1.5s burst for first 10s after UPI app return, 2.5s up to 15s, 4s for 15-45s, 7s after
   const getAdaptivePollDelayMs = useCallback(() => {
     const now = Date.now()
     const sinceOrderMs = orderCreatedAtRef.current > 0 ? Math.max(0, now - orderCreatedAtRef.current) : 0
-    const sinceReturnMs = lastAppReturnAtRef.current > 0 ? Math.max(0, now - lastAppReturnAtRef.current) : Infinity
+    const elapsedSinceReturn =
+      lastAppReturnAtRef.current > 0 ? Math.max(0, now - lastAppReturnAtRef.current) : Infinity
 
-    if (sinceOrderMs < 15000 || sinceReturnMs < 15000) {
+    if (elapsedSinceReturn < 10000) {
+      return 1500
+    }
+    if (sinceOrderMs < 15000 || elapsedSinceReturn < 15000) {
       return 2500
     }
-    if (sinceOrderMs < 45000 || sinceReturnMs < 45000) {
+    if (sinceOrderMs < 45000 || elapsedSinceReturn < 45000) {
       return 4000
     }
     return 7000
@@ -1502,6 +1507,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       verificationPromiseRef.current = null
       orderCreatedAtRef.current = 0
       lastAppReturnAtRef.current = 0
+      prewarmedOrderIdRef.current = null
       return
     }
 
@@ -1515,6 +1521,26 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     verificationPromiseRef.current = null
     orderCreatedAtRef.current = famgatewayOrderCreatedAt > 0 ? famgatewayOrderCreatedAt : Date.now()
     lastAppReturnAtRef.current = 0
+
+    // 0. Silent non-blocking Edge Function isolate pre-warm while player enters UPI PIN
+    const supabaseUrl = rawSupabaseUrl ? rawSupabaseUrl.replace(/\/+$/, '') : ''
+    if (
+      currentOrderId &&
+      isSupabaseConfigured &&
+      supabaseUrl &&
+      prewarmedOrderIdRef.current !== currentOrderId &&
+      typeof fetch === 'function'
+    ) {
+      prewarmedOrderIdRef.current = currentOrderId
+      try {
+        fetch(`${supabaseUrl}/functions/v1/verify-famgateway-payment`, {
+          method: 'OPTIONS',
+          keepalive: true,
+        }).catch(() => {})
+      } catch {
+        // Silent pre-warm is strictly best-effort
+      }
+    }
 
     // 1. Establish Supabase Realtime channel for instant server-pushed payment status
     if (isSupabaseConfigured && supabase) {
