@@ -20,7 +20,13 @@ import {
   calculateFilledPlayerSlots,
   calculateTotalPlayerSlots,
   calculateSlotFillPercentage,
+  getTournamentMode,
 } from '../utils/tournamentUtils'
+import {
+  resolveTournamentCardAction,
+  getCardCtaClassName,
+  getRegistrationSlotBadgeMeta,
+} from '../utils/tournamentCardUtils'
 
 const ACTIVE_EXCLUDED_STATUSES = new Set([
   'Completed',
@@ -77,8 +83,14 @@ function getStatusBadgeStyle(status) {
 }
 
 export default function Home() {
-  const { tournaments, loading } = useTournaments()
-  const { user, profile } = useAuth()
+  const {
+    tournaments,
+    loading,
+    isUserRegistered,
+    userRegistrationsByTournament,
+    pendingPaymentsByTournament,
+  } = useTournaments()
+  const { user, profile, isAuthenticated } = useAuth()
 
   const [leaderboardTournaments, setLeaderboardTournaments] = useState([])
   const [leaderboardProfiles, setLeaderboardProfiles] = useState([])
@@ -499,58 +511,95 @@ export default function Home() {
                         </div>
                         <div className="h-11 bg-[#27272A] rounded-none" />
                       </div>
-                    ) : spotlightTournament ? (
-                      <>
-                        <div>
-                          <span className="text-[10px] font-headline font-bold uppercase tracking-[0.2em] text-[#f5c518] block">
-                            NEXT FEATURED LOBBY
-                          </span>
-                          <h2 className="font-headline font-extrabold text-2xl sm:text-3xl text-white uppercase tracking-wide mt-1 truncate" title={spotlightTournament.title}>
-                            {spotlightTournament.title}
-                          </h2>
-                          <p className="text-xs font-mono text-[#A3A3A3] mt-1 truncate">
-                            {spotlightTournament.format || 'Squad'}
-                            {spotlightTournament.startDate ? ` • ${spotlightTournament.startDate}` : ''}
-                            {spotlightTournament.startTime ? ` • ${spotlightTournament.startTime}` : ''}
-                          </p>
-                        </div>
+                    ) : spotlightTournament ? (() => {
+                      const spotlightMode = getTournamentMode(spotlightTournament)
+                      const spotlightTeams = Number(
+                        spotlightTournament.registeredTeams || spotlightTournament.registered_teams || 0
+                      )
+                      const spotlightMaxTeams = Number(
+                        spotlightTournament.maxTeams || spotlightTournament.max_teams || 12
+                      )
+                      const sId = String(spotlightTournament.id)
+                      const sUserReg = userRegistrationsByTournament?.[sId] || null
+                      const sIsRegistered = isAuthenticated && isUserRegistered(sId, user)
+                      const sHasPending = Boolean(isAuthenticated && pendingPaymentsByTournament?.[sId])
+                      const spotlightAction = resolveTournamentCardAction({
+                        tournament: spotlightTournament,
+                        userRegistration: sUserReg,
+                        isRegistered: sIsRegistered,
+                        hasPendingPayment: sHasPending,
+                      })
+                      return (
+                        <>
+                          <div>
+                            <span className="text-[10px] font-headline font-bold uppercase tracking-[0.2em] text-[#f5c518] block">
+                              NEXT FEATURED LOBBY
+                            </span>
+                            <h2
+                              className="font-headline font-extrabold text-2xl sm:text-3xl text-white uppercase tracking-wide mt-1 truncate"
+                              title={spotlightTournament.title}
+                            >
+                              <Link
+                                to={`/tournaments/${spotlightTournament.id}`}
+                                className="hover:text-[#f5c518] transition-colors"
+                              >
+                                {spotlightTournament.title}
+                              </Link>
+                            </h2>
+                            <p className="text-xs font-mono text-[#A3A3A3] mt-1 truncate">
+                              {spotlightMode.mode}
+                              {spotlightTournament.startDate ? ` • ${spotlightTournament.startDate}` : ''}
+                              {spotlightTournament.startTime ? ` • ${spotlightTournament.startTime}` : ''}
+                            </p>
+                          </div>
 
-                        <div className="grid grid-cols-3 gap-3 py-3 border-y border-white/10">
-                          <div className="min-w-0">
-                            <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#8C8C96] block">
-                              ENTRY FEE
-                            </span>
-                            <span className="font-headline font-extrabold text-lg text-white truncate block">
-                              {spotlightTournament.entryFee || spotlightTournament.entry_fee || 'Free'}
-                            </span>
+                          <div className="grid grid-cols-3 gap-3 py-3 border-y border-white/10">
+                            <div className="min-w-0">
+                              <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#8C8C96] block">
+                                ENTRY FEE
+                              </span>
+                              <span className="font-headline font-extrabold text-lg text-white truncate block">
+                                {spotlightTournament.entryFee || spotlightTournament.entry_fee || 'Free'}
+                              </span>
+                            </div>
+                            <div className="min-w-0 border-l border-white/10 pl-3">
+                              <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#8C8C96] block">
+                                PRIZE POOL
+                              </span>
+                              <span className="font-headline font-extrabold text-lg text-[#f5c518] truncate block">
+                                {formatTournamentPrize(spotlightTournament)}
+                              </span>
+                            </div>
+                            <div className="min-w-0 border-l border-white/10 pl-3">
+                              <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#8C8C96] block">
+                                SLOTS
+                              </span>
+                              <span className="font-headline font-extrabold text-lg text-white truncate block">
+                                {spotlightTeams}/{spotlightMaxTeams}
+                              </span>
+                            </div>
                           </div>
-                          <div className="min-w-0 border-l border-white/10 pl-3">
-                            <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#8C8C96] block">
-                              PRIZE POOL
-                            </span>
-                            <span className="font-headline font-extrabold text-lg text-[#f5c518] truncate block">
-                              {formatTournamentPrize(spotlightTournament)}
-                            </span>
-                          </div>
-                          <div className="min-w-0 border-l border-white/10 pl-3">
-                            <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#8C8C96] block">
-                              SLOTS
-                            </span>
-                            <span className="font-headline font-extrabold text-lg text-white truncate block">
-                              {calculateFilledPlayerSlots(spotlightTournament)}/{calculateTotalPlayerSlots(spotlightTournament)}
-                            </span>
-                          </div>
-                        </div>
 
-                        <Link
-                          to={`/tournaments/${spotlightTournament.id}`}
-                          className="w-full min-h-[46px] px-5 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-extrabold text-xs uppercase tracking-[0.16em] rounded-none flex items-center justify-between transition-all active:scale-[0.99]"
-                        >
-                          <span>OPEN TOURNAMENT BRIEFING</span>
-                          <ArrowRight className="w-4 h-4 shrink-0" />
-                        </Link>
-                      </>
-                    ) : (
+                          {spotlightAction.disabled ? (
+                            <button
+                              type="button"
+                              disabled
+                              className={getCardCtaClassName(spotlightAction.tone, true)}
+                            >
+                              <span>{spotlightAction.label}</span>
+                            </button>
+                          ) : (
+                            <Link
+                              to={spotlightAction.to}
+                              className={getCardCtaClassName(spotlightAction.tone, false)}
+                            >
+                              <span>{spotlightAction.label}</span>
+                              <ArrowRight className="w-4 h-4 shrink-0" />
+                            </Link>
+                          )}
+                        </>
+                      )
+                    })() : (
                       <>
                         <div>
                           <span className="text-[10px] font-headline font-bold uppercase tracking-[0.2em] text-[#f5c518] block">
@@ -641,7 +690,7 @@ export default function Home() {
 
             <Link
               to="/tournaments"
-              className="inline-flex items-center gap-2 pb-1.5 border-b border-white/25 hover:border-[#f5c518] text-xs font-headline font-bold uppercase tracking-[0.16em] text-[#D4D4D8] hover:text-[#f5c518] transition-colors self-start sm:self-auto shrink-0"
+              className="min-h-[44px] inline-flex items-center gap-2 pb-1.5 border-b border-white/25 hover:border-[#f5c518] text-xs font-headline font-bold uppercase tracking-[0.16em] text-[#D4D4D8] hover:text-[#f5c518] transition-colors self-start sm:self-auto shrink-0"
             >
               <span>VIEW ALL TOURNAMENTS</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -678,9 +727,24 @@ export default function Home() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
               {featuredTournaments.map((t, idx) => {
-                const filled = calculateFilledPlayerSlots(t)
-                const total = calculateTotalPlayerSlots(t)
+                const modeInfo = getTournamentMode(t)
+                const filledTeams = Number(t.registeredTeams || t.registered_teams || 0)
+                const totalTeams = Number(t.maxTeams || t.max_teams || 12)
                 const fillPct = calculateSlotFillPercentage(t)
+
+                const tId = String(t.id)
+                const userReg = userRegistrationsByTournament?.[tId] || null
+                const isRegistered = isAuthenticated && isUserRegistered(tId, user)
+                const hasPendingPayment = Boolean(isAuthenticated && pendingPaymentsByTournament?.[tId])
+                const cardAction = resolveTournamentCardAction({
+                  tournament: t,
+                  userRegistration: userReg,
+                  isRegistered,
+                  hasPendingPayment,
+                })
+                const userSlotMeta = isRegistered
+                  ? getRegistrationSlotBadgeMeta(userReg?.status || 'Approved')
+                  : null
 
                 return (
                   <article
@@ -699,22 +763,29 @@ export default function Home() {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/40 to-transparent" />
 
-                      <div className="absolute top-3.5 left-3.5 flex items-center gap-1.5">
+                      <div className="absolute top-3.5 left-3.5 flex flex-wrap items-center gap-1.5">
                         <span className="px-2.5 py-1 bg-[#090909]/90 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-[0.14em] text-white rounded-none">
                           {formatGameBadge(t.game)}
                         </span>
-                        {t.format && (
-                          <span className="px-2 py-1 bg-[#181818]/90 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-[#f29a38] rounded-none">
-                            {t.format}
-                          </span>
-                        )}
+                        <span className="px-2 py-1 bg-[#181818]/90 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-[#f29a38] rounded-none">
+                          {modeInfo.mode}
+                        </span>
                       </div>
 
-                      <span
-                        className={`absolute top-3.5 right-3.5 px-2.5 py-1 border text-[10px] font-headline font-extrabold uppercase tracking-[0.14em] rounded-none ${getStatusBadgeStyle(t.status)}`}
-                      >
-                        {t.status}
-                      </span>
+                      <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
+                        {userSlotMeta && (
+                          <span
+                            className={`px-2 py-1 border text-[10px] font-mono font-bold uppercase tracking-wider rounded-none ${userSlotMeta.className}`}
+                          >
+                            {userSlotMeta.label}
+                          </span>
+                        )}
+                        <span
+                          className={`px-2.5 py-1 border text-[10px] font-headline font-extrabold uppercase tracking-[0.14em] rounded-none ${getStatusBadgeStyle(t.status)}`}
+                        >
+                          {t.status}
+                        </span>
+                      </div>
 
                       <span
                         aria-hidden="true"
@@ -730,7 +801,12 @@ export default function Home() {
                         className="font-headline font-extrabold text-2xl text-white uppercase tracking-wide leading-tight line-clamp-1"
                         title={t.title}
                       >
-                        {t.title}
+                        <Link
+                          to={`/tournaments/${t.id}`}
+                          className="hover:text-[#f5c518] transition-colors"
+                        >
+                          {t.title}
+                        </Link>
                       </h3>
 
                       <div className="grid grid-cols-3 gap-2 py-3.5 my-4 border-y border-white/10">
@@ -755,7 +831,7 @@ export default function Home() {
                             SLOTS
                           </span>
                           <span className="font-headline font-bold text-base text-white truncate block mt-0.5">
-                            {filled}/{total}
+                            {filledTeams}/{totalTeams}
                           </span>
                         </div>
                       </div>
@@ -766,7 +842,7 @@ export default function Home() {
                           {t.startTime ? ` • ${t.startTime}` : ''}
                         </span>
                         <span className="text-[#f5c518] font-bold shrink-0">
-                          {fillPct}%
+                          {filledTeams}/{totalTeams} {modeInfo.teamUnit} ({fillPct}%)
                         </span>
                       </div>
 
@@ -777,13 +853,23 @@ export default function Home() {
                         />
                       </div>
 
-                      <Link
-                        to={`/tournaments/${t.id}`}
-                        className="mt-auto w-full min-h-[44px] px-4 bg-[#181818] hover:bg-[#f5c518] text-white hover:text-[#090909] border border-white/15 hover:border-[#f5c518] font-headline font-bold text-xs uppercase tracking-[0.16em] rounded-none flex items-center justify-between transition-all"
-                      >
-                        <span>VIEW DETAILS</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" />
-                      </Link>
+                      {cardAction.disabled ? (
+                        <button
+                          type="button"
+                          disabled
+                          className={`mt-auto ${getCardCtaClassName(cardAction.tone, true)}`}
+                        >
+                          <span>{cardAction.label}</span>
+                        </button>
+                      ) : (
+                        <Link
+                          to={cardAction.to}
+                          className={`mt-auto ${getCardCtaClassName(cardAction.tone, false)}`}
+                        >
+                          <span>{cardAction.label}</span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
+                        </Link>
+                      )}
                     </div>
                   </article>
                 )

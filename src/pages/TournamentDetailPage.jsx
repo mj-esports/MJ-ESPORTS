@@ -1,11 +1,12 @@
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense, Component } from 'react'
-import { useParams, Link, useNavigate } from 'react-router-dom'
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Trophy,
   Clock,
   ArrowLeft,
   ArrowRight,
   Gamepad2,
+  Check,
   CheckCircle2,
   Key,
   Copy,
@@ -47,6 +48,11 @@ import {
   calculateSlotFillPercentage,
   getTournamentMode,
 } from '../utils/tournamentUtils'
+import {
+  formatMatchCountdownTarget,
+  getRegistrationSlotBadgeMeta,
+  resolveRegistrationReferenceId,
+} from '../utils/tournamentCardUtils'
 import PlayerMatchSchedule from '../components/tournament/PlayerMatchSchedule'
 import EntryPrizeSystem from '../components/common/EntryPrizeSystem'
 import OfficialRulebook, { OFFICIAL_MJ_RULES } from '../components/common/OfficialRulebook'
@@ -87,7 +93,7 @@ class SlotModalErrorBoundary extends Component {
           <div className="bg-[#141414] border border-[#ef4444]/40 p-6 sm:p-8 max-w-md w-full text-center space-y-4 relative rounded-none">
             <button
               onClick={this.props.onClose}
-              className="absolute top-4 right-4 text-[#A3A3A3] hover:text-white transition-colors p-1 rounded-none cursor-pointer"
+              className="absolute top-3 right-3 w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors rounded-none cursor-pointer"
               aria-label="Close dialog"
             >
               <X className="w-5 h-5" />
@@ -135,31 +141,48 @@ class SlotModalErrorBoundary extends Component {
 function SlotModalFallback({ onClose }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.()
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn"
       role="dialog"
       aria-modal="true"
+      aria-busy="true"
       aria-label="Loading Registration Portal"
     >
-      <div className="bg-[#141414] border border-white/15 p-6 max-w-sm w-full text-center space-y-4 shadow-2xl relative rounded-none">
-        {onClose && (
-          <button
-            onClick={onClose}
-            className="absolute top-3 right-3 text-[#A3A3A3] hover:text-white transition-colors p-1 rounded-none cursor-pointer"
-            aria-label="Close"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-        <div className="flex flex-col items-center gap-3 py-2">
-          <div className="w-8 h-8 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin" />
-          <div className="space-y-1">
-            <span className="font-mono text-xs font-bold text-white uppercase tracking-wider block">
-              Loading Registration...
-            </span>
-            <span className="text-[11px] font-mono text-[#A3A3A3] block">
-              Initializing secure booking engine
-            </span>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] max-w-xl w-full shadow-[0_24px_60px_rgba(0,0,0,0.9)] relative rounded-none overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#090909]">
+          <div className="space-y-1.5 animate-pulse">
+            <div className="h-2.5 w-24 bg-[#181818] rounded-none" />
+            <div className="h-5 w-44 bg-[#181818] rounded-none" />
           </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors rounded-none cursor-pointer"
+              aria-label="Close Registration Modal"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-3 border-b border-white/10 bg-[#141414] animate-pulse">
+          <div className="h-8 border-r border-white/10 bg-[#181818]/60" />
+          <div className="h-8 border-r border-white/10" />
+          <div className="h-8" />
+        </div>
+        <div className="p-5 sm:p-6 space-y-4 animate-pulse">
+          <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
+            <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
+          </div>
+          <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
+          <div className="h-11 bg-[#f5c518]/20 border border-[#f5c518]/30 rounded-none" />
         </div>
       </div>
     </div>
@@ -235,6 +258,7 @@ function formatArenaTitle(rawGame) {
 export default function TournamentDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const {
     getTournamentById,
     fetchTournamentById,
@@ -242,6 +266,8 @@ export default function TournamentDetailPage() {
     getUserRegistration,
     fetchTournaments,
     getRoomCredentials,
+    pendingPaymentsByTournament,
+    refreshUserTournamentState,
     loading,
   } = useTournaments()
   const { user, isAuthenticated, isAdmin, loading: authLoading } = useAuth()
@@ -265,6 +291,8 @@ export default function TournamentDetailPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [roomLoading, setRoomLoading] = useState(false)
   const [roomErrorMessage, setRoomErrorMessage] = useState(null)
+  const [copiedField, setCopiedField] = useState(null)
+  const [nowMs, setNowMs] = useState(() => Date.now())
 
   const [userRegistration, setUserRegistration] = useState(null)
   const [isCheckingRegistration, setIsCheckingRegistration] = useState(true)
@@ -273,6 +301,16 @@ export default function TournamentDetailPage() {
 
   const userId = user?.id
   const autoOpenedRecoveryRef = useRef(null)
+  const handledUrlActionRef = useRef(null)
+  const copyTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     const targetTournamentId = tournament?.id || id
@@ -314,7 +352,7 @@ export default function TournamentDetailPage() {
         if (!isMounted) return
         return fetchRegistrationStatus()
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => {
       isMounted = false
     }
@@ -327,12 +365,74 @@ export default function TournamentDetailPage() {
 
   const isAlreadyRegistered = Boolean(userRegistration || isCachedRegistered)
 
+  useEffect(() => {
+    if (!isAlreadyRegistered && !(isAdmin && tournament?.roomStatus === 'Published')) {
+      return undefined
+    }
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now())
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [isAlreadyRegistered, isAdmin, tournament?.roomStatus])
+
+  useEffect(() => {
+    const actionParam = searchParams.get('action')
+    if (actionParam !== 'register' && actionParam !== 'resume') return
+    if (!tournament || authLoading || isCheckingRegistration) return
+
+    const actionKey = `${String(tournament.id)}_${actionParam}`
+    if (handledUrlActionRef.current === actionKey) return
+    handledUrlActionRef.current = actionKey
+
+    const isCancelledEvent = tournament.status === 'Cancelled'
+    const isClosedEvent =
+      tournament.status === 'Registration Closed' ||
+      tournament.status === 'Bracket Locked' ||
+      tournament.status === 'Completed' ||
+      tournament.status === 'Prize Distributed' ||
+      isCancelledEvent
+    const regCount = Number(tournament.registeredTeams || tournament.registered_teams || 0)
+    const maxCount = Number(tournament.maxTeams || tournament.max_teams || 12)
+    const isEventFull = regCount >= maxCount
+    const waitlistEnabled = Boolean(
+      tournament.allowWaitlist ||
+      tournament.allow_waitlist ||
+      tournament.waitlistEnabled ||
+      tournament.waitlist_enabled
+    )
+
+    Promise.resolve().then(() => {
+      setSearchParams({}, { replace: true })
+      if (!isAuthenticated) {
+        navigate('/login')
+        return
+      }
+      if (isAlreadyRegistered || isCancelledEvent) return
+      if (actionParam === 'resume') {
+        setShowSlotModal(true)
+        return
+      }
+      if (!isClosedEvent && (!isEventFull || waitlistEnabled)) {
+        setShowSlotModal(true)
+      }
+    })
+  }, [
+    searchParams,
+    setSearchParams,
+    tournament,
+    authLoading,
+    isCheckingRegistration,
+    isAuthenticated,
+    isAlreadyRegistered,
+    navigate,
+  ])
+
   const canFetchRoom = Boolean(
     tournament &&
-      tournament.roomStatus === 'Published' &&
-      isAuthenticated &&
-      (isAlreadyRegistered || isAdmin) &&
-      getRoomCredentials
+    tournament.roomStatus === 'Published' &&
+    isAuthenticated &&
+    (isAlreadyRegistered || isAdmin) &&
+    getRoomCredentials
   )
 
   useEffect(() => {
@@ -389,7 +489,7 @@ export default function TournamentDetailPage() {
       .then(() => {
         if (isMounted) return fetchCheckinStatus()
       })
-      .catch(() => {})
+      .catch(() => { })
 
     const unsubscribe = subscribeToTournamentCheckins(id, () => {
       fetchCheckinStatus()
@@ -400,12 +500,25 @@ export default function TournamentDetailPage() {
     }
   }, [id, fetchCheckinStatus])
 
-  const handleCopy = async (text, label) => {
+  const triggerCopiedState = (fieldKey) => {
+    if (!fieldKey) return
+    setCopiedField(fieldKey)
+    if (copyTimerRef.current) {
+      clearTimeout(copyTimerRef.current)
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedField((prev) => (prev === fieldKey ? null : prev))
+    }, 2000)
+  }
+
+  const handleCopy = async (text, label, fieldKey = null) => {
     if (!text) return
     try {
       await navigator.clipboard.writeText(text)
+      triggerCopiedState(fieldKey)
       showSuccess(`${label} copied to clipboard!`, 'Copied')
     } catch {
+      triggerCopiedState(fieldKey)
       showSuccess(`${label}: ${text}`, 'Copy Info')
     }
   }
@@ -415,8 +528,10 @@ export default function TournamentDetailPage() {
     const formattedText = `Tournament: ${tournamentTitle || 'Tournament'}\nRoom ID: ${roomId}\nPassword: ${password || ''}`
     try {
       await navigator.clipboard.writeText(formattedText)
+      triggerCopiedState('both')
       showSuccess('Room credentials copied to clipboard!', 'Credentials Copied')
     } catch {
+      triggerCopiedState('both')
       showSuccess(`Credentials:\n${formattedText}`, 'Copy Info')
     }
   }
@@ -531,6 +646,12 @@ export default function TournamentDetailPage() {
   const maxTeams = Number(tournament.maxTeams || tournament.max_teams || 12)
 
   const isFull = regTeams >= maxTeams
+  const allowWaitlist = Boolean(
+    tournament.allowWaitlist ||
+    tournament.allow_waitlist ||
+    tournament.waitlistEnabled ||
+    tournament.waitlist_enabled
+  )
   const isCancelled = tournament.status === 'Cancelled'
   const isUserRefunded =
     userRegistration?.payment_status === 'Refunded' || userRegistration?.status === 'Cancelled'
@@ -540,7 +661,32 @@ export default function TournamentDetailPage() {
     tournament.status === 'Completed' ||
     tournament.status === 'Prize Distributed' ||
     isCancelled
-  const isRegistrationDisabled = isFull || isClosed || isAlreadyRegistered || isCancelled
+  const isRegistrationDisabled = (isFull && !allowWaitlist) || isClosed || isAlreadyRegistered || isCancelled
+
+  const activePendingPayment =
+    isAuthenticated && !isAlreadyRegistered
+      ? pendingPaymentsByTournament?.[String(tournament.id)] || null
+      : null
+
+  const matchedTeamEntry =
+    registeredSquads.find((item) => {
+      if (!item) return false
+      if (userId && item.userId && String(item.userId) === String(userId)) return true
+      if (userRegistration?.free_fire_uid && item.freeFireUid === userRegistration.free_fire_uid) return true
+      if (userRegistration?.team_name && (item.name || item.team_name) === userRegistration.team_name) {
+        return true
+      }
+      return false
+    }) || null
+
+  const slotBadgeMeta = getRegistrationSlotBadgeMeta(
+    isCancelled ? 'Cancelled' : userRegistration?.status || matchedTeamEntry?.status || 'Approved'
+  )
+  const registrationRefId = resolveRegistrationReferenceId({
+    userRegistration,
+    teamEntry: matchedTeamEntry,
+  })
+  const countdownInfo = formatMatchCountdownTarget({ tournament, nowMs })
 
   const entryFeeStr = String(tournament.entryFee || tournament.entry_fee || 'Free').trim()
   const rawFeeDigits = entryFeeStr.replace(/[^0-9.]/g, '')
@@ -566,6 +712,49 @@ export default function TournamentDetailPage() {
   const kickoffTimeLabel = tournament.startTime
     ? `${tournament.startTime}${String(tournament.startTime).toUpperCase().includes('IST') ? '' : ' IST'}`
     : '06:00 PM IST'
+
+  const renderPendingPaymentBanner = () => {
+    if (!activePendingPayment || isCancelled || isAlreadyRegistered) return null
+
+    const payStatus = String(activePendingPayment.status || 'PENDING').toUpperCase()
+    const isVerified = payStatus === 'VERIFIED'
+    const amountLabel = Number(activePendingPayment.amount || numericEntryFee || 0).toLocaleString('en-IN')
+
+    return (
+      <section
+        aria-label="Resume Pending Registration"
+        className="bg-[#141414] border border-[#f29a38]/55 border-l-4 border-l-[#f29a38] rounded-none p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2 py-0.5 bg-[#f29a38]/15 border border-[#f29a38]/45 text-[#f29a38] text-[10px] font-mono font-bold uppercase tracking-wider rounded-none">
+              {isVerified ? 'VERIFIED PAYMENT — COMPLETE SLOT' : 'PENDING PAYMENT DETECTED'}
+            </span>
+            <span className="text-[11px] font-mono text-[#A3A3A3] truncate">
+              Order: <strong className="text-white">{activePendingPayment.provider_order_id}</strong> • ₹{amountLabel}
+            </span>
+          </div>
+          <h3 className="font-headline font-extrabold text-sm sm:text-base text-white uppercase tracking-wide">
+            RESUME PENDING REGISTRATION
+          </h3>
+          <p className="text-xs text-[#A3A3A3] font-sans leading-relaxed">
+            {isVerified
+              ? 'Your payment is verified but your squad slot has not been finalized yet. Open verification to claim or reconcile your slot.'
+              : 'An unconsumed FamGateway payment attempt exists for this event. Open payment recovery to check bank confirmation status.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowSlotModal(true)}
+          className="min-h-[44px] px-5 bg-[#f29a38] hover:bg-[#f5c518] text-[#090909] font-headline font-black text-xs uppercase tracking-[0.14em] rounded-none flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0 active:scale-[0.98]"
+        >
+          <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+          <span>Resume Pending Registration</span>
+        </button>
+      </section>
+    )
+  }
 
   const faqs = [
     {
@@ -637,54 +826,78 @@ export default function TournamentDetailPage() {
   const renderRoomCredentialsCard = () => {
     const teamLabel =
       userRegistration?.team_name ||
+      matchedTeamEntry?.name ||
+      matchedTeamEntry?.team_name ||
       (modeInfo.mode === 'Solo' ? 'Solo Player' : `${modeInfo.mode} Registered`)
     const slotLabel = participantCheckin?.lobby_slot
       ? `Slot #${participantCheckin.lobby_slot}`
       : isAdmin && !isAlreadyRegistered
         ? 'Admin Preview'
         : null
+    const isWaitlistOrPending =
+      isAlreadyRegistered && (slotBadgeMeta.status === 'Waitlist' || slotBadgeMeta.status === 'Pending')
 
     return (
       <section
-        aria-label="Room ID and Password"
-        className="bg-[#141414] border border-[#f5c518]/45 border-t-2 border-t-[#f5c518] rounded-none p-3 sm:p-4 space-y-3"
+        id="room-credentials"
+        aria-label="My Slot and Room Credentials"
+        className="bg-[#141414] border border-[#f5c518]/45 border-l-4 border-l-[#f5c518] rounded-none p-3 sm:p-4 space-y-3"
       >
-        {/* Header + Slim Status Strip */}
-        <div className="flex flex-col gap-2 pb-2.5 border-b border-white/10">
+        {/* Header + Slot Status Badge */}
+        <div className="flex flex-col gap-2.5 pb-2.5 border-b border-white/10">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <Key className="w-4 h-4 text-[#f5c518] shrink-0" />
               <h2 className="font-headline text-sm sm:text-base font-extrabold text-white uppercase tracking-wide">
-                ROOM ID &amp; PASSWORD
+                MY SLOT &amp; ROOM CREDENTIALS
               </h2>
+              <span className="px-2 py-0.5 bg-[#181818] border border-white/15 text-[10px] font-mono uppercase tracking-wider text-[#f5c518] rounded-none shrink-0">
+                ROOM ID &amp; PASSWORD
+              </span>
             </div>
 
-            <span
-              className={`px-2 py-0.5 rounded-none border text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 flex items-center gap-1 ${
-                isCancelled
-                  ? 'bg-red-950/60 text-red-400 border-red-500/40'
-                  : 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-              }`}
-            >
-              <CheckCircle2 className="w-3 h-3" />
-              <span>{isCancelled ? 'CANCELLED' : isAdmin && !isAlreadyRegistered ? 'ADMIN' : 'CONFIRMED'}</span>
-            </span>
+            {isAdmin && !isAlreadyRegistered ? (
+              <span className="px-2.5 py-1 rounded-none border text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 bg-[#f5c518]/15 text-[#f5c518] border-[#f5c518]/45">
+                Admin Preview
+              </span>
+            ) : (
+              <span
+                className={`px-2.5 py-1 rounded-none border text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 flex items-center gap-1 ${slotBadgeMeta.className}`}
+              >
+                <CheckCircle2 className="w-3 h-3 shrink-0" />
+                <span>{slotBadgeMeta.label}</span>
+              </span>
+            )}
           </div>
 
-          <div className="bg-[#181818] border border-white/10 px-2.5 py-1.5 rounded-none flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] font-mono tracking-wider text-[#A3A3A3]">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-[#71717A] uppercase shrink-0">ENTRY:</span>
-              <span className="text-white font-bold truncate max-w-[170px] sm:max-w-[260px]">
-                {teamLabel}
+          {/* Team Name, Registration Reference ID, and Live Countdown */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-mono">
+            <div className="bg-[#181818] border border-white/10 px-2.5 py-2 rounded-none min-w-0">
+              <span className="text-[10px] text-[#71717A] uppercase tracking-wider block">
+                TEAM / ENTRY
               </span>
-              {slotLabel && (
-                <span className="text-[#f5c518] font-bold shrink-0">• {slotLabel}</span>
-              )}
+              <span className="text-white font-bold truncate block mt-0.5">
+                {teamLabel}
+                {slotLabel ? ` • ${slotLabel}` : ''}
+              </span>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Clock className="w-3 h-3 text-[#f29a38]" />
-              <span className="text-white font-semibold">
-                {tournament.startDate || 'TBA'} • {kickoffTimeLabel}
+
+            <div className="bg-[#181818] border border-white/10 px-2.5 py-2 rounded-none min-w-0">
+              <span className="text-[10px] text-[#71717A] uppercase tracking-wider block">
+                REGISTRATION REF ID
+              </span>
+              <span className="text-[#f5c518] font-bold truncate block mt-0.5 select-all">
+                {isAdmin && !isAlreadyRegistered ? 'ADMIN-ACCESS' : registrationRefId}
+              </span>
+            </div>
+
+            <div className="bg-[#181818] border border-[#f5c518]/30 px-2.5 py-2 rounded-none min-w-0">
+              <span className="text-[10px] text-[#f29a38] uppercase tracking-wider flex items-center gap-1">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>{countdownInfo.label}</span>
+              </span>
+              <span className="text-white font-bold tabular-nums block mt-0.5 truncate">
+                {countdownInfo.countdownText}
               </span>
             </div>
           </div>
@@ -694,59 +907,83 @@ export default function TournamentDetailPage() {
         {tournament.roomStatus === 'Published' ? (
           activeRoomDetails?.roomId ? (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {/* Copyable ROOM ID */}
-                <div className="bg-[#090909] p-3 rounded-none border border-white/10 space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-mono text-[#A3A3A3] uppercase tracking-wider">
+                <div className="bg-[#090909] p-3 rounded-none border border-white/10 flex items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 space-y-1">
+                    <span className="text-[10px] font-mono text-[#A3A3A3] uppercase tracking-wider block">
                       ROOM ID
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy(activeRoomDetails.roomId, 'Room ID')}
-                      className="px-2 py-1 rounded-none bg-[#181818] hover:bg-[#f5c518]/20 border border-white/15 hover:border-[#f5c518] text-[#f5c518] text-[10px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>COPY</span>
-                    </button>
+                    <div className="font-mono text-sm sm:text-base font-bold text-[#f5c518] tracking-wider select-all break-all">
+                      {activeRoomDetails.roomId}
+                    </div>
                   </div>
-                  <div className="font-mono text-sm sm:text-base font-bold text-[#f5c518] tracking-wider select-all break-all">
-                    {activeRoomDetails.roomId}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(activeRoomDetails.roomId, 'Room ID', 'roomId')}
+                    className={`min-h-[44px] px-3 rounded-none border text-[11px] font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${copiedField === 'roomId'
+                        ? 'bg-[#10b981]/20 border-[#10b981] text-[#10b981]'
+                        : 'bg-[#181818] hover:bg-[#f5c518]/20 border-white/15 hover:border-[#f5c518] text-[#f5c518]'
+                      }`}
+                  >
+                    {copiedField === 'roomId' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 shrink-0" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 shrink-0" />
+                        <span>Copy Room ID</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 {/* Copyable PASSWORD */}
-                <div className="bg-[#090909] p-3 rounded-none border border-white/10 space-y-1.5 min-w-0">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-mono text-[#A3A3A3] uppercase tracking-wider">
+                <div className="bg-[#090909] p-3 rounded-none border border-white/10 flex items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 space-y-1">
+                    <span className="text-[10px] font-mono text-[#A3A3A3] uppercase tracking-wider block">
                       PASSWORD
                     </span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="p-1 rounded-none hover:bg-[#181818] text-[#A3A3A3] hover:text-white transition-colors cursor-pointer"
-                        title={showPassword ? 'Hide Password' : 'Show Password'}
-                        aria-label={showPassword ? 'Hide Password' : 'Show Password'}
-                      >
-                        {showPassword ? (
-                          <EyeOff className="w-3.5 h-3.5 text-[#f5c518]" />
-                        ) : (
-                          <Eye className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(activeRoomDetails.roomPassword, 'Password')}
-                        className="px-2 py-1 rounded-none bg-[#181818] hover:bg-[#f5c518]/20 border border-white/15 hover:border-[#f5c518] text-white hover:text-[#f5c518] text-[10px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer shrink-0"
-                      >
-                        <Copy className="w-3 h-3" />
-                        <span>COPY</span>
-                      </button>
+                    <div className="font-mono text-sm sm:text-base font-bold text-white tracking-wider select-all break-all">
+                      {showPassword ? activeRoomDetails.roomPassword || 'None' : '••••••••'}
                     </div>
                   </div>
-                  <div className="font-mono text-sm sm:text-base font-bold text-white tracking-wider select-all break-all">
-                    {showPassword ? activeRoomDetails.roomPassword || 'None' : '••••••••'}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-none bg-[#181818] hover:bg-[#27272A] border border-white/10 text-[#A3A3A3] hover:text-white transition-colors cursor-pointer"
+                      title={showPassword ? 'Hide Password' : 'Show Password'}
+                      aria-label={showPassword ? 'Hide Password' : 'Show Password'}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4 text-[#f5c518]" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(activeRoomDetails.roomPassword, 'Password', 'password')}
+                      className={`min-h-[44px] px-3 rounded-none border text-[11px] font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${copiedField === 'password'
+                          ? 'bg-[#10b981]/20 border-[#10b981] text-[#10b981]'
+                          : 'bg-[#181818] hover:bg-[#f5c518]/20 border-white/15 hover:border-[#f5c518] text-white hover:text-[#f5c518]'
+                        }`}
+                    >
+                      {copiedField === 'password' ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 shrink-0" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 shrink-0" />
+                          <span>Copy Password</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
               </div>
@@ -761,14 +998,28 @@ export default function TournamentDetailPage() {
                       activeRoomDetails.roomPassword
                     )
                   }
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-none bg-[#f5c518] text-[#090909] font-headline font-extrabold text-xs uppercase tracking-wider hover:bg-[#f29a38] transition-colors flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
+                  className={`w-full sm:w-auto px-4 py-2.5 rounded-none font-headline font-extrabold text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer min-h-[44px] ${copiedField === 'both'
+                      ? 'bg-[#10b981] text-[#090909]'
+                      : 'bg-[#f5c518] hover:bg-[#f29a38] text-[#090909]'
+                    }`}
                 >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>COPY CREDENTIALS</span>
+                  {copiedField === 'both' ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 shrink-0" />
+                      <span>COPY CREDENTIALS</span>
+                    </>
+                  )}
                 </button>
                 <span className="text-xs font-mono text-[#10b981] flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>Room live. Enter 10 mins before kickoff.</span>
+                  <span>
+                    Room live. Enter 10 mins before kickoff ({kickoffTimeLabel}).
+                  </span>
                 </span>
               </div>
             </div>
@@ -783,16 +1034,32 @@ export default function TournamentDetailPage() {
               <span className="font-sans leading-relaxed">
                 {roomErrorMessage ||
                   activeRoomError ||
-                  `Room ID & Password unlocks at ${unlockTimeLabel}`}
+                  (isWaitlistOrPending
+                    ? `Slot status is ${slotBadgeMeta.label}. Credentials unlock once your slot is Approved.`
+                    : `Room ID & Password unlocks at ${unlockTimeLabel}`)}
               </span>
             </div>
           )
         ) : (
-          <div className="bg-[#181818] border border-white/10 rounded-none p-3 flex items-center gap-2.5 text-xs text-[#A3A3A3]">
-            <Lock className="w-4 h-4 text-[#f5c518] shrink-0" />
-            <span className="font-sans">
-              Room ID &amp; Password unlocks at{' '}
-              <strong className="font-mono text-white">{unlockTimeLabel}</strong>
+          <div className="bg-[#181818] border border-white/10 rounded-none p-3 flex flex-col xs:flex-row xs:items-center justify-between gap-2 text-xs text-[#A3A3A3]">
+            <div className="flex items-center gap-2.5">
+              <Lock className="w-4 h-4 text-[#f5c518] shrink-0" />
+              <span className="font-sans">
+                {isWaitlistOrPending ? (
+                  <>
+                    Current Status: <strong className="text-white font-mono">{slotBadgeMeta.label}</strong> • Kickoff at{' '}
+                    <strong className="font-mono text-white">{kickoffTimeLabel}</strong>
+                  </>
+                ) : (
+                  <>
+                    Room ID &amp; Password unlocks at{' '}
+                    <strong className="font-mono text-white">{unlockTimeLabel}</strong>
+                  </>
+                )}
+              </span>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-[#f5c518] shrink-0">
+              {tournament.startDate || 'Date TBA'} • {kickoffTimeLabel}
             </span>
           </div>
         )}
@@ -858,29 +1125,36 @@ export default function TournamentDetailPage() {
           <div className="space-y-2.5">
             <button
               disabled
-              className="w-full bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/50 font-headline font-bold text-xs sm:text-sm py-3 rounded-none flex items-center justify-center gap-2 cursor-default min-h-[44px]"
+              className={`w-full font-headline font-bold text-xs sm:text-sm py-3 rounded-none flex items-center justify-center gap-2 cursor-default min-h-[44px] border ${slotBadgeMeta.className}`}
             >
-              <CheckCircle2 className="w-4 h-4 text-[#10b981]" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>
+                {slotBadgeMeta.label} •{' '}
                 {modeInfo.mode === 'Solo'
-                  ? 'Player Registered'
+                  ? 'Solo Entry'
                   : modeInfo.mode === 'Duo'
-                    ? 'Duo Registered'
-                    : 'Squad Registered'}
+                    ? 'Duo Entry'
+                    : 'Squad Entry'}
               </span>
             </button>
 
             <div className="p-3 bg-[#090909] border border-[#10b981]/30 rounded-none space-y-1.5 text-xs font-mono">
               <div className="flex justify-between items-center text-white">
-                <span className="text-[10px] tracking-wider uppercase text-[#A3A3A3]">Roster Status:</span>
-                <span className="text-[#10b981] font-bold uppercase flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Confirmed
+                <span className="text-[10px] tracking-wider uppercase text-[#A3A3A3]">Slot Status:</span>
+                <span className="text-white font-bold uppercase flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#f5c518]" /> {slotBadgeMeta.label}
+                </span>
+              </div>
+              <div className="flex justify-between items-center text-white">
+                <span className="text-[10px] tracking-wider uppercase text-[#A3A3A3]">Reference ID:</span>
+                <span className="font-bold text-[#f5c518] truncate max-w-[160px] select-all">
+                  {registrationRefId}
                 </span>
               </div>
               {userRegistration?.team_name && (
                 <div className="flex justify-between items-center text-white">
                   <span className="text-[10px] tracking-wider uppercase text-[#A3A3A3]">Registered Entry:</span>
-                  <span className="font-bold text-[#f5c518] truncate max-w-[160px]">
+                  <span className="font-bold text-white truncate max-w-[160px]">
                     {userRegistration.team_name}
                   </span>
                 </div>
@@ -901,10 +1175,19 @@ export default function TournamentDetailPage() {
                 </div>
               )}
               <p className="text-xs text-[#A3A3A3] pt-1 border-t border-white/10 font-sans leading-relaxed">
-                Your Room ID &amp; Password card at the top unlocks at {unlockTimeLabel}.
+                My Slot &amp; Room Credentials card at the top unlocks at {unlockTimeLabel}.
               </p>
             </div>
           </div>
+        ) : activePendingPayment && !isCancelled ? (
+          <button
+            type="button"
+            onClick={() => setShowSlotModal(true)}
+            className="w-full bg-[#f29a38] hover:bg-[#f5c518] text-[#090909] font-headline font-black text-xs sm:text-sm uppercase tracking-[0.14em] py-3 rounded-none transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2 min-h-[44px]"
+          >
+            <RefreshCw className="w-4 h-4 shrink-0" />
+            <span>Resume Pending Registration</span>
+          </button>
         ) : (
           <button
             type="button"
@@ -917,10 +1200,12 @@ export default function TournamentDetailPage() {
               {!isAuthenticated
                 ? 'Sign In to Register'
                 : isFull
-                  ? 'Registration Full'
+                  ? allowWaitlist && tournament.status === 'Registration Open'
+                    ? 'Join Waitlist'
+                    : 'Slots Full'
                   : isClosed
                     ? 'Registration Closed'
-                    : `Register ${modeInfo.mode} Now`}
+                    : 'Register Now'}
             </span>
           </button>
         )}
@@ -953,12 +1238,12 @@ export default function TournamentDetailPage() {
   )
 
   return (
-    <div className="w-full min-h-screen bg-[#090909] text-white font-body antialiased pb-24 sm:pb-16 md:pb-12 overflow-x-hidden">
+    <div className="w-full min-h-screen bg-[#090909] text-white font-body antialiased pb-24 sm:pb-16 md:pb-12 overflow-x-clip">
       {/* MOBILE BACK BREADCRUMB */}
-      <div className="sm:hidden px-3 py-2 bg-[#090909]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between text-xs font-label">
+      <div className="sm:hidden px-3 py-1 bg-[#090909]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between text-xs font-label">
         <Link
           to="/tournaments"
-          className="inline-flex items-center gap-1.5 text-[#A3A3A3] hover:text-[#f5c518] transition-colors group py-1"
+          className="inline-flex items-center gap-1.5 text-[#A3A3A3] hover:text-[#f5c518] transition-colors group min-h-[44px] py-2 pr-2"
         >
           <ArrowLeft className="w-4 h-4 text-[#f5c518] transition-transform group-hover:-translate-x-0.5" />
           <span className="font-bold uppercase tracking-wider text-[10px]">Tournaments</span>
@@ -1000,11 +1285,10 @@ export default function TournamentDetailPage() {
               {formatArenaTitle(tournament.game)}
             </span>
             <span
-              className={`px-2 py-0.5 border text-[10px] font-headline font-bold uppercase tracking-wider rounded-none ${
-                isCancelled
+              className={`px-2 py-0.5 border text-[10px] font-headline font-bold uppercase tracking-wider rounded-none ${isCancelled
                   ? 'bg-red-950/60 text-red-400 border-red-500/40'
                   : 'bg-[#141414]/90 text-[#f5c518] border-[#f5c518]/40'
-              }`}
+                }`}
             >
               {tournament.status || 'Registration Open'}
             </span>
@@ -1049,9 +1333,16 @@ export default function TournamentDetailPage() {
           </div>
         )}
 
-        {/* REGISTERED PLAYER: ROOM-FIRST CARD & COLLAPSIBLE DETAILS TOGGLE */}
+        {renderPendingPaymentBanner()}
+
+        {/* REGISTERED PLAYER: STICKY MATCH-DAY SLOT & ROOM CREDENTIALS CARD */}
         {(isAlreadyRegistered || (isAdmin && tournament.roomStatus === 'Published')) && (
-          <div className="space-y-3">
+          <div
+            className={`space-y-3 ${!showFullDetails
+                ? 'sticky top-[68px] sm:top-[84px] z-20'
+                : 'md:sticky md:top-[84px] md:z-20'
+              }`}
+          >
             {renderRoomCredentialsCard()}
 
             {isAlreadyRegistered && (
@@ -1081,12 +1372,12 @@ export default function TournamentDetailPage() {
 
             {/* Section Quick-Jump Anchor Bar */}
             <div className="border-b border-white/10 overflow-x-auto hide-scrollbar">
-              <nav aria-label="Tournament Sections" className="flex items-center gap-4 min-w-max pb-2.5 text-[10px] sm:text-xs font-headline font-bold uppercase tracking-wider">
-                <a href="#section-overview" className="text-[#f5c518] hover:text-white transition-colors">01 Overview</a>
-                <a href="#section-schedule" className="text-[#A3A3A3] hover:text-[#f5c518] transition-colors">02 Schedule</a>
-                <a href="#section-prizes" className="text-[#A3A3A3] hover:text-[#f5c518] transition-colors">03 Prizes</a>
-                <a href="#section-rules" className="text-[#A3A3A3] hover:text-[#f5c518] transition-colors">04 Rules &amp; FAQ</a>
-                <a href="#section-brackets" className="text-[#A3A3A3] hover:text-[#f5c518] transition-colors">05 Brackets &amp; Standings</a>
+              <nav aria-label="Tournament Sections" className="flex items-center gap-3 sm:gap-4 min-w-max text-[10px] sm:text-xs font-headline font-bold uppercase tracking-wider">
+                <a href="#section-overview" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-1 text-[#f5c518] hover:text-white transition-colors">01 Overview</a>
+                <a href="#section-schedule" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-1 text-[#A3A3A3] hover:text-[#f5c518] transition-colors">02 Schedule</a>
+                <a href="#section-prizes" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-1 text-[#A3A3A3] hover:text-[#f5c518] transition-colors">03 Prizes</a>
+                <a href="#section-rules" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-1 text-[#A3A3A3] hover:text-[#f5c518] transition-colors">04 Rules &amp; FAQ</a>
+                <a href="#section-brackets" className="min-h-[44px] sm:min-h-[36px] inline-flex items-center px-1 text-[#A3A3A3] hover:text-[#f5c518] transition-colors">05 Brackets &amp; Standings</a>
               </nav>
             </div>
 
@@ -1220,11 +1511,10 @@ export default function TournamentDetailPage() {
                                   </h4>
                                 </div>
                                 <span
-                                  className={`px-2 py-0.5 rounded-none text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 border ${
-                                    isConfirmed
+                                  className={`px-2 py-0.5 rounded-none text-[10px] font-mono font-bold uppercase tracking-wider shrink-0 border ${isConfirmed
                                       ? 'bg-emerald-950/60 text-emerald-400 border-emerald-500/40'
                                       : 'bg-amber-950/60 text-amber-400 border-amber-500/40'
-                                  }`}
+                                    }`}
                                 >
                                   {status}
                                 </span>
@@ -1414,11 +1704,10 @@ export default function TournamentDetailPage() {
                           <div
                             key={`faq-${idx}`}
                             data-testid={`faq-item-${idx}`}
-                            className={`rounded-none border transition-colors ${
-                              isOpen
+                            className={`rounded-none border transition-colors ${isOpen
                                 ? 'bg-[#181818] border-[#f5c518]/45'
                                 : 'bg-[#090909] border-white/10 hover:border-white/25'
-                            }`}
+                              }`}
                           >
                             <button
                               type="button"
@@ -1470,7 +1759,7 @@ export default function TournamentDetailPage() {
                       </h2>
                     </div>
 
-                    <div className="flex items-center bg-[#090909] border border-white/10 p-1 rounded-none gap-1">
+                    <div className="flex items-center bg-[#090909] border border-white/10 p-1 rounded-none gap-1 overflow-x-auto max-w-full">
                       {[
                         { id: 'all', label: 'All' },
                         { id: 'standings', label: 'Points Table' },
@@ -1480,11 +1769,10 @@ export default function TournamentDetailPage() {
                           type="button"
                           key={tab.id}
                           onClick={() => setStandingsView(tab.id)}
-                          className={`px-2.5 py-1 text-[10px] font-headline font-bold uppercase tracking-wider rounded-none cursor-pointer transition-colors ${
-                            standingsView === tab.id
+                          className={`min-h-[44px] sm:min-h-[36px] px-3 py-1.5 text-[10px] font-headline font-bold uppercase tracking-wider rounded-none cursor-pointer transition-colors whitespace-nowrap ${standingsView === tab.id
                               ? 'bg-[#f5c518] text-[#090909]'
                               : 'text-[#A3A3A3] hover:text-white'
-                          }`}
+                            }`}
                         >
                           {tab.label}
                         </button>
@@ -1526,16 +1814,32 @@ export default function TournamentDetailPage() {
       {showSlotModal && (
         <SlotModalErrorBoundary
           key={modalRetryKey}
-          onClose={() => setShowSlotModal(false)}
+          onClose={() => {
+            setShowSlotModal(false)
+            if (refreshUserTournamentState) refreshUserTournamentState()
+          }}
           onRetry={() => setModalRetryKey((k) => k + 1)}
         >
-          <Suspense fallback={<SlotModalFallback onClose={() => setShowSlotModal(false)} />}>
+          <Suspense
+            fallback={
+              <SlotModalFallback
+                onClose={() => {
+                  setShowSlotModal(false)
+                  if (refreshUserTournamentState) refreshUserTournamentState()
+                }}
+              />
+            }
+          >
             <LazySlotBookingModal
               tournament={tournament}
-              onClose={() => setShowSlotModal(false)}
+              onClose={() => {
+                setShowSlotModal(false)
+                if (refreshUserTournamentState) refreshUserTournamentState()
+              }}
               onRegistered={async () => {
                 await fetchRegistrationStatus()
-                if (fetchTournaments) await fetchTournaments()
+                if (fetchTournaments) await fetchTournaments({ force: true })
+                if (refreshUserTournamentState) await refreshUserTournamentState()
               }}
             />
           </Suspense>

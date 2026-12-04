@@ -170,8 +170,8 @@ export default function ProfilePage() {
       const teams = Array.isArray(reg.teams_list)
         ? reg.teams_list
         : Array.isArray(reg.teamsList)
-        ? reg.teamsList
-        : []
+          ? reg.teamsList
+          : []
       const myTeam = teams.find(
         (team) =>
           (user?.id && team.userId && String(team.userId) === String(user.id)) ||
@@ -194,8 +194,8 @@ export default function ProfilePage() {
       const teams = Array.isArray(reg.teams_list)
         ? reg.teams_list
         : Array.isArray(reg.teamsList)
-        ? reg.teamsList
-        : []
+          ? reg.teamsList
+          : []
       const myTeam = teams.find(
         (team) =>
           (user?.id && team.userId && String(team.userId) === String(user.id)) ||
@@ -206,11 +206,12 @@ export default function ProfilePage() {
     }, 0)
   }, [completedMatches, user])
 
-  // K/D Ratio retained for Statistics Control Center summary
-  const kdRatio = useMemo(() => {
-    if (matchesPlayedCount === 0) return '0.00'
+  // Average kills grounded strictly in completed matches; K/D remains unavailable without verified death data
+  const avgKills = useMemo(() => {
+    if (matchesPlayedCount === 0) return '—'
     return (totalKills / matchesPlayedCount).toFixed(2)
   }, [matchesPlayedCount, totalKills])
+  const kdRatio = '—'
 
   // 5. Authoritative Tournament Earnings Metric
   // Authoritative sources: public.wallet_ledger PRIZE_CREDIT and public.payout_queue
@@ -346,7 +347,7 @@ export default function ProfilePage() {
             <button
               onClick={() => navigate('/profile/edit')}
               aria-label="Edit Profile"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-[#181818] hover:bg-[#f5c518] border border-white/15 hover:border-[#f5c518] text-[#A3A3A3] hover:text-[#090909] text-xs font-headline font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer min-h-[38px]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-[#181818] hover:bg-[#f5c518] border border-white/15 hover:border-[#f5c518] text-[#A3A3A3] hover:text-[#090909] text-xs font-headline font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer min-h-[44px]"
             >
               <Edit3 className="w-3.5 h-3.5" />
               <span>Edit Profile</span>
@@ -380,26 +381,37 @@ export default function ProfilePage() {
 
               {/* Free Fire India UID Pill */}
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-0.5">
-                <div className="inline-flex items-center gap-2 bg-[#181818] border border-white/10 rounded-none px-3 py-1 text-xs font-mono">
+                <div className="inline-flex items-center gap-2 bg-[#181818] border border-white/10 rounded-none pl-3 pr-1.5 min-h-[44px] text-xs font-mono">
                   <span className="text-[#f5c518] font-bold text-[11px] uppercase tracking-wider">
                     UID:
                   </span>
                   <span className="text-white font-semibold tracking-wider select-all">
                     {freeFireUid || 'Not Linked'}
                   </span>
-                  {freeFireUid && (
+                  {freeFireUid ? (
                     <button
+                      type="button"
                       onClick={handleCopyUid}
                       aria-label="Copy Free Fire India UID"
                       title="Copy Free Fire India UID"
-                      className="text-[#A3A3A3] hover:text-[#f5c518] transition-colors p-0.5 cursor-pointer ml-1"
+                      className="min-h-[44px] min-w-[44px] px-2 flex items-center justify-center gap-1 text-[#A3A3A3] hover:text-[#f5c518] transition-colors cursor-pointer"
                     >
                       {copied ? (
-                        <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#10B981]" />
+                          <span className="text-[10px] font-headline font-bold uppercase text-[#10B981]">Copied</span>
+                        </>
                       ) : (
                         <Copy className="w-3.5 h-3.5" />
                       )}
                     </button>
+                  ) : (
+                    <Link
+                      to="/profile/edit"
+                      className="min-h-[44px] px-2.5 flex items-center text-[10px] font-headline font-bold uppercase text-[#f5c518] hover:text-[#f29a38] transition-colors"
+                    >
+                      Link UID
+                    </Link>
                   )}
                 </div>
 
@@ -516,6 +528,47 @@ export default function ProfilePage() {
               </div>
             </div>
           </div>
+
+          {/* Actionable Empty / Identity Onboarding Banner */}
+          {(!freeFireUid || userRegistrations.length === 0) && (
+            <div className="bg-[#141414] border border-[#f5c518]/40 border-l-4 border-l-[#f5c518] rounded-none p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+              <div className="space-y-1 min-w-0">
+                <h3 className="font-headline font-extrabold text-sm sm:text-base text-white uppercase tracking-wide">
+                  {!freeFireUid ? 'Complete Your Player Identity' : 'No Tournament Entries Recorded Yet'}
+                </h3>
+                <p className="text-xs text-[#A3A3A3] font-sans leading-relaxed">
+                  {!freeFireUid
+                    ? 'Link your 10-digit Free Fire India UID to register for tournaments and populate your verified competitive telemetry.'
+                    : 'Join an open Free Fire India tournament or assemble a squad to unlock completed match telemetry, podium rates, and prizes.'}
+                </p>
+              </div>
+              <div className="flex flex-col xs:flex-row items-stretch xs:items-center gap-2 shrink-0">
+                {!freeFireUid ? (
+                  <Link
+                    to="/profile/edit"
+                    className="min-h-[44px] px-4 py-2 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-black text-xs uppercase tracking-wider rounded-none inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>Complete Player Identity</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                ) : (
+                  <Link
+                    to="/tournaments"
+                    className="min-h-[44px] px-4 py-2 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-black text-xs uppercase tracking-wider rounded-none inline-flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <span>Browse Open Tournaments</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+                <Link
+                  to="/profile/team"
+                  className="min-h-[44px] px-4 py-2 bg-[#18181B] hover:bg-[#27272A] border border-white/15 hover:border-[#f5c518]/50 text-white font-headline font-bold text-xs uppercase tracking-wider rounded-none inline-flex items-center justify-center transition-colors"
+                >
+                  <span>Manage Squad</span>
+                </Link>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* ================================================== */}
@@ -551,8 +604,11 @@ export default function ProfilePage() {
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]">
-                  {kdRatio} K/D
+                <span
+                  title="K/D ratio unavailable because verified death counts are not tracked"
+                  className="hidden sm:inline-block px-2.5 py-0.5 rounded-none bg-[#181818] border border-white/10 text-[10px] font-mono text-[#A3A3A3]"
+                >
+                  {matchesPlayedCount > 0 ? `${avgKills} Avg Kills • K/D ${kdRatio}` : 'K/D Unavailable'}
                 </span>
                 <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#f5c518] group-hover:translate-x-0.5 transition-all" />
               </div>
@@ -655,12 +711,18 @@ export default function ProfilePage() {
                 </div>
               </div>
               <div className="flex items-center gap-2.5">
-                <span className="px-2.5 py-0.5 rounded-none bg-[#10B981]/10 border border-[#10B981]/30 text-[11px] font-mono font-bold text-[#10B981]">
-                  {isWalletLoading
-                    ? 'Loading...'
-                    : walletBalance !== null
-                    ? `₹${Math.floor(walletBalance)}`
-                    : 'Unavailable'}
+                <span className="px-2.5 py-0.5 rounded-none bg-[#10B981]/10 border border-[#10B981]/30 text-[11px] font-mono font-bold text-[#10B981] inline-flex items-center">
+                  {isWalletLoading ? (
+                    <span
+                      className="inline-block w-14 h-3.5 bg-[#181818] animate-pulse rounded-none"
+                      role="status"
+                      aria-label="Loading wallet balance"
+                    />
+                  ) : walletBalance !== null ? (
+                    `₹${Math.floor(walletBalance)}`
+                  ) : (
+                    'Unavailable'
+                  )}
                 </span>
                 <ChevronRight className="w-4 h-4 text-[#71717A] group-hover:text-[#10B981] group-hover:translate-x-0.5 transition-all" />
               </div>

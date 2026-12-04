@@ -799,7 +799,7 @@ export default function LeaderboardPage() {
                       type="button"
                       key={modeOpt.id}
                       onClick={() => setRankingMode(modeOpt.id)}
-                      className={`px-3.5 py-2 text-xs font-headline font-bold uppercase tracking-wider rounded-none transition-colors cursor-pointer min-h-[40px] ${
+                      className={`px-3.5 py-2 text-xs font-headline font-bold uppercase tracking-wider rounded-none transition-colors cursor-pointer min-h-[44px] sm:min-h-[40px] ${
                         rankingMode === modeOpt.id
                           ? 'bg-[#f5c518] text-[#090909]'
                           : 'text-[#A3A3A3] hover:text-white'
@@ -811,13 +811,13 @@ export default function LeaderboardPage() {
                 </div>
 
                 {/* Format Pills */}
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {FORMAT_FILTERS.map((fmt) => (
                     <button
                       type="button"
                       key={fmt}
                       onClick={() => setFormatFilter(fmt)}
-                      className={`px-3 py-2 text-[11px] font-headline font-bold uppercase tracking-wider rounded-none border transition-colors cursor-pointer min-h-[40px] ${
+                      className={`px-3 py-2 text-[11px] font-headline font-bold uppercase tracking-wider rounded-none border transition-colors cursor-pointer min-h-[44px] sm:min-h-[40px] shrink-0 ${
                         formatFilter === fmt
                           ? 'bg-[#181818] border-[#f5c518] text-[#f5c518]'
                           : 'bg-[#090909] border-white/10 text-[#A3A3A3] hover:text-white'
@@ -838,7 +838,7 @@ export default function LeaderboardPage() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search team, captain or UID..."
                   aria-label="Search players"
-                  className="w-full bg-[#090909] border border-white/15 rounded-none pl-10 pr-4 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none h-[42px] font-body"
+                  className="w-full bg-[#090909] border border-white/15 rounded-none pl-10 pr-4 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none h-[44px] font-body"
                 />
               </div>
             </div>
@@ -856,7 +856,7 @@ export default function LeaderboardPage() {
                       type="button"
                       key={`tourn-tab-${t.id}`}
                       onClick={() => setSelectedTournamentId(t.id)}
-                      className={`px-3 py-1.5 rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer min-h-[36px] ${
+                      className={`px-3 py-1.5 rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer min-h-[44px] sm:min-h-[38px] shrink-0 ${
                         isSelected
                           ? 'bg-[#f5c518] text-[#090909] font-extrabold'
                           : 'bg-[#090909] text-[#A3A3A3] border border-white/10 hover:text-white hover:border-[#f5c518]/50'
@@ -886,7 +886,8 @@ export default function LeaderboardPage() {
             />
           ) : (
             <div className="bg-[#141414] border border-white/10 rounded-none overflow-hidden">
-              {/* Desktop Header */}
+              <div className="overflow-x-auto">
+                {/* Desktop Header */}
               <div className="hidden md:grid grid-cols-[64px_1.8fr_80px_80px_100px_90px_110px] items-center px-6 py-3 border-b border-white/10 bg-[#181818]/60 text-[10px] font-mono uppercase tracking-wider text-[#71717A]">
                 <span>RANK</span>
                 <span>TEAM / CAPTAIN</span>
@@ -1000,6 +1001,7 @@ export default function LeaderboardPage() {
                     </div>
                   )
                 })}
+              </div>
               </div>
             </div>
           )}

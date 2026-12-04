@@ -115,7 +115,7 @@ export default function TeamRosterList({
                       type="button"
                       onClick={() => handleCopyUid(captain.game_uid)}
                       aria-label="Copy Free Fire Character UID"
-                      className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#FFB900] transition-colors cursor-pointer"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:text-[#FFB900] transition-colors cursor-pointer"
                     >
                       {copiedUid === captain.game_uid ? (
                         <Check className="w-3.5 h-3.5 text-[#10B981]" />
@@ -261,7 +261,7 @@ function RosterMemberCard({
                 type="button"
                 onClick={() => onCopyUid(member.game_uid)}
                 aria-label="Copy Free Fire Character UID"
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#FFB900] transition-colors cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:text-[#FFB900] transition-colors cursor-pointer"
               >
                 {copiedUid === member.game_uid ? (
                   <Check className="w-3.5 h-3.5 text-[#10B981]" />

@@ -116,14 +116,41 @@ function clearRegistrationDraft(tournamentId, userId) {
   }
 }
 
-function buildInitialFormData(user, tournament) {
+function extractCaptainProfileDefaults(user, profile) {
+  const meta = user?.user_metadata || {}
+  const playerIgn = String(
+    meta.username || profile?.username || meta.fullName || meta.full_name || meta.name || ''
+  ).trim()
+  const captainName = String(
+    meta.fullName || meta.full_name || meta.username || profile?.username || meta.name || ''
+  ).trim()
+  const email = String(user?.email || profile?.email || meta.email || '').trim()
+  const freeFireUid = sanitizeDigitsOnly(
+    meta.freeFireUid || meta.free_fire_uid || meta.game_uid || profile?.game_uid || profile?.freeFireUid || '',
+    10
+  )
+  const whatsappNumber = sanitizeDigitsOnly(
+    meta.whatsappNumber || meta.whatsapp || meta.phone || profile?.phone || '',
+    10
+  )
+  return {
+    playerIgn,
+    captainName,
+    email,
+    freeFireUid,
+    whatsappNumber,
+  }
+}
+
+function buildInitialFormData(user, tournament, profile = null) {
+  const defaults = extractCaptainProfileDefaults(user, profile)
   return {
     teamName: '',
-    playerIgn: user?.user_metadata?.username || '',
-    captainName: user?.user_metadata?.fullName || user?.user_metadata?.username || '',
-    email: user?.email || '',
-    freeFireUid: user?.user_metadata?.freeFireUid || '',
-    whatsappNumber: '',
+    playerIgn: defaults.playerIgn,
+    captainName: defaults.captainName,
+    email: defaults.email,
+    freeFireUid: defaults.freeFireUid,
+    whatsappNumber: defaults.whatsappNumber,
     availabilityDate: tournament?.startDate || '2026-08-06',
     acceptRules: false,
     captainRole: 'Captain',
@@ -133,25 +160,213 @@ function buildInitialFormData(user, tournament) {
   }
 }
 
-function hasSavedDraftContent(draft, user) {
+function hasSavedDraftContent(draft, user, profile = null) {
   if (!draft) return false
   if (draft.paymentSession?.orderId || draft.walletIdempotencyKey) return true
   const fd = draft.formData
   if (!fd) return false
-  const defaultUid = user?.user_metadata?.freeFireUid || ''
+  const defaults = extractCaptainProfileDefaults(user, profile)
   return Boolean(
     (fd.teamName && String(fd.teamName).trim()) ||
-    (fd.whatsappNumber && String(fd.whatsappNumber).trim()) ||
+    (fd.whatsappNumber && sanitizeDigitsOnly(fd.whatsappNumber, 10) !== defaults.whatsappNumber) ||
     fd.acceptRules ||
-    (fd.freeFireUid && fd.freeFireUid !== defaultUid) ||
+    (fd.freeFireUid && sanitizeDigitsOnly(fd.freeFireUid, 10) !== defaults.freeFireUid) ||
+    (fd.captainName && String(fd.captainName).trim() !== defaults.captainName) ||
+    (fd.email && String(fd.email).trim() !== defaults.email) ||
     (Array.isArray(fd.teammates) && fd.teammates.some((t) => Boolean(t && String(t).trim()))) ||
     (Array.isArray(fd.teammateIgns) && fd.teammateIgns.some((i) => Boolean(i && String(i).trim())))
   )
 }
 
+function evaluateRegistrationValidation({
+  formData,
+  isSolo,
+  isDuo,
+  isSquad,
+  mode,
+  proofFile,
+  proofPreview,
+  userId,
+  turnstileRequired,
+  turnstileToken,
+}) {
+  const cleanTeamName = sanitizeString(formData.teamName)
+  const cleanPlayerIgn = sanitizeString(formData.playerIgn || formData.teamName)
+  const cleanCaptainName = sanitizeString(formData.captainName)
+  const cleanEmail = sanitizeString(formData.email)
+  const cleanCaptainUid = sanitizeString(formData.freeFireUid)
+  const cleanPhone = sanitizeString(formData.whatsappNumber)
+
+  const requiredTeammatesCount = isDuo ? 1 : isSquad ? 3 : 0
+  const maxScannedSlots = Math.max(
+    requiredTeammatesCount,
+    Array.isArray(formData.teammates) ? formData.teammates.length : 0
+  )
+
+  const uidOccurrences = new Map()
+  const recordUid = (slotKey, uid) => {
+    if (!uid) return
+    const list = uidOccurrences.get(uid) || []
+    list.push(slotKey)
+    uidOccurrences.set(uid, list)
+  }
+
+  recordUid('freeFireUid', cleanCaptainUid)
+  for (let i = 0; i < maxScannedSlots; i++) {
+    const uid = sanitizeString(formData.teammates?.[i])
+    if (i < requiredTeammatesCount || uid) {
+      recordUid(`teammate_${i}`, uid)
+    }
+  }
+
+  const duplicateUidErrors = {}
+  let hasDuplicateUids = false
+  for (const [, keys] of uidOccurrences.entries()) {
+    if (keys.length > 1) {
+      hasDuplicateUids = true
+      const conflictsWithCaptain = keys.includes('freeFireUid')
+      for (const slotKey of keys) {
+        if (slotKey === 'freeFireUid') {
+          duplicateUidErrors[slotKey] =
+            'Captain UID cannot match any Teammate or Substitute UID'
+        } else {
+          duplicateUidErrors[slotKey] = conflictsWithCaptain
+            ? 'UID cannot match Captain UID — every player must have a unique UID'
+            : 'Duplicate UID detected across Teammates / Substitutes'
+        }
+      }
+    }
+  }
+
+  const inlineFieldErrors = {}
+
+  if (isSolo) {
+    if (cleanPlayerIgn && !isValidIgn(cleanPlayerIgn)) {
+      inlineFieldErrors.playerIgn = 'Player IGN must be between 1 and 30 characters'
+    }
+  } else if (cleanTeamName && !isValidTeamName(cleanTeamName)) {
+    inlineFieldErrors.teamName = 'Team Name must be between 3 and 30 characters'
+  }
+
+  if (cleanEmail && !isValidEmail(cleanEmail)) {
+    inlineFieldErrors.email = 'Please enter a valid email address'
+  }
+
+  if (cleanPhone && !isValidPhoneNumber(cleanPhone)) {
+    inlineFieldErrors.whatsappNumber = `WhatsApp number must be exactly 10 digits (${cleanPhone.length}/10)`
+  }
+
+  if (cleanCaptainUid && !isValidGameUid(cleanCaptainUid)) {
+    inlineFieldErrors.freeFireUid = `Game UID must be exactly 10 numeric digits (${cleanCaptainUid.length}/10)`
+  } else if (duplicateUidErrors.freeFireUid) {
+    inlineFieldErrors.freeFireUid = duplicateUidErrors.freeFireUid
+  }
+
+  for (let i = 0; i < maxScannedSlots; i++) {
+    const uid = sanitizeString(formData.teammates?.[i])
+    const ign = sanitizeString(formData.teammateIgns?.[i])
+    const roleLabel =
+      formData.teammateRoles?.[i] === 'Substitute'
+        ? `Substitute`
+        : `Teammate #${i + 1}`
+    const uidKey = `teammate_${i}`
+    const ignKey = `teammate_ign_${i}`
+    const isRequiredSlot = i < requiredTeammatesCount
+
+    if (uid && !isValidGameUid(uid)) {
+      inlineFieldErrors[uidKey] = `${roleLabel} UID must be exactly 10 digits (${uid.length}/10)`
+    } else if (duplicateUidErrors[uidKey]) {
+      inlineFieldErrors[uidKey] = duplicateUidErrors[uidKey]
+    } else if (isRequiredSlot && !uid && ign) {
+      inlineFieldErrors[uidKey] = `Enter 10-digit UID for ${roleLabel} (${mode} mode)`
+    }
+
+    if (ign && !isValidIgn(ign)) {
+      inlineFieldErrors[ignKey] = `${roleLabel} IGN must be 1-30 characters`
+    } else if (isRequiredSlot && uid && !ign) {
+      inlineFieldErrors[ignKey] = `In-Game Name (IGN) for ${roleLabel} is required`
+    }
+  }
+
+  if (hasDuplicateUids) {
+    inlineFieldErrors.teammates =
+      'Duplicate UID detected — Captain, Teammates, and Substitutes must each have a unique UID'
+  }
+
+  const remainingRequirements = []
+  if (!userId) {
+    remainingRequirements.push({ key: 'auth', label: 'Sign in to your account' })
+  }
+  if (isSolo) {
+    if (!cleanPlayerIgn || !isValidIgn(cleanPlayerIgn)) {
+      remainingRequirements.push({ key: 'playerIgn', label: 'Player IGN / Display Name (1-30 chars)' })
+    }
+  } else if (!cleanTeamName || !isValidTeamName(cleanTeamName)) {
+    remainingRequirements.push({ key: 'teamName', label: 'Team Name (3-30 chars)' })
+  }
+  if (!cleanCaptainName) {
+    remainingRequirements.push({
+      key: 'captainName',
+      label: isSolo ? 'Player Full Name' : 'Captain Full Name',
+    })
+  }
+  if (!cleanEmail || !isValidEmail(cleanEmail)) {
+    remainingRequirements.push({ key: 'email', label: 'Valid Email Address' })
+  }
+  if (!cleanPhone || !isValidPhoneNumber(cleanPhone)) {
+    remainingRequirements.push({ key: 'whatsappNumber', label: '10-Digit WhatsApp Number' })
+  }
+  if (!cleanCaptainUid || !isValidGameUid(cleanCaptainUid)) {
+    remainingRequirements.push({
+      key: 'freeFireUid',
+      label: isSolo ? '10-Digit Free Fire UID' : 'Captain 10-Digit Free Fire UID',
+    })
+  }
+
+  for (let i = 0; i < requiredTeammatesCount; i++) {
+    const uid = sanitizeString(formData.teammates?.[i])
+    const ign = sanitizeString(formData.teammateIgns?.[i])
+    if (!uid || !isValidGameUid(uid)) {
+      remainingRequirements.push({
+        key: `teammate_${i}`,
+        label: `Teammate #${i + 1} 10-Digit Free Fire UID`,
+      })
+    }
+    if (!ign || !isValidIgn(ign)) {
+      remainingRequirements.push({
+        key: `teammate_ign_${i}`,
+        label: `Teammate #${i + 1} In-Game Name (IGN)`,
+      })
+    }
+  }
+
+  if (hasDuplicateUids) {
+    remainingRequirements.push({
+      key: 'teammates',
+      label: 'Resolve duplicate UIDs across Captain / Teammates / Substitutes',
+    })
+  }
+  if (!proofFile && !proofPreview) {
+    remainingRequirements.push({ key: 'proofFile', label: 'Free Fire Profile Screenshot' })
+  }
+  if (!formData.acceptRules) {
+    remainingRequirements.push({ key: 'acceptRules', label: 'Accept Tournament Rules & Code of Conduct' })
+  }
+  if (turnstileRequired && !turnstileToken) {
+    remainingRequirements.push({ key: 'turnstile', label: 'Complete Security Check' })
+  }
+
+  return {
+    inlineFieldErrors,
+    remainingRequirements,
+    hasDuplicateUids,
+    isFormValid: remainingRequirements.length === 0,
+  }
+}
+
 export default function SlotBookingModal({ tournament, onClose, onRegistered }) {
   const { registerTeam, registerTeamWithWallet } = useTournaments()
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const { showSuccess, showError } = useToast()
   const navigate = useNavigate()
 
@@ -205,7 +420,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const [initialDraft] = useState(() => readRegistrationDraft(tournament?.id, user?.id))
 
   const [formData, setFormData] = useState(() => {
-    const defaults = buildInitialFormData(user, tournament)
+    const defaults = buildInitialFormData(user, tournament, profile)
     const saved = initialDraft?.formData
     if (!saved || typeof saved !== 'object') return defaults
     return {
@@ -230,7 +445,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     }
   })
 
-  const [draftRestored, setDraftRestored] = useState(() => hasSavedDraftContent(initialDraft, user))
+  const [draftRestored, setDraftRestored] = useState(() =>
+    hasSavedDraftContent(initialDraft, user, profile)
+  )
   const [draftSavedAt, setDraftSavedAt] = useState(() => initialDraft?.updatedAt || null)
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(() => {
     if (isFreeTournament) return 'free'
@@ -301,6 +518,96 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const recheckPendingRef = useRef(false)
   const runVerificationRef = useRef(null)
   const recoveryRanRef = useRef(false)
+  const lastFocusCheckAtRef = useRef(0)
+  const activeStepRef = useRef(activeStep)
+  const hasSavedDraftRef = useRef(hasSavedDraftContent(initialDraft, user, profile))
+
+  useEffect(() => {
+    activeStepRef.current = activeStep
+  }, [activeStep])
+
+  // Auto-fill empty captain fields from profile metadata when opening form without draft overrides
+  useEffect(() => {
+    if (!userId || hasSavedDraftRef.current) return
+    const defaults = extractCaptainProfileDefaults(user, profile)
+    if (
+      !defaults.playerIgn &&
+      !defaults.captainName &&
+      !defaults.email &&
+      !defaults.freeFireUid &&
+      !defaults.whatsappNumber
+    ) {
+      return
+    }
+    Promise.resolve().then(() => {
+      if (!isMountedRef.current) return
+      setFormData((prev) => {
+        const nextPlayerIgn = prev.playerIgn || defaults.playerIgn
+        const nextCaptainName = prev.captainName || defaults.captainName
+        const nextEmail = prev.email || defaults.email
+        const nextUid = prev.freeFireUid || defaults.freeFireUid
+        const nextWhatsapp = prev.whatsappNumber || defaults.whatsappNumber
+        if (
+          nextPlayerIgn === prev.playerIgn &&
+          nextCaptainName === prev.captainName &&
+          nextEmail === prev.email &&
+          nextUid === prev.freeFireUid &&
+          nextWhatsapp === prev.whatsappNumber
+        ) {
+          return prev
+        }
+        return {
+          ...prev,
+          playerIgn: nextPlayerIgn,
+          captainName: nextCaptainName,
+          email: nextEmail,
+          freeFireUid: nextUid,
+          whatsappNumber: nextWhatsapp,
+        }
+      })
+    })
+  }, [profile, user, userId])
+
+  const handleFillFromProfile = useCallback(() => {
+    if (!userId) {
+      showError('Please sign in to fill details from your profile.', 'Authentication Required')
+      return
+    }
+    const defaults = extractCaptainProfileDefaults(user, profile)
+    const hasAnyDetail = Boolean(
+      defaults.playerIgn ||
+      defaults.captainName ||
+      defaults.email ||
+      defaults.freeFireUid ||
+      defaults.whatsappNumber
+    )
+    if (!hasAnyDetail) {
+      showError(
+        'No saved IGN, Free Fire UID, email, or WhatsApp number was found in your profile.',
+        'Profile Incomplete'
+      )
+      return
+    }
+    setFormData((prev) => ({
+      ...prev,
+      playerIgn: isSolo ? (defaults.playerIgn || prev.playerIgn) : prev.playerIgn,
+      teamName: isSolo ? (defaults.playerIgn || prev.teamName) : prev.teamName,
+      captainName: defaults.captainName || prev.captainName,
+      email: defaults.email || prev.email,
+      freeFireUid: defaults.freeFireUid || prev.freeFireUid,
+      whatsappNumber: defaults.whatsappNumber || prev.whatsappNumber,
+    }))
+    setFieldErrors((prev) => {
+      const next = { ...prev }
+      delete next.playerIgn
+      delete next.captainName
+      delete next.email
+      delete next.freeFireUid
+      delete next.whatsappNumber
+      return next
+    })
+    showSuccess('Captain profile details restored from your account.')
+  }, [isSolo, profile, showError, showSuccess, user, userId])
 
   // Automatic refund handler when verified payment encounters capacity saturation or duplicate registration
   const handleCapacitySaturationRefund = useCallback(
@@ -345,7 +652,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
   const handleClearDraft = useCallback(() => {
     clearRegistrationDraft(tournamentId, userId)
-    setFormData(buildInitialFormData(user, tournament))
+    hasSavedDraftRef.current = false
+    setFormData(buildInitialFormData(user, tournament, profile))
     setProofFile(null)
     setProofPreview('')
     setPopulatedTeamInfo(null)
@@ -360,7 +668,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     setActiveStep('form')
     setDraftRestored(false)
     setDraftSavedAt(null)
-  }, [isFreeTournament, tournament, tournamentId, user, userId])
+  }, [isFreeTournament, profile, tournament, tournamentId, user, userId])
 
   // Lock body scrolling when modal is open
   useEffect(() => {
@@ -369,6 +677,30 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       document.body.style.overflow = ''
     }
   }, [])
+
+  // Keyboard Escape dismissal prioritizing nested overlays first
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape') return
+      if (showRulebook) {
+        setShowRulebook(false)
+        return
+      }
+      if (pendingTeamToApply) {
+        setPendingTeamToApply(null)
+        return
+      }
+      if (showNoTeamModal) {
+        setShowNoTeamModal(false)
+        return
+      }
+      if (!isSubmitting) {
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isSubmitting, onClose, pendingTeamToApply, showNoTeamModal, showRulebook])
 
   // Countdown timer for active FamGateway session
   useEffect(() => {
@@ -694,6 +1026,14 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       if (trigger === 'manual') {
         setIsVerifyingFamgateway(true)
         setError(null)
+      } else if (trigger === 'focus') {
+        setError(null)
+        setPendingStatusBanner((prev) => ({
+          message: 'Checking UPI settlement...',
+          checkedAt: prev?.checkedAt || null,
+          isRetryableError: false,
+          isCheckingSettlement: true,
+        }))
       }
 
       // Clear pending scheduled poll while active request executes
@@ -1063,8 +1403,53 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       runVerificationRef.current?.('poll')
     }, 2000)
 
+    // 3. Mobile UPI app-switch auto-check when returning from GPay/PhonePe/Paytm (3000ms debounce)
+    const handleAppSwitchReturn = () => {
+      if (
+        !isMountedRef.current ||
+        isTerminalRef.current ||
+        activeOrderIdRef.current !== currentOrderId
+      ) {
+        return
+      }
+      if (activeStepRef.current !== 'payment_upi' && activeStepRef.current !== 'recovery') {
+        return
+      }
+      if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') {
+        return
+      }
+      const now = Date.now()
+      if (now - lastFocusCheckAtRef.current < 3000) {
+        return
+      }
+      if (verificationInFlightRef.current || isPollingRef.current) {
+        return
+      }
+      lastFocusCheckAtRef.current = now
+      runVerificationRef.current?.('focus')
+    }
+
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        handleAppSwitchReturn()
+      }
+    }
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange)
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleAppSwitchReturn)
+    }
+
     // Cleanup listeners and timers when order changes or session expires
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange)
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleAppSwitchReturn)
+      }
       cleanupPaymentListeners()
     }
   }, [famgatewayOrderId, cleanupPaymentListeners])
@@ -1318,44 +1703,34 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const hasSufficientWalletBalance = userWalletBalance >= numericEntryFee
   const walletShortfall = Math.max(0, numericEntryFee - userWalletBalance)
 
-  const isFormValid = useMemo(() => {
-    if (!user?.id) return false
-    if (!formData.acceptRules) return false
-    if (!proofFile && !proofPreview) return false
-    if (isTurnstileEnabled() && !turnstileToken) return false
+  const turnstileRequired = isTurnstileEnabled()
 
-    const cleanTeamName = sanitizeString(formData.teamName)
-    const cleanCaptainName = sanitizeString(formData.captainName)
-    const cleanEmail = sanitizeString(formData.email)
-    const cleanCaptainUid = sanitizeString(formData.freeFireUid)
-    const cleanPhone = sanitizeString(formData.whatsappNumber)
+  const validationState = useMemo(
+    () =>
+      evaluateRegistrationValidation({
+        formData,
+        isSolo,
+        isDuo,
+        isSquad,
+        mode,
+        proofFile,
+        proofPreview,
+        userId,
+        turnstileRequired,
+        turnstileToken,
+      }),
+    [formData, isSolo, isDuo, isSquad, mode, proofFile, proofPreview, userId, turnstileRequired, turnstileToken]
+  )
 
-    if (isSolo) {
-      const cleanIgn = sanitizeString(formData.playerIgn || formData.teamName)
-      if (!cleanIgn || !isValidIgn(cleanIgn)) return false
-    } else {
-      if (!cleanTeamName || !isValidTeamName(cleanTeamName)) return false
-    }
-    if (!cleanCaptainName) return false
-    if (!cleanEmail || !isValidEmail(cleanEmail)) return false
-    if (!cleanCaptainUid || !isValidGameUid(cleanCaptainUid)) return false
-    if (!cleanPhone || !isValidPhoneNumber(cleanPhone)) return false
+  const { inlineFieldErrors, remainingRequirements, hasDuplicateUids, isFormValid } = validationState
 
-    const requiredTeammatesCount = isDuo ? 1 : isSquad ? 3 : 0
-    for (let i = 0; i < requiredTeammatesCount; i++) {
-      const uid = sanitizeString(formData.teammates[i])
-      const ign = sanitizeString(formData.teammateIgns[i])
-      if (!uid || !isValidGameUid(uid) || uid === cleanCaptainUid) return false
-      if (!ign || !isValidIgn(ign)) return false
-    }
-
-    if (requiredTeammatesCount > 1) {
-      const activeTeammateUids = formData.teammates.slice(0, requiredTeammatesCount).map((t) => sanitizeString(t)).filter(Boolean)
-      if (new Set(activeTeammateUids).size !== activeTeammateUids.length) return false
-    }
-
-    return true
-  }, [formData, proofFile, proofPreview, isSolo, isDuo, isSquad, turnstileToken, user?.id])
+  const displayFieldErrors = useMemo(
+    () => ({
+      ...fieldErrors,
+      ...inlineFieldErrors,
+    }),
+    [fieldErrors, inlineFieldErrors]
+  )
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
@@ -1997,7 +2372,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               <button
                 type="button"
                 onClick={handleClearDraft}
-                className="px-3 py-1.5 min-h-[36px] bg-[#090909] border border-white/15 hover:border-[#f5c518] text-[#a3a3a3] hover:text-[#f5c518] font-mono text-[10px] font-bold uppercase tracking-wider rounded-none flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                className="px-3.5 py-2 min-h-[44px] bg-[#090909] border border-white/15 hover:border-[#f5c518] text-[#a3a3a3] hover:text-[#f5c518] font-mono text-[10px] font-bold uppercase tracking-wider rounded-none flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <Trash2 className="w-3 h-3" />
                 <span>Clear Draft</span>
@@ -2131,11 +2506,17 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   aria-live="polite"
                   className="p-3 bg-[#181818] border border-[#f5c518]/35 border-l-4 border-l-[#f5c518] rounded-none flex items-start gap-2.5 text-xs animate-fadeIn"
                 >
-                  <Clock className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
+                  {pendingStatusBanner.isCheckingSettlement ? (
+                    <div className="w-3.5 h-3.5 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin shrink-0 mt-0.5" />
+                  ) : (
+                    <Clock className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
+                  )}
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-headline font-black uppercase tracking-wider text-[#f5c518]">
-                        Awaiting Bank Confirmation
+                        {pendingStatusBanner.isCheckingSettlement
+                          ? 'Checking UPI settlement...'
+                          : 'Awaiting Bank Confirmation'}
                       </span>
                       {pendingStatusBanner.checkedAt && (
                         <span className="text-[10px] font-mono text-[#a3a3a3] shrink-0">
@@ -2390,6 +2771,22 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               {/* SOLO FIELDS */}
               {isSolo ? (
                 <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                    <span className="text-[11px] font-headline font-bold uppercase tracking-wider text-[#f5c518]">
+                      Captain / Player Profile
+                    </span>
+                    {userId && (
+                      <button
+                        type="button"
+                        onClick={handleFillFromProfile}
+                        className="min-h-[44px] px-3 text-[11px] font-mono uppercase font-bold text-[#f5c518] hover:text-[#090909] hover:bg-[#f5c518] bg-[#181818] border border-[#f5c518]/45 hover:border-[#f5c518] rounded-none transition-colors cursor-pointer flex items-center gap-1.5"
+                      >
+                        <User className="w-3.5 h-3.5" />
+                        <span>Fill from My Profile</span>
+                      </button>
+                    )}
+                  </div>
+
                   <FormInput
                     label="Player IGN / Display Name"
                     name="playerIgn"
@@ -2397,7 +2794,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     onChange={handleChange}
                     placeholder="e.g. ShadowNinja"
                     required
-                    error={fieldErrors.playerIgn}
+                    error={displayFieldErrors.playerIgn}
                     icon={User}
                   />
 
@@ -2408,7 +2805,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     onChange={handleChange}
                     placeholder="e.g. Rahul Sharma"
                     required
-                    error={fieldErrors.captainName}
+                    error={displayFieldErrors.captainName}
                     icon={User}
                   />
 
@@ -2420,7 +2817,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     onChange={handleChange}
                     placeholder="user@example.com"
                     required
-                    error={fieldErrors.email}
+                    error={displayFieldErrors.email}
                     icon={Mail}
                   />
 
@@ -2437,7 +2834,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     onChange={handleChange}
                     placeholder="9876543210"
                     required
-                    error={fieldErrors.whatsappNumber}
+                    error={displayFieldErrors.whatsappNumber}
                     icon={Phone}
                   />
 
@@ -2453,7 +2850,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     onChange={handleChange}
                     placeholder="0123456789"
                     required
-                    error={fieldErrors.freeFireUid}
+                    error={displayFieldErrors.freeFireUid}
                     icon={ShieldCheck}
                   />
                 </>
@@ -2461,19 +2858,19 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 /* DUO & SQUAD FIELDS */
                 <>
                   <div>
-                    <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                       <label className="block text-xs font-semibold text-white/90 font-sans">
                         Team Name <span className="text-[#f5c518]">*</span>
                       </label>
-                      {user?.id && (
-                        <div className="flex justify-end">
+                      {userId && (
+                        <div className="flex flex-wrap items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={handleUseMyTeamClick}
                             disabled={isTeamLoading}
-                            className="text-[11px] font-mono uppercase font-bold text-[#f5c518] hover:text-[#090909] hover:bg-[#f5c518] bg-[#181818] border border-white/15 hover:border-[#f5c518] px-2.5 py-1 rounded-none transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                            className="min-h-[44px] px-3 text-[11px] font-mono uppercase font-bold text-[#f5c518] hover:text-[#090909] hover:bg-[#f5c518] bg-[#181818] border border-white/15 hover:border-[#f5c518] rounded-none transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                           >
-                            <Sparkles className="w-3 h-3" />
+                            <Sparkles className="w-3.5 h-3.5" />
                             <span>{isTeamLoading ? 'Loading Squad...' : 'Use My Team'}</span>
                           </button>
                         </div>
@@ -2485,69 +2882,87 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       onChange={handleChange}
                       placeholder={isDuo ? 'e.g. Phoenix Duo' : 'e.g. Phoenix Squad'}
                       required
-                      error={fieldErrors.teamName}
+                      error={displayFieldErrors.teamName}
                       icon={Users}
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormInput
-                      label="Captain Full Name"
-                      name="captainName"
-                      value={formData.captainName}
-                      onChange={handleChange}
-                      placeholder="e.g. Rahul Sharma"
-                      required
-                      error={fieldErrors.captainName}
-                      icon={User}
-                    />
+                  <div className="pt-2 border-t border-white/10 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-headline font-bold uppercase tracking-wider text-[#f5c518]">
+                        Captain Details
+                      </span>
+                      {userId && (
+                        <button
+                          type="button"
+                          onClick={handleFillFromProfile}
+                          className="min-h-[44px] px-3 text-[11px] font-mono uppercase font-bold text-[#f5c518] hover:text-[#090909] hover:bg-[#f5c518] bg-[#181818] border border-[#f5c518]/45 hover:border-[#f5c518] rounded-none transition-colors cursor-pointer flex items-center gap-1.5"
+                        >
+                          <User className="w-3.5 h-3.5" />
+                          <span>Fill from My Profile</span>
+                        </button>
+                      )}
+                    </div>
 
-                    <FormInput
-                      label="Email Address"
-                      name="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      placeholder="user@example.com"
-                      required
-                      error={fieldErrors.email}
-                      icon={Mail}
-                    />
-                  </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormInput
+                        label="Captain Full Name"
+                        name="captainName"
+                        value={formData.captainName}
+                        onChange={handleChange}
+                        placeholder="e.g. Rahul Sharma"
+                        required
+                        error={displayFieldErrors.captainName}
+                        icon={User}
+                      />
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormInput
-                      label="WhatsApp Contact Number"
-                      name="whatsappNumber"
-                      type="tel"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={10}
-                      showCount
-                      prefix="+91"
-                      value={formData.whatsappNumber}
-                      onChange={handleChange}
-                      placeholder="9876543210"
-                      required
-                      error={fieldErrors.whatsappNumber}
-                      icon={Phone}
-                    />
+                      <FormInput
+                        label="Email Address"
+                        name="email"
+                        type="email"
+                        value={formData.email}
+                        onChange={handleChange}
+                        placeholder="user@example.com"
+                        required
+                        error={displayFieldErrors.email}
+                        icon={Mail}
+                      />
+                    </div>
 
-                    <FormInput
-                      label="Captain Game Character UID"
-                      name="freeFireUid"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      maxLength={10}
-                      showCount
-                      value={formData.freeFireUid}
-                      onChange={handleChange}
-                      placeholder="0123456789"
-                      required
-                      error={fieldErrors.freeFireUid}
-                      icon={ShieldCheck}
-                    />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormInput
+                        label="WhatsApp Contact Number"
+                        name="whatsappNumber"
+                        type="tel"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={10}
+                        showCount
+                        prefix="+91"
+                        value={formData.whatsappNumber}
+                        onChange={handleChange}
+                        placeholder="9876543210"
+                        required
+                        error={displayFieldErrors.whatsappNumber}
+                        icon={Phone}
+                      />
+
+                      <FormInput
+                        label="Captain Game Character UID"
+                        name="freeFireUid"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={10}
+                        showCount
+                        value={formData.freeFireUid}
+                        onChange={handleChange}
+                        placeholder="0123456789"
+                        required
+                        error={displayFieldErrors.freeFireUid}
+                        icon={ShieldCheck}
+                      />
+                    </div>
                   </div>
                 </>
               )}
@@ -2558,7 +2973,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   FREE FIRE PROFILE SCREENSHOT <span className="text-[#f5c518]">*</span>
                 </label>
                 <div
-                  className={`flex items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${fieldErrors.proofFile
+                  className={`flex items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${displayFieldErrors.proofFile
                     ? 'border-[#ef4444]'
                     : proofFile || proofPreview
                       ? 'border-[#10B981]/60'
@@ -2602,9 +3017,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     </div>
                   )}
                 </div>
-                {fieldErrors.proofFile && (
+                {displayFieldErrors.proofFile && (
                   <p className="text-[11px] text-[#ef4444] font-medium mt-1" role="alert">
-                    {fieldErrors.proofFile}
+                    {displayFieldErrors.proofFile}
                   </p>
                 )}
               </div>
@@ -2618,6 +3033,16 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     </span>
                     <span className="text-[11px] font-mono text-[#a3a3a3]">2/2</span>
                   </div>
+
+                  {hasDuplicateUids && displayFieldErrors.teammates && (
+                    <div
+                      role="alert"
+                      className="p-2.5 bg-[#181818] border border-[#ef4444]/45 border-l-4 border-l-[#ef4444] rounded-none flex items-center gap-2 text-[11px] text-[#ef4444]"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{displayFieldErrors.teammates}</span>
+                    </div>
+                  )}
 
                   <div className="p-3 bg-[#181818] border border-white/10 rounded-none space-y-2">
                     <div className="flex items-center justify-between text-[11px] font-bold text-white/80 uppercase font-mono">
@@ -2637,7 +3062,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                         onChange={(e) => handleTeammateChange(0, 'uid', e.target.value)}
                         placeholder="Teammate UID"
                         required
-                        error={fieldErrors.teammate_0}
+                        error={displayFieldErrors.teammate_0}
                         icon={ShieldCheck}
                       />
                       <FormInput
@@ -2647,7 +3072,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                         onChange={(e) => handleTeammateChange(0, 'ign', e.target.value)}
                         placeholder="In-Game Name"
                         required
-                        error={fieldErrors.teammate_ign_0}
+                        error={displayFieldErrors.teammate_ign_0}
                         icon={User}
                       />
                     </div>
@@ -2661,6 +3086,16 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   <div className="text-xs font-headline font-bold uppercase tracking-wider text-[#f5c518]">
                     TEAMMATES
                   </div>
+
+                  {hasDuplicateUids && displayFieldErrors.teammates && (
+                    <div
+                      role="alert"
+                      className="p-2.5 bg-[#181818] border border-[#ef4444]/45 border-l-4 border-l-[#ef4444] rounded-none flex items-center gap-2 text-[11px] text-[#ef4444]"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{displayFieldErrors.teammates}</span>
+                    </div>
+                  )}
 
                   {[0, 1, 2].map((idx) => (
                     <div
@@ -2688,7 +3123,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                           onChange={(e) => handleTeammateChange(idx, 'uid', e.target.value)}
                           placeholder="Game UID"
                           required
-                          error={fieldErrors[`teammate_${idx}`]}
+                          error={displayFieldErrors[`teammate_${idx}`]}
                           icon={ShieldCheck}
                         />
                         <FormInput
@@ -2698,7 +3133,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                           onChange={(e) => handleTeammateChange(idx, 'ign', e.target.value)}
                           placeholder={idx === 0 ? "e.g. KA¹⁷ Mjᶠᶠ" : idx === 1 ? "e.g. ꧁༺NINJA༻꧂" : "e.g. V² | ᴀ ᴋ ᴀ ʏ"}
                           required
-                          error={fieldErrors[`teammate_ign_${idx}`]}
+                          error={displayFieldErrors[`teammate_ign_${idx}`]}
                           icon={User}
                         />
                       </div>
@@ -2735,9 +3170,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     <span className="text-[#f5c518]">*</span>
                   </span>
                 </label>
-                {fieldErrors.acceptRules && (
+                {displayFieldErrors.acceptRules && (
                   <p className="text-[11px] text-[#ef4444] font-medium pl-6 pt-1" role="alert">
-                    {fieldErrors.acceptRules}
+                    {displayFieldErrors.acceptRules}
                   </p>
                 )}
               </div>
@@ -2840,6 +3275,32 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   onExpire={() => setTurnstileToken(null)}
                   onError={() => setTurnstileToken(null)}
                 />
+              )}
+
+              {/* Pre-Payment Required Fields & Roster Checklist */}
+              {userId && remainingRequirements.length > 0 && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="p-3 bg-[#181818] border border-white/10 border-l-4 border-l-[#f5c518] rounded-none space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-headline font-black uppercase tracking-wider text-[#f5c518]">
+                      Required Before Payment / Registration
+                    </span>
+                    <span className="text-[10px] font-mono text-[#a3a3a3]">
+                      {remainingRequirements.length} remaining
+                    </span>
+                  </div>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[11px] text-[#d4d4d4]">
+                    {remainingRequirements.map((req) => (
+                      <li key={req.key} className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-1.5 h-1.5 bg-[#f5c518] rounded-none shrink-0" />
+                        <span className="truncate">{req.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
 
               {/* Bottom Actions */}
@@ -3025,13 +3486,13 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             <button
               type="button"
               onClick={() => setShowRulebook(false)}
-              className="absolute top-4 right-4 p-2 rounded-none bg-[#181818] border border-white/15 text-[#a3a3a3] hover:text-[#f5c518] cursor-pointer transition-colors"
+              className="absolute top-3 right-3 w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-none bg-[#181818] border border-white/15 text-[#a3a3a3] hover:text-[#f5c518] cursor-pointer transition-colors"
               aria-label="Close Rulebook"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="space-y-1 border-b border-white/10 pb-3">
+            <div className="space-y-1 border-b border-white/10 pb-3 pr-12">
               <div className="flex items-center gap-2 text-[#f5c518]">
                 <Shield className="w-4.5 h-4.5 text-[#f5c518]" />
                 <h3 className="font-headline text-sm sm:text-base font-black text-white uppercase tracking-wider">
@@ -3067,7 +3528,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               <button
                 type="button"
                 onClick={() => setShowRulebook(false)}
-                className="min-h-[40px] px-4 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs uppercase rounded-none transition-all cursor-pointer"
+                className="min-h-[44px] px-4 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs uppercase rounded-none transition-all cursor-pointer"
               >
                 Close
               </button>

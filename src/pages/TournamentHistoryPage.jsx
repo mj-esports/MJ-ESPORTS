@@ -472,7 +472,7 @@ export default function TournamentHistoryPage() {
           </p>
           <Link
             to="/profile"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:bg-[#27272A] transition-all"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:bg-[#27272A] transition-all"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Return to Profile</span>
@@ -492,7 +492,7 @@ export default function TournamentHistoryPage() {
         <div className="flex items-center justify-between">
           <Link
             to="/profile"
-            className="inline-flex items-center gap-2 text-xs font-bold text-[#A1A1AA] hover:text-[#FFB900] uppercase tracking-wider transition-colors group"
+            className="min-h-[44px] inline-flex items-center gap-2 text-xs font-bold text-[#A1A1AA] hover:text-[#FFB900] uppercase tracking-wider transition-colors group"
           >
             <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
             <span>Return to Profile</span>
@@ -560,7 +560,7 @@ export default function TournamentHistoryPage() {
                   type="button"
                   onClick={handleCopyUid}
                   title="Copy Free Fire India UID"
-                  className="ml-1 min-w-[36px] min-h-[36px] flex items-center justify-center hover:text-[#FFB900] text-[#A1A1AA] transition-colors cursor-pointer"
+                  className="ml-1 min-w-[44px] min-h-[44px] flex items-center justify-center hover:text-[#FFB900] text-[#A1A1AA] transition-colors cursor-pointer"
                   aria-label="Copy UID"
                 >
                   {copiedUid ? <Check className="w-3.5 h-3.5 text-[#10B981]" /> : <Copy className="w-3.5 h-3.5" />}
@@ -695,49 +695,79 @@ export default function TournamentHistoryPage() {
           /* Empty State: Player has zero registered tournaments */
           <div
             aria-label="No Tournament History"
-            className="py-16 text-center border border-[#27272A] bg-[#111215] rounded-none p-6 space-y-3 font-mono"
+            className="py-12 sm:py-14 text-center border border-[#27272A] border-t-2 border-t-[#FFB900] bg-[#111215] rounded-none p-5 sm:p-6 space-y-4 font-mono"
           >
-            <Trophy className="w-10 h-10 text-[#71717A] mx-auto" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-              NO TOURNAMENT HISTORY
-            </h2>
-            <p className="text-xs text-[#A1A1AA] font-sans max-w-sm mx-auto">
-              Join a Free Fire India tournament to build your competitive record.
-            </p>
-            <div className="pt-2">
+            <Trophy className="w-10 h-10 text-[#FFB900] mx-auto" />
+            <div className="space-y-1.5">
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                NO TOURNAMENT HISTORY
+              </h2>
+              <p className="text-xs text-[#A1A1AA] font-sans max-w-md mx-auto leading-relaxed">
+                {!freeFireUid
+                  ? 'You have not linked a 10-digit Free Fire India UID or joined a tournament yet. Complete your identity or book a slot to start recording match results.'
+                  : 'You have not registered for any Free Fire India tournaments yet. Book a Solo, Duo, or Squad slot to track room credentials, placements, and prize credits here.'}
+              </p>
+            </div>
+            <div className="pt-1 flex flex-col sm:flex-row items-center justify-center gap-2.5">
               <Link
                 to="/tournaments"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-none bg-[#FFB900] text-black text-xs font-black uppercase tracking-wider hover:bg-[#FFC933] transition-all"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#FFB900] text-black text-xs font-black uppercase tracking-wider hover:bg-[#FFC933] transition-all"
               >
                 <span>Browse Tournaments</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </Link>
+              {!freeFireUid ? (
+                <Link
+                  to="/profile/edit"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-bold uppercase tracking-wider transition-all"
+                >
+                  <span>Complete Player Identity</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/profile/team"
+                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-bold uppercase tracking-wider transition-all"
+                >
+                  <span>Manage Squad</span>
+                </Link>
+              )}
             </div>
           </div>
         ) : filteredTournaments.length === 0 ? (
           /* Empty State: Filter or search produced no matches */
           <div
             aria-label="No Matching Tournaments"
-            className="py-16 text-center border border-[#27272A] bg-[#111215] rounded-none p-6 space-y-3 font-mono"
+            className="py-12 sm:py-14 text-center border border-[#27272A] border-t-2 border-t-[#FFB900] bg-[#111215] rounded-none p-5 sm:p-6 space-y-4 font-mono"
           >
-            <Search className="w-10 h-10 text-[#71717A] mx-auto" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-              NO MATCHING TOURNAMENTS
-            </h2>
-            <p className="text-xs text-[#A1A1AA] font-sans">
-              Try another filter or search term.
-            </p>
-            <div className="pt-2">
+            <Search className="w-10 h-10 text-[#FFB900] mx-auto" />
+            <div className="space-y-1.5">
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                NO MATCHING TOURNAMENTS
+              </h2>
+              <p className="text-xs text-[#A1A1AA] font-sans max-w-md mx-auto leading-relaxed">
+                {searchQuery.trim()
+                  ? `No tournament entries matched "${searchQuery.trim()}" under the ${filterTab} filter.`
+                  : `You currently have no tournament records under the ${filterTab} tab.`}
+              </p>
+            </div>
+            <div className="pt-1 flex flex-col sm:flex-row items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => {
                   setFilterTab('ALL')
                   setSearchQuery('')
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:bg-[#27272A] transition-all cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#FFB900] text-black hover:bg-[#FFC933] text-xs font-black uppercase tracking-wider transition-all cursor-pointer"
               >
                 <span>Clear Filters</span>
               </button>
+              <Link
+                to="/tournaments"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-bold uppercase tracking-wider transition-all"
+              >
+                <span>Browse Tournaments</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
         ) : (

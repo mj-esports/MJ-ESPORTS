@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { Upload, X, Check, Image as ImageIcon, ZoomIn, ZoomOut, AlertCircle, RefreshCw } from 'lucide-react'
+import { useState, useRef, useEffect } from 'react'
+import { Upload, X, Check, Image as ImageIcon, ZoomIn, ZoomOut, AlertCircle } from 'lucide-react'
 import { validateImageFile } from '../../utils/validationUtils'
 import LoadingButton from './LoadingButton'
 
@@ -10,6 +10,17 @@ export default function AvatarUploadModal({ isOpen, onClose, onSave, isUploading
   const [error, setError] = useState(null)
   const fileInputRef = useRef(null)
   const canvasRef = useRef(null)
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape' && !isUploading) {
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isUploading, onClose])
 
   if (!isOpen) return null
 
@@ -82,12 +93,18 @@ export default function AvatarUploadModal({ isOpen, onClose, onSave, isUploading
 
   return (
     <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isUploading) onClose?.()
+      }}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="avatar-upload-modal-title"
     >
-      <div className="bg-[#111215] border border-[#27272A] rounded-none max-w-md w-full p-6 space-y-5 shadow-2xl relative">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#111215] border border-[#27272A] rounded-none max-w-md w-full p-5 sm:p-6 space-y-5 shadow-2xl relative"
+      >
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
@@ -100,8 +117,9 @@ export default function AvatarUploadModal({ isOpen, onClose, onSave, isUploading
           <button
             type="button"
             onClick={onClose}
+            disabled={isUploading}
             aria-label="Close Avatar Modal"
-            className="p-1 rounded-none text-[#A1A1AA] hover:text-white hover:bg-[#18181B] transition-colors"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-none text-[#A1A1AA] hover:text-white hover:bg-[#18181B] transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -119,9 +137,10 @@ export default function AvatarUploadModal({ isOpen, onClose, onSave, isUploading
 
         {/* Upload Dropzone / Image Preview */}
         {!previewUrl ? (
-          <div
+          <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="border-2 border-dashed border-[#27272A] hover:border-[#FFB900] rounded-none p-8 text-center space-y-3 cursor-pointer transition-colors bg-[#18181B]/50 group"
+            className="w-full border-2 border-dashed border-[#27272A] hover:border-[#FFB900] rounded-none p-8 text-center space-y-3 cursor-pointer transition-colors bg-[#18181B]/50 group"
           >
             <div className="w-14 h-14 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center mx-auto text-[#FFB900] group-hover:scale-110 transition-transform">
               <Upload className="w-6 h-6" />
@@ -134,7 +153,7 @@ export default function AvatarUploadModal({ isOpen, onClose, onSave, isUploading
                 Supports JPG, PNG, or WebP (Max size: 5MB)
               </p>
             </div>
-          </div>
+          </button>
         ) : (
           <div className="space-y-4 text-center">
             {/* Circular Crop Frame Overlay */}
@@ -170,7 +189,7 @@ export default function AvatarUploadModal({ isOpen, onClose, onSave, isUploading
                 setSelectedFile(null)
                 setZoom(1)
               }}
-              className="text-[11px] font-bold text-[#A1A1AA] hover:text-[#FFB900] underline uppercase tracking-wider"
+              className="min-h-[44px] inline-flex items-center px-3 text-[11px] font-bold text-[#A1A1AA] hover:text-[#FFB900] underline uppercase tracking-wider cursor-pointer"
             >
               Choose different image
             </button>

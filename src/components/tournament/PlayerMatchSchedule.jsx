@@ -252,7 +252,7 @@ export default function PlayerMatchSchedule({ tournamentId, tournament, initialM
           onClick={loadMatches}
           disabled={loading}
           aria-label="Refresh match schedule"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-mono text-[#A1A1AA] hover:text-[#FFB900] bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#FFB900]/40 rounded-none transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-h-[36px]"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-mono text-[#A1A1AA] hover:text-[#FFB900] bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#FFB900]/40 rounded-none transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
           <span className="hidden sm:inline">Refresh</span>
@@ -305,7 +305,7 @@ export default function PlayerMatchSchedule({ tournamentId, tournament, initialM
           </div>
           <button
             onClick={loadMatches}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-none bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#FFB900]/40 text-white text-xs font-headline font-bold uppercase tracking-wider transition-colors cursor-pointer min-h-[38px] focus:outline-none focus:ring-2 focus:ring-[#FFB900]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-none bg-[#18181B] hover:bg-[#27272A] border border-[#27272A] hover:border-[#FFB900]/40 text-white text-xs font-headline font-bold uppercase tracking-wider transition-colors cursor-pointer min-h-[44px] focus:outline-none focus:ring-2 focus:ring-[#FFB900]"
           >
             <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Retry</span>

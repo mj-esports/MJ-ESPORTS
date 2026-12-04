@@ -405,7 +405,7 @@ export default function StatisticsPage() {
           <Link
             to="/profile"
             aria-label="Return to Profile"
-            className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#A1A1AA] hover:text-[#FFB900] transition-colors p-1 -ml-1 group"
+            className="min-h-[44px] inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#A1A1AA] hover:text-[#FFB900] transition-colors p-1 -ml-1 group"
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
             <span>Return to Profile</span>
@@ -610,14 +610,47 @@ export default function StatisticsPage() {
               </div>
 
               {completedTournamentsCount === 0 ? (
-                <div className="py-8 text-center border border-dashed border-[#27272A] rounded-none p-4 space-y-1.5">
-                  <BarChart3 className="w-8 h-8 text-[#71717A] mx-auto" />
-                  <p className="text-xs font-mono font-semibold text-white uppercase">
-                    No Placements Logged Yet
-                  </p>
-                  <p className="text-[11px] text-[#A1A1AA] font-sans">
-                    Complete Free Fire India tournaments to record placement telemetry.
-                  </p>
+                <div className="py-7 text-center border border-[#27272A] border-t-2 border-t-[#FFB900] bg-[#18181B]/70 rounded-none p-4 sm:p-5 space-y-3">
+                  <BarChart3 className="w-8 h-8 text-[#FFB900] mx-auto" />
+                  <div className="space-y-1">
+                    <p className="text-xs font-mono font-bold text-white uppercase tracking-wider">
+                      No Placements Logged Yet
+                    </p>
+                    <p className="text-[11px] text-[#A1A1AA] font-sans max-w-sm mx-auto leading-relaxed">
+                      {!freeFireUid
+                        ? 'Link your 10-digit Free Fire India UID first, then complete a tournament to populate your placement distribution.'
+                        : userRegistrations.length > 0
+                          ? 'Your registered events have not finished yet. Verified final standings will populate this breakdown automatically.'
+                          : 'Complete your first Free Fire India tournament to track Booyah, podium, and top-10 placement rates.'}
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                    {!freeFireUid ? (
+                      <Link
+                        to="/profile/edit"
+                        className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#FFB900] hover:bg-[#FFC933] text-black font-headline font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>Complete Player Identity</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/tournaments"
+                        className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#FFB900] hover:bg-[#FFC933] text-black font-headline font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>Browse Open Tournaments</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                    {userRegistrations.length > 0 && (
+                      <Link
+                        to="/profile/history"
+                        className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FFB900]/50 text-white font-headline font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
+                      >
+                        <span>View Active Entries</span>
+                      </Link>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-3 font-mono text-xs">
@@ -706,14 +739,42 @@ export default function StatisticsPage() {
           </div>
 
           {recentCompletedTournaments.length === 0 ? (
-            <div className="py-12 text-center rounded-none bg-[#111215] border border-[#27272A] p-6 space-y-2">
-              <Activity className="w-8 h-8 text-[#71717A] mx-auto" />
-              <h3 className="text-xs font-mono font-bold text-white uppercase tracking-wider">
-                No Completed Tournament Records
-              </h3>
-              <p className="text-[11px] text-[#A1A1AA] font-sans max-w-md mx-auto">
-                Once tournaments you have registered for are completed and verified by the tournament administrator, your tournament results will appear here.
-              </p>
+            <div className="py-10 text-center rounded-none bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] p-5 sm:p-6 space-y-3.5">
+              <Activity className="w-8 h-8 text-[#FFB900] mx-auto" />
+              <div className="space-y-1.5">
+                <h3 className="text-xs font-mono font-bold text-white uppercase tracking-wider">
+                  No Completed Tournament Records
+                </h3>
+                <p className="text-[11px] text-[#A1A1AA] font-sans max-w-md mx-auto leading-relaxed">
+                  {userRegistrations.length > 0
+                    ? 'You have active or upcoming tournament entries. Once match administrators verify final results, scoresheets and verified placements appear here.'
+                    : 'Register for an open Free Fire India tournament or link your squad to start building verified match scoresheets.'}
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                <Link
+                  to="/tournaments"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#FFB900] hover:bg-[#FFC933] text-black font-headline font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Browse Open Tournaments</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+                {!freeFireUid ? (
+                  <Link
+                    to="/profile/edit"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white font-headline font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center transition-colors"
+                  >
+                    <span>Complete Player Identity</span>
+                  </Link>
+                ) : (
+                  <Link
+                    to="/profile/team"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white font-headline font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center transition-colors"
+                  >
+                    <span>Manage Squad</span>
+                  </Link>
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-2">

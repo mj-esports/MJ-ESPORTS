@@ -1,5 +1,5 @@
-import React, { useState } from 'react'
-import { ShieldAlert, BookOpen, ExternalLink, X, CheckCircle2, Shield } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { ShieldAlert, BookOpen, ExternalLink, X, CheckCircle2 } from 'lucide-react'
 
 export const OFFICIAL_MJ_RULES = [
   'No emulators allowed.',
@@ -154,6 +154,17 @@ export default function OfficialRulebook({ rules = OFFICIAL_MJ_RULES }) {
   const [showModal, setShowModal] = useState(false)
   const displayRules = Array.isArray(rules) && rules.length > 0 ? rules : OFFICIAL_MJ_RULES
 
+  useEffect(() => {
+    if (!showModal) return undefined
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setShowModal(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [showModal])
+
   return (
     <div className="space-y-3 sm:space-y-4 font-mono text-xs w-full max-w-full">
       {/* 1. RULEBOOK HEADER & METADATA BAR */}
@@ -263,25 +274,32 @@ export default function OfficialRulebook({ rules = OFFICIAL_MJ_RULES }) {
       {/* 5. READ-ONLY FULL RULEBOOK MODAL */}
       {showModal && (
         <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowModal(false)
+          }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="rulebook-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-fadeIn"
         >
-          <div className="bg-[#111215] border border-[#27272A] rounded-none max-w-xl w-full p-4 sm:p-6 space-y-4 shadow-2xl relative max-h-[88vh] overflow-y-auto">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#111215] border border-[#27272A] rounded-none max-w-xl w-full p-4 sm:p-6 space-y-4 shadow-2xl relative max-h-[88vh] overflow-y-auto"
+          >
             
             {/* Modal Close Button */}
             <button
               type="button"
               onClick={() => setShowModal(false)}
-              className="absolute top-4 right-4 p-2 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] hover:border-[#FFB900]/40 cursor-pointer transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="absolute top-3 right-3 rounded-none bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-[#FFB900] hover:border-[#FFB900]/40 cursor-pointer transition-colors w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center"
+              aria-label="Close rulebook"
               title="Close rulebook"
             >
               <X className="w-4 h-4" />
             </button>
 
             {/* Modal Header */}
-            <div className="space-y-1 border-b border-[#27272A] pb-3 pr-10">
+            <div className="space-y-1 border-b border-[#27272A] pb-3 pr-12">
               <div className="flex items-center gap-2 text-[#FFB900]">
                 <ShieldAlert className="w-5 h-5 text-[#FFB900]" />
                 <h3 id="rulebook-modal-title" className="font-headline text-sm sm:text-base font-bold text-white uppercase tracking-wider">
@@ -332,7 +350,7 @@ export default function OfficialRulebook({ rules = OFFICIAL_MJ_RULES }) {
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="px-5 py-2.5 bg-[#FFB900] hover:bg-[#FFC933] text-black font-headline font-extrabold text-xs uppercase rounded-none transition-all cursor-pointer min-h-[38px] shadow-sm"
+                className="px-5 py-2.5 bg-[#FFB900] hover:bg-[#FFC933] text-black font-headline font-extrabold text-xs uppercase rounded-none transition-all cursor-pointer min-h-[44px] shadow-sm"
               >
                 Close Rulebook
               </button>

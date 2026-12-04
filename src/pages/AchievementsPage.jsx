@@ -638,14 +638,35 @@ export default function AchievementsPage() {
               </div>
             </button>
           ) : (
-            <div className="p-5 text-center rounded-none bg-[#111215] border border-[#27272A] space-y-1.5">
-              <Award className="w-8 h-8 text-[#71717A] mx-auto" />
-              <h3 className="text-xs font-bold text-white uppercase tracking-wider">
-                NO CROWNS EARNED YET
-              </h3>
-              <p className="text-[11px] text-[#A1A1AA] font-sans max-w-sm mx-auto">
-                Complete Free Fire India tournament milestones to earn your first competitive badge.
-              </p>
+            <div className="p-5 sm:p-6 text-center rounded-none bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] space-y-3">
+              <Award className="w-8 h-8 text-[#FFB900] mx-auto" />
+              <div className="space-y-1">
+                <h3 className="text-xs font-bold text-white uppercase tracking-wider">
+                  NO CROWNS EARNED YET
+                </h3>
+                <p className="text-[11px] text-[#A1A1AA] font-sans max-w-md mx-auto leading-relaxed">
+                  {!freeFireUid
+                    ? 'Link your 10-digit Free Fire India UID and complete your first tournament to unlock competitive crowns and XP badges.'
+                    : 'Complete your first Free Fire India tournament or confirm an elimination to unlock your first trophy crown.'}
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-1">
+                <Link
+                  to="/tournaments"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#FFB900] hover:bg-[#FFC933] text-black font-headline font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Browse Open Tournaments</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </Link>
+                {!freeFireUid && (
+                  <Link
+                    to="/profile/edit"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white font-headline font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center transition-colors"
+                  >
+                    <span>Complete Player Identity</span>
+                  </Link>
+                )}
+              </div>
             </div>
           )}
         </section>
@@ -704,32 +725,41 @@ export default function AchievementsPage() {
         {filteredAchievements.length === 0 ? (
           <div
             aria-label="Empty Achievements Filter"
-            className="py-16 text-center border border-[#27272A] bg-[#111215] rounded-none p-6 space-y-3 font-mono"
+            className="py-12 sm:py-14 text-center border border-[#27272A] border-t-2 border-t-[#FFB900] bg-[#111215] rounded-none p-5 sm:p-6 space-y-4 font-mono"
           >
-            <Award className="w-10 h-10 text-[#71717A] mx-auto" />
-            <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-              {filterTab === 'UNLOCKED'
-                ? 'NO UNLOCKED ACHIEVEMENTS'
-                : filterTab === 'LOCKED'
-                  ? 'NO LOCKED ACHIEVEMENTS'
-                  : 'NO TROPHIES YET'}
-            </h2>
-            <p className="text-xs text-[#A1A1AA] font-sans max-w-sm mx-auto">
-              {filterTab === 'UNLOCKED'
-                ? 'Participate in Free Fire India tournaments to unlock competitive badges.'
-                : 'All available competitive milestones have been completed!'}
-            </p>
-            {filterTab !== 'ALL' && (
-              <div className="pt-2">
+            <Award className="w-10 h-10 text-[#FFB900] mx-auto" />
+            <div className="space-y-1.5">
+              <h2 className="text-sm font-bold text-white uppercase tracking-wider">
+                {filterTab === 'UNLOCKED'
+                  ? 'NO UNLOCKED ACHIEVEMENTS'
+                  : filterTab === 'LOCKED'
+                    ? 'NO LOCKED ACHIEVEMENTS'
+                    : 'NO TROPHIES YET'}
+              </h2>
+              <p className="text-xs text-[#A1A1AA] font-sans max-w-md mx-auto leading-relaxed">
+                {filterTab === 'UNLOCKED'
+                  ? 'No competitive badges are unlocked yet. Compete in Free Fire India tournaments to earn First Blood, Survivalist, and Booyah Champion.'
+                  : 'All available competitive milestones have been completed!'}
+              </p>
+            </div>
+            <div className="pt-1 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <Link
+                to="/tournaments"
+                className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-none bg-[#FFB900] text-black hover:bg-[#FFC933] text-xs font-black uppercase tracking-wider transition-all"
+              >
+                <span>Browse Open Tournaments</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+              {filterTab !== 'ALL' && (
                 <button
                   type="button"
                   onClick={() => setFilterTab('ALL')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:border-[#FFB900]/40 transition-all cursor-pointer"
+                  className="w-full sm:w-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 px-4 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] text-xs font-bold text-[#FFB900] hover:border-[#FFB900]/40 uppercase tracking-wider transition-all cursor-pointer"
                 >
                   <span>View All Badges</span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         ) : (
           <section

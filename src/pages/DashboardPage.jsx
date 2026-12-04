@@ -290,14 +290,14 @@ export default function DashboardPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               to="/profile"
-              className="px-4 py-2.5 bg-[#181818] hover:bg-[#222222] rounded-none text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-2 transition-colors border border-white/10 hover:border-[#f5c518]/50 text-white min-h-[42px]"
+              className="px-4 py-2.5 bg-[#181818] hover:bg-[#222222] rounded-none text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-2 transition-colors border border-white/10 hover:border-[#f5c518]/50 text-white min-h-[44px]"
             >
               <User className="w-4 h-4 text-[#f5c518]" />
               <span>Player Hub</span>
             </Link>
             <Link
               to="/tournaments"
-              className="px-4 py-2.5 bg-[#f5c518] text-[#090909] hover:bg-[#ffdc4b] active:bg-[#f29a38] rounded-none text-xs font-headline font-black uppercase tracking-wider flex items-center gap-2 transition-colors min-h-[42px]"
+              className="px-4 py-2.5 bg-[#f5c518] text-[#090909] hover:bg-[#ffdc4b] active:bg-[#f29a38] rounded-none text-xs font-headline font-black uppercase tracking-wider flex items-center gap-2 transition-colors min-h-[44px]"
             >
               <Gamepad2 className="w-4 h-4" />
               <span>Browse Tournaments</span>
@@ -393,7 +393,7 @@ export default function DashboardPage() {
 
                 <Link
                   to={dashboardTelemetry.nextMatch?.id ? `/tournaments/${dashboardTelemetry.nextMatch.id}` : '/tournaments'}
-                  className="w-full py-2.5 px-4 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-bold text-xs uppercase tracking-wider rounded-none flex items-center justify-center gap-1.5 transition-colors min-h-[40px]"
+                  className="w-full py-2.5 px-4 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-bold text-xs uppercase tracking-wider rounded-none flex items-center justify-center gap-1.5 transition-colors min-h-[44px]"
                 >
                   <span>Open Match Lobby</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -411,7 +411,7 @@ export default function DashboardPage() {
                 </div>
                 <Link
                   to="/tournaments"
-                  className="w-full py-2.5 px-4 bg-[#181818] hover:bg-[#f5c518] text-white hover:text-[#090909] border border-white/15 hover:border-[#f5c518] font-headline font-bold text-xs uppercase tracking-wider rounded-none flex items-center justify-center gap-1.5 transition-colors min-h-[40px]"
+                  className="w-full py-2.5 px-4 bg-[#181818] hover:bg-[#f5c518] text-white hover:text-[#090909] border border-white/15 hover:border-[#f5c518] font-headline font-bold text-xs uppercase tracking-wider rounded-none flex items-center justify-center gap-1.5 transition-colors min-h-[44px]"
                 >
                   <span>Explore Events</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -641,7 +641,7 @@ export default function DashboardPage() {
                     <div className="pt-2 flex items-center justify-between gap-3 border-t border-white/10">
                       <Link
                         to={t?.id ? `/tournaments/${t.id}` : '/tournaments'}
-                        className="px-4 py-2.5 rounded-none bg-[#f5c518] text-[#090909] font-headline font-bold text-xs hover:bg-[#ffdc4b] active:bg-[#f29a38] transition-all flex items-center gap-1.5 uppercase tracking-wider min-h-[40px]"
+                        className="px-4 py-2.5 rounded-none bg-[#f5c518] text-[#090909] font-headline font-bold text-xs hover:bg-[#ffdc4b] active:bg-[#f29a38] transition-all flex items-center gap-1.5 uppercase tracking-wider min-h-[44px]"
                       >
                         <span>View Details</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -650,7 +650,7 @@ export default function DashboardPage() {
                       {canWithdraw ? (
                         <button
                           onClick={() => handleWithdraw(t.id, t.title)}
-                          className="px-3.5 py-2.5 rounded-none bg-[#181818] hover:bg-red-950/40 border border-white/15 hover:border-[#EF4444] text-xs font-headline font-bold text-[#a3a3a3] hover:text-[#EF4444] transition-colors flex items-center gap-1.5 uppercase min-h-[40px] cursor-pointer"
+                          className="px-3.5 py-2.5 rounded-none bg-[#181818] hover:bg-red-950/40 border border-white/15 hover:border-[#EF4444] text-xs font-headline font-bold text-[#a3a3a3] hover:text-[#EF4444] transition-colors flex items-center gap-1.5 uppercase min-h-[44px] cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5 text-[#EF4444]" />
                           <span>Withdraw</span>

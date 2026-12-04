@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import {
   Mail,
   CheckCircle2,
@@ -149,9 +150,32 @@ export default function TeamInvitationsTray({
             })}
           </div>
         ) : (
-          <div className="p-6 rounded-none border border-dashed border-[#27272A] bg-[#111215]/60 text-center space-y-1">
-            <Mail className="w-6 h-6 text-[#71717A] mx-auto opacity-60" />
-            <p className="text-xs text-[#A1A1AA]">No pending squad invitations at this time.</p>
+          <div className="p-5 sm:p-6 rounded-none border border-dashed border-[#27272A] bg-[#111215]/70 text-center space-y-3">
+            <Mail className="w-6 h-6 text-[#FFB900] mx-auto" />
+            <div className="space-y-1">
+              <p className="text-xs font-bold text-white uppercase tracking-wider font-mono">
+                No Pending Squad Invitations
+              </p>
+              <p className="text-xs text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
+                Captains invite players by Free Fire India UID. Keep your 10-digit UID linked in your profile so active rosters can find and invite you.
+              </p>
+            </div>
+            {!hasTeam && (
+              <div className="pt-1 flex flex-col sm:flex-row items-center justify-center gap-2">
+                <Link
+                  to="/profile/edit"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-[#FFB900] text-xs font-headline font-bold uppercase tracking-wider inline-flex items-center justify-center transition-colors"
+                >
+                  <span>Update Player Identity</span>
+                </Link>
+                <Link
+                  to="/tournaments"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] hover:border-white/30 text-white text-xs font-headline font-bold uppercase tracking-wider inline-flex items-center justify-center transition-colors"
+                >
+                  <span>Browse Solo Events</span>
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </section>

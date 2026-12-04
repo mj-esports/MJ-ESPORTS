@@ -606,7 +606,7 @@ export default function WalletPage() {
   }, [userWithdrawals])
 
   return (
-    <div className="bg-[#090909] text-[#A3A3A3] font-body min-h-screen pb-28 sm:pb-32 antialiased text-xs overflow-x-hidden">
+    <div className="bg-[#090909] text-[#A3A3A3] font-body min-h-screen pb-28 sm:pb-32 antialiased text-xs overflow-x-clip">
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6 sm:space-y-8 font-mono">
         {/* ================================================== */}
         {/* 1. WALLET HEADER, BREADCRUMB & PLAYER HUB NAV      */}
@@ -668,7 +668,7 @@ export default function WalletPage() {
             <button
               type="button"
               onClick={handleRefreshBalance}
-              className="px-3 py-1.5 rounded-none bg-red-900/40 hover:bg-red-900/60 text-xs font-mono font-bold text-white border border-red-700/50 cursor-pointer min-h-[36px]"
+              className="px-4 py-2 rounded-none bg-red-900/40 hover:bg-red-900/60 text-xs font-mono font-bold text-white border border-red-700/50 cursor-pointer min-h-[44px]"
             >
               Retry
             </button>
@@ -692,7 +692,7 @@ export default function WalletPage() {
                   type="button"
                   onClick={handleRefreshBalance}
                   disabled={isRefreshing}
-                  className="p-2 rounded-none bg-[#181818] border border-white/15 text-[#A3A3A3] hover:text-[#f5c518] hover:border-[#f5c518]/50 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center min-h-[36px] min-w-[36px]"
+                  className="p-2 rounded-none bg-[#181818] border border-white/15 text-[#A3A3A3] hover:text-[#f5c518] hover:border-[#f5c518]/50 transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center min-h-[44px] min-w-[44px]"
                   title="Synchronize Wallet Balance"
                   aria-label="Synchronize Wallet Balance"
                 >
@@ -989,7 +989,7 @@ export default function WalletPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search statement or ref..."
-                className="w-full bg-[#141414] border border-white/15 rounded-none pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none transition-colors h-[40px] font-sans"
+                className="w-full bg-[#141414] border border-white/15 rounded-none pl-9 pr-3 py-2 text-xs text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none transition-colors h-[44px] font-sans"
               />
             </div>
           </div>
@@ -1004,7 +1004,7 @@ export default function WalletPage() {
                     type="button"
                     key={f.id}
                     onClick={() => setActiveFilter(f.id)}
-                    className={`px-3.5 py-2 rounded-none uppercase tracking-wider transition-colors cursor-pointer min-h-[38px] ${
+                    className={`px-3.5 py-2 rounded-none uppercase tracking-wider transition-colors cursor-pointer min-h-[44px] sm:min-h-[40px] ${
                       isActive
                         ? f.id === 'CREDITS'
                           ? 'bg-[#10B981] text-[#090909]'
@@ -1029,17 +1029,34 @@ export default function WalletPage() {
               ))}
             </div>
           ) : transactions.length === 0 ? (
-            <div className="py-16 text-center border border-white/10 bg-[#141414] rounded-none p-6 space-y-3">
-              <Wallet className="w-10 h-10 text-[#71717A] mx-auto" />
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                NO TRANSACTIONS YET
-              </h3>
-              <p className="text-xs text-[#A3A3A3] font-sans max-w-sm mx-auto">
-                Participate in a Free Fire India tournament or request a payout to begin your ledger statement.
-              </p>
+            <div className="py-12 sm:py-14 text-center border border-white/10 border-t-2 border-t-[#f5c518] bg-[#141414] rounded-none p-6 space-y-4">
+              <Wallet className="w-10 h-10 text-[#f5c518] mx-auto" />
+              <div className="space-y-1.5">
+                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                  NO TRANSACTIONS YET
+                </h3>
+                <p className="text-xs text-[#A3A3A3] font-sans max-w-md mx-auto leading-relaxed">
+                  Only verified deposits, tournament entry debits, confirmed prize credits, and organizer refunds appear in your statement.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                <Link
+                  to="/tournaments"
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <span>Browse Open Tournaments</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  to="/profile/history"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-none bg-[#181818] border border-white/15 hover:border-[#f5c518]/50 text-white font-headline font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center transition-colors"
+                >
+                  <span>View Match History</span>
+                </Link>
+              </div>
             </div>
           ) : filteredTransactions.length === 0 ? (
-            <div className="py-14 text-center border border-white/10 bg-[#141414] rounded-none p-6 space-y-2.5">
+            <div className="py-12 text-center border border-white/10 bg-[#141414] rounded-none p-6 space-y-3">
               <AlertCircle className="w-8 h-8 text-[#71717A] mx-auto" />
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">
                 NO MATCHING TRANSACTIONS
@@ -1053,7 +1070,7 @@ export default function WalletPage() {
                   setActiveFilter('ALL')
                   setSearchQuery('')
                 }}
-                className="px-4 py-2 bg-[#181818] border border-white/15 hover:border-[#f5c518] text-[#f5c518] text-xs font-headline uppercase tracking-wider rounded-none cursor-pointer min-h-[40px]"
+                className="px-4 py-2 bg-[#181818] border border-white/15 hover:border-[#f5c518] text-[#f5c518] text-xs font-headline uppercase tracking-wider rounded-none cursor-pointer min-h-[44px]"
               >
                 Reset Filters
               </button>

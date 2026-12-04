@@ -1,19 +1,23 @@
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, Clock, Users, Calendar, ArrowRight } from 'lucide-react'
+import { Search, Clock, Users, Calendar, ArrowRight, RefreshCw, CheckCircle2 } from 'lucide-react'
 import { useTournaments } from '../contexts/TournamentContext'
+import { useAuth } from '../contexts/AuthContext'
 import { CardSkeleton } from '../components/common/SkeletonLoader'
 import EmptyState from '../components/common/EmptyState'
 import { useDebounce } from '../hooks/useDebounce'
 import { getTournamentImage } from '../utils/tournamentImageUtils'
 import { formatTournamentPrize } from '../utils/tournamentPrizeUtils'
 import {
-  calculateFilledPlayerSlots,
-  calculateTotalPlayerSlots,
   calculateSlotFillPercentage,
   getTournamentMode,
   getTournamentStatusState,
 } from '../utils/tournamentUtils'
+import {
+  resolveTournamentCardAction,
+  getCardCtaClassName,
+  getRegistrationSlotBadgeMeta,
+} from '../utils/tournamentCardUtils'
 
 const FORMAT_PILLS = [
   { id: 'ALL', label: 'All Formats' },
@@ -58,7 +62,14 @@ function formatArenaBadge(rawGame) {
 }
 
 export default function TournamentsPage() {
-  const { tournaments, loading } = useTournaments()
+  const {
+    tournaments,
+    loading,
+    isUserRegistered,
+    userRegistrationsByTournament,
+    pendingPaymentsByTournament,
+  } = useTournaments()
+  const { user, isAuthenticated } = useAuth()
 
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedSearchQuery = useDebounce(searchQuery, 300)
@@ -76,6 +87,21 @@ export default function TournamentsPage() {
     })
     return Array.from(new Map(valid.map((item) => [item.id, item])).values())
   }, [tournaments])
+
+  const pendingPaymentEntries = useMemo(() => {
+    if (!isAuthenticated) return []
+    const entries = Object.values(pendingPaymentsByTournament || {})
+    return entries
+      .map((payment) => {
+        const matchedTournament =
+          publishedTournaments.find((t) => String(t.id) === String(payment.tournament_id)) ||
+          tournaments.find((t) => String(t.id) === String(payment.tournament_id)) ||
+          null
+        if (!matchedTournament || matchedTournament.status === 'Cancelled') return null
+        return { payment, tournament: matchedTournament }
+      })
+      .filter(Boolean)
+  }, [isAuthenticated, pendingPaymentsByTournament, publishedTournaments, tournaments])
 
   // Featured spotlight tournament (top live or open event)
   const featuredTournament = useMemo(() => {
@@ -262,10 +288,64 @@ export default function TournamentsPage() {
       </section>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-7 flex flex-col gap-8">
+        {/* RESUME PENDING PAYMENT RECOVERY BANNER */}
+        {pendingPaymentEntries.length > 0 && (
+          <section
+            aria-label="Resume Pending Registration"
+            className="bg-[#141414] border border-[#f29a38]/55 border-l-4 border-l-[#f29a38] rounded-none p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 text-[#f29a38] shrink-0" />
+                <h2 className="font-headline font-extrabold text-sm sm:text-base text-white uppercase tracking-wide">
+                  PENDING PAYMENT RECOVERY
+                </h2>
+              </div>
+              <span className="px-2 py-0.5 bg-[#f29a38]/15 border border-[#f29a38]/40 text-[#f29a38] text-[10px] font-mono font-bold uppercase tracking-wider rounded-none">
+                {pendingPaymentEntries.length} UNCONSUMED PAYMENT
+                {pendingPaymentEntries.length > 1 ? 'S' : ''}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              {pendingPaymentEntries.slice(0, 2).map(({ payment, tournament: pTournament }) => {
+                const isVerifiedPay = String(payment.status || '').toUpperCase() === 'VERIFIED'
+                return (
+                  <div
+                    key={payment.id}
+                    className="bg-[#181818] border border-white/10 p-3 rounded-none flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-headline font-bold text-sm text-white uppercase truncate">
+                          {pTournament.title}
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-[#f29a38]/15 border border-[#f29a38]/40 text-[#f29a38] text-[10px] font-mono font-bold uppercase rounded-none">
+                          {isVerifiedPay ? 'VERIFIED' : 'PENDING'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] font-mono text-[#A3A3A3] truncate">
+                        Order: {payment.provider_order_id} • ₹
+                        {Number(payment.amount || 0).toLocaleString('en-IN')}
+                      </p>
+                    </div>
+
+                    <Link
+                      to={`/tournaments/${payment.tournament_id}?action=resume`}
+                      className="min-h-[44px] px-4 bg-[#f29a38] hover:bg-[#f5c518] text-[#090909] font-headline font-extrabold text-xs uppercase tracking-[0.14em] rounded-none inline-flex items-center justify-center gap-2 transition-colors shrink-0"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Resume Pending Registration</span>
+                    </Link>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
         {/* 2. FEATURED SPOTLIGHT BANNER CARD */}
         {featuredTournament && !searchQuery && (() => {
-          const featuredFilled = calculateFilledPlayerSlots(featuredTournament)
-          const featuredTotal = calculateTotalPlayerSlots(featuredTournament)
           const featuredFillPct = calculateSlotFillPercentage(featuredTournament)
           const featuredMode = getTournamentMode(featuredTournament)
           const featuredTeams = Number(
@@ -274,6 +354,19 @@ export default function TournamentsPage() {
           const featuredMaxTeams = Number(
             featuredTournament.maxTeams || featuredTournament.max_teams || 12
           )
+          const fId = String(featuredTournament.id)
+          const fUserReg = userRegistrationsByTournament?.[fId] || null
+          const fIsRegistered = isAuthenticated && isUserRegistered(fId, user)
+          const fHasPendingPayment = Boolean(isAuthenticated && pendingPaymentsByTournament?.[fId])
+          const featuredAction = resolveTournamentCardAction({
+            tournament: featuredTournament,
+            userRegistration: fUserReg,
+            isRegistered: fIsRegistered,
+            hasPendingPayment: fHasPendingPayment,
+          })
+          const featuredRegBadge = fIsRegistered
+            ? getRegistrationSlotBadgeMeta(fUserReg?.status || 'Approved')
+            : null
 
           return (
             <section
@@ -295,6 +388,9 @@ export default function TournamentsPage() {
                     <span className="px-2.5 py-1 bg-[#090909]/90 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-[0.14em] text-white rounded-none">
                       {formatArenaBadge(featuredTournament.game)}
                     </span>
+                    <span className="px-2.5 py-1 bg-[#181818]/90 border border-white/15 text-[10px] font-headline font-bold uppercase tracking-wider text-[#f29a38] rounded-none">
+                      {featuredMode.mode}
+                    </span>
                     {featuredStatusState && renderStatusBadge(featuredStatusState)}
                   </div>
 
@@ -313,13 +409,28 @@ export default function TournamentsPage() {
                       <span className="text-[10px] font-headline font-bold uppercase tracking-[0.2em] text-[#f5c518]">
                         FEATURED ARENA EVENT
                       </span>
-                      <span className="text-[11px] font-mono text-[#A3A3A3]">
-                        {featuredTournament.format || featuredMode.formatTitle}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {featuredRegBadge && (
+                          <span
+                            className={`px-2 py-0.5 border text-[10px] font-mono font-bold uppercase tracking-wider rounded-none inline-flex items-center gap-1 ${featuredRegBadge.className}`}
+                          >
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            <span>{featuredRegBadge.label}</span>
+                          </span>
+                        )}
+                        <span className="text-[11px] font-mono text-[#A3A3A3]">
+                          {featuredMode.mode.toUpperCase()} ({featuredMode.requiredPlayers}P)
+                        </span>
+                      </div>
                     </div>
 
                     <h2 className="font-headline font-black text-2xl sm:text-4xl text-white uppercase tracking-tight leading-tight">
-                      {featuredTournament.title}
+                      <Link
+                        to={`/tournaments/${featuredTournament.id}`}
+                        className="hover:text-[#f5c518] transition-colors"
+                      >
+                        {featuredTournament.title}
+                      </Link>
                     </h2>
 
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-mono text-[#A3A3A3]">
@@ -333,7 +444,7 @@ export default function TournamentsPage() {
                       <span className="inline-flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-[#f5c518]" />
                         <span>
-                          {featuredTeams}/{featuredMaxTeams} {featuredMode.teamUnit} ({featuredFilled}/{featuredTotal} Players)
+                          {featuredTeams}/{featuredMaxTeams} {featuredMode.teamUnit}
                         </span>
                       </span>
                     </div>
@@ -360,10 +471,10 @@ export default function TournamentsPage() {
                       </div>
                       <div className="min-w-0 border-l border-white/10 pl-3">
                         <span className="text-[10px] font-headline font-bold uppercase tracking-wider text-[#71717A] block">
-                          FILL RATE
+                          SLOTS
                         </span>
                         <span className="font-headline font-black text-lg sm:text-2xl text-white truncate block mt-0.5">
-                          {featuredFillPct}%
+                          {featuredTeams}/{featuredMaxTeams}
                         </span>
                       </div>
                     </div>
@@ -381,13 +492,23 @@ export default function TournamentsPage() {
                       <span className="text-[11px] font-mono text-[#71717A] uppercase tracking-wider">
                         {Math.max(0, featuredMaxTeams - featuredTeams)} {featuredMode.teamUnit || 'Squad'} slots open
                       </span>
-                      <Link
-                        to={featuredTournament?.id ? `/tournaments/${featuredTournament.id}` : '/tournaments'}
-                        className="min-h-[44px] px-7 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-extrabold text-xs uppercase tracking-[0.16em] rounded-none inline-flex items-center justify-center gap-2 transition-all active:scale-95 shrink-0"
-                      >
-                        <span>VIEW ARENA</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" />
-                      </Link>
+                      {featuredAction.disabled ? (
+                        <button
+                          type="button"
+                          disabled
+                          className={`${getCardCtaClassName(featuredAction.tone, true)} xs:w-auto px-7 justify-center gap-2`}
+                        >
+                          <span>{featuredAction.label}</span>
+                        </button>
+                      ) : (
+                        <Link
+                          to={featuredAction.to}
+                          className={`${getCardCtaClassName(featuredAction.tone, false)} xs:w-auto px-7 justify-center gap-2`}
+                        >
+                          <span>{featuredAction.label}</span>
+                          <ArrowRight className="w-4 h-4 shrink-0" />
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -411,13 +532,13 @@ export default function TournamentsPage() {
                 }}
                 placeholder="Search Free Fire India tournaments..."
                 aria-label="Search tournaments"
-                className="w-full bg-[#090909] border border-white/15 rounded-none pl-10 pr-16 py-2 text-xs sm:text-sm text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none transition-colors h-[44px] font-body"
+                className="w-full bg-[#090909] border border-white/15 rounded-none pl-10 pr-20 py-2 text-xs sm:text-sm text-white placeholder-[#71717A] focus:border-[#f5c518] focus:outline-none h-[44px] font-body"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-[#A3A3A3] hover:text-white bg-[#181818] border border-white/10 px-2 py-1 rounded-none font-headline uppercase tracking-wider cursor-pointer"
+                  className="absolute right-0 top-0 h-[44px] min-h-[44px] min-w-[44px] px-3 text-[10px] text-[#A3A3A3] hover:text-white bg-[#181818] border border-white/15 hover:border-[#f5c518] rounded-none font-headline font-bold uppercase tracking-wider cursor-pointer inline-flex items-center justify-center transition-colors"
                 >
                   Clear
                 </button>
@@ -474,7 +595,7 @@ export default function TournamentsPage() {
                         setSelectedStatus(st)
                         setVisibleCount(6)
                       }}
-                      className={`px-3.5 sm:px-4 py-2 rounded-none font-headline text-xs uppercase tracking-wider transition-colors cursor-pointer min-h-[40px] flex items-center gap-2 shrink-0 select-none ${
+                      className={`px-3.5 sm:px-4 py-2 rounded-none font-headline text-xs uppercase tracking-wider transition-colors cursor-pointer min-h-[44px] flex items-center gap-2 shrink-0 select-none ${
                         isActive
                           ? 'bg-[#f5c518] text-[#090909] font-extrabold'
                           : 'text-[#A3A3A3] font-bold hover:text-white hover:bg-[#181818]'
@@ -505,7 +626,7 @@ export default function TournamentsPage() {
                 <button
                   type="button"
                   onClick={resetAllFilters}
-                  className="text-[#f5c518] hover:underline font-bold cursor-pointer"
+                  className="text-[#f5c518] hover:underline font-bold cursor-pointer min-h-[44px] sm:min-h-[32px] px-2 inline-flex items-center"
                 >
                   RESET
                 </button>
@@ -575,8 +696,6 @@ export default function TournamentsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-stretch">
               {visibleTournaments.map((t, idx) => {
                 const modeInfo = getTournamentMode(t)
-                const filledPlayerSlots = calculateFilledPlayerSlots(t)
-                const totalPlayerSlots = calculateTotalPlayerSlots(t)
                 const fillPercentage = calculateSlotFillPercentage(t)
 
                 const filledTeams = Number(t.registeredTeams || t.registered_teams || 0)
@@ -587,14 +706,25 @@ export default function TournamentsPage() {
                 const entryFee = t.entryFee || t.entry_fee || 'Free'
                 const startDateText = t.startDate || t.start_date || 'Date TBA'
                 const startTimeText = t.startTime || t.start_time || ''
-                const formatLabel = t.mode || t.format || t.matchFormat || t.match_format || 'Squad'
                 const cardImage = getTournamentImage(t)
+
+                const tId = String(t.id)
+                const userReg = userRegistrationsByTournament?.[tId] || null
+                const isRegistered = isAuthenticated && isUserRegistered(tId, user)
+                const hasPendingPayment = Boolean(isAuthenticated && pendingPaymentsByTournament?.[tId])
+                const cardAction = resolveTournamentCardAction({
+                  tournament: t,
+                  userRegistration: userReg,
+                  isRegistered,
+                  hasPendingPayment,
+                })
+                const userSlotMeta = isRegistered
+                  ? getRegistrationSlotBadgeMeta(userReg?.status || 'Approved')
+                  : null
 
                 const progressText = isCompleted
                   ? 'Finished'
-                  : modeInfo.mode === 'Solo'
-                    ? `${filledPlayerSlots}/${totalPlayerSlots} Players`
-                    : `${filledTeams}/${totalTeams} ${modeInfo.teamUnit}`
+                  : `${filledTeams}/${totalTeams} ${modeInfo.teamUnit}`
 
                 return (
                   <article
@@ -618,15 +748,24 @@ export default function TournamentsPage() {
                       <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-[#141414]/35 to-black/45" />
 
                       <div className="absolute top-3 inset-x-3 flex items-start justify-between gap-2 z-10 pointer-events-none">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                           <span className="bg-[#090909]/90 px-2.5 py-1 rounded-none text-[10px] font-bold font-headline text-white border border-white/15 uppercase tracking-wider shrink-0">
                             {formatArenaBadge(t.game)}
                           </span>
-                          <span className="bg-[#181818]/90 px-2 py-1 rounded-none text-[10px] font-bold font-headline text-[#f29a38] border border-white/15 uppercase tracking-wider truncate">
-                            {formatLabel}
+                          <span className="bg-[#181818]/90 px-2 py-1 rounded-none text-[10px] font-bold font-headline text-[#f29a38] border border-white/15 uppercase tracking-wider shrink-0">
+                            {modeInfo.mode}
                           </span>
                         </div>
-                        <div className="shrink-0">{renderStatusBadge(statusState)}</div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {userSlotMeta && (
+                            <span
+                              className={`px-2 py-1 rounded-none text-[10px] font-mono font-bold uppercase tracking-wider border ${userSlotMeta.className}`}
+                            >
+                              {userSlotMeta.label}
+                            </span>
+                          )}
+                          {renderStatusBadge(statusState)}
+                        </div>
                       </div>
 
                       <span
@@ -641,15 +780,25 @@ export default function TournamentsPage() {
                     <div className="p-5 flex flex-col flex-grow justify-between gap-4 min-w-0">
                       <div>
                         <h3 className="font-headline font-extrabold text-xl sm:text-2xl text-white mb-1.5 group-hover:text-[#f5c518] transition-colors leading-tight line-clamp-1 uppercase">
-                          {t.title}
+                          <Link
+                            to={t?.id ? `/tournaments/${t.id}` : '/tournaments'}
+                            className="hover:text-[#f5c518] transition-colors"
+                          >
+                            {t.title}
+                          </Link>
                         </h3>
-                        <p className="text-xs text-[#A3A3A3] font-mono flex items-center gap-1.5 truncate">
-                          <Clock className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
-                          <span className="truncate">
-                            {startDateText}
-                            {startTimeText ? ` • ${startTimeText}` : ''}
+                        <div className="flex items-center justify-between gap-2 text-xs text-[#A3A3A3] font-mono">
+                          <p className="flex items-center gap-1.5 truncate min-w-0">
+                            <Clock className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
+                            <span className="truncate">
+                              {startDateText}
+                              {startTimeText ? ` • ${startTimeText}` : ''}
+                            </span>
+                          </p>
+                          <span className="text-[10px] text-[#f29a38] uppercase font-bold shrink-0">
+                            {modeInfo.mode}
                           </span>
-                        </p>
+                        </div>
                       </div>
 
                       <div className="mt-auto space-y-4">
@@ -675,7 +824,7 @@ export default function TournamentsPage() {
                               SLOTS
                             </span>
                             <span className="font-headline font-black text-white text-base sm:text-lg leading-tight truncate block mt-0.5">
-                              {filledPlayerSlots}/{totalPlayerSlots}
+                              {filledTeams}/{totalTeams}
                             </span>
                           </div>
                         </div>
@@ -701,19 +850,23 @@ export default function TournamentsPage() {
                           </div>
                         </div>
 
-                        <Link
-                          to={t?.id ? `/tournaments/${t.id}` : '/tournaments'}
-                          className={`w-full px-4 py-3 rounded-none font-headline font-extrabold text-xs transition-all duration-200 uppercase tracking-[0.14em] border min-h-[44px] flex items-center justify-between cursor-pointer ${
-                            isCompleted
-                              ? 'bg-[#181818] text-[#A3A3A3] hover:text-white border-white/10 hover:border-white/30'
-                              : isFull
-                                ? 'bg-[#181818] text-white hover:text-[#f5c518] border-white/15 hover:border-[#f5c518]'
-                                : 'bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] border-[#f5c518] active:scale-95'
-                          }`}
-                        >
-                          <span>{isCompleted ? 'VIEW RESULTS & SUMMARY' : 'VIEW DETAILS'}</span>
-                          <ArrowRight className="w-4 h-4 shrink-0" />
-                        </Link>
+                        {cardAction.disabled ? (
+                          <button
+                            type="button"
+                            disabled
+                            className={getCardCtaClassName(cardAction.tone, true)}
+                          >
+                            <span>{cardAction.label}</span>
+                          </button>
+                        ) : (
+                          <Link
+                            to={cardAction.to}
+                            className={getCardCtaClassName(cardAction.tone, false)}
+                          >
+                            <span>{cardAction.label}</span>
+                            <ArrowRight className="w-4 h-4 shrink-0" />
+                          </Link>
+                        )}
                       </div>
                     </div>
                   </article>

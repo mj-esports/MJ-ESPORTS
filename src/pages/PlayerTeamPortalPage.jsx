@@ -456,7 +456,9 @@ export default function PlayerTeamPortalPage() {
                     You Are Not Part of a Squad Yet
                   </h1>
                   <p className="text-xs sm:text-sm text-[#A1A1AA] font-body leading-relaxed">
-                    Form a permanent Free Fire India squad to compete in tournaments, recruit teammates, and climb the competitive leaderboards together.
+                    {!defaultUid
+                      ? 'Create a permanent Free Fire India squad or link your 10-digit UID first so captains can invite you to an active roster.'
+                      : 'Form a permanent Free Fire India squad to compete in Duo/Squad events, recruit teammates, and manage tournament line-ups together.'}
                   </p>
                 </div>
 
@@ -469,6 +471,23 @@ export default function PlayerTeamPortalPage() {
                     <Plus className="w-4 h-4" />
                     <span>Create Free Fire Squad</span>
                   </button>
+                  {!defaultUid ? (
+                    <Link
+                      to="/profile/edit"
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <span>Link Free Fire UID</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/tournaments"
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <span>Browse Tournaments</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
                 </div>
               </div>
             </section>

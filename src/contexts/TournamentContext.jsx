@@ -20,6 +20,7 @@ import { notifyWalletBalanceUpdated, fetchUserWallet } from '../services/walletS
 import { cancelTournamentWithRefund } from '../services/tournamentPaymentService'
 import { getNextLifecycleStage, isValidLifecycleTransition } from '../constants/tournamentLifecycle.js'
 import { TOURNAMENT_SUMMARY_COLUMNS, TOURNAMENT_DETAIL_COLUMNS } from '../constants/tournamentColumns.js'
+import { isPaymentRecoveryEligible } from '../utils/tournamentCardUtils.js'
 
 export {
   mapTournamentFromDb,
@@ -37,6 +38,9 @@ export function TournamentProvider({ children }) {
   const [tournaments, setTournaments] = useState(INITIAL_TOURNAMENTS)
   const [loading, setLoading] = useState(true)
   const [userRegisteredIds, setUserRegisteredIds] = useState(new Set())
+  const [userRegistrationsByTournament, setUserRegistrationsByTournament] = useState({})
+  const [pendingPaymentsByTournament, setPendingPaymentsByTournament] = useState({})
+  const userLookupSeqRef = useRef(0)
   const activeSubmissionsRef = useRef(new Set())
 
   // In-memory cache & request deduplication references
@@ -280,38 +284,97 @@ export function TournamentProvider({ children }) {
     }
   }, [fetchTournaments])
 
-  // Dedicated lightweight user registration check: O(1) in-memory registration verification & isolation
-  useEffect(() => {
-    // Clear user registration cache and reset IDs when user changes or logs out
-    cacheRef.current.userRegistrations.clear()
+  // Dedicated lightweight user registration & recoverable payment check for cards & detail views
+  const refreshUserTournamentState = useCallback(async () => {
+    const seqId = ++userLookupSeqRef.current
+    const targetUserId = user?.id
 
-    if (!isSupabaseConfigured || !user?.id) {
+    if (!isSupabaseConfigured || !targetUserId) {
       setUserRegisteredIds(new Set())
+      setUserRegistrationsByTournament({})
+      setPendingPaymentsByTournament({})
       return
     }
 
+    try {
+      const { data: regRows, error: regError } = await supabase
+        .from('tournament_registrations')
+        .select('id, tournament_id, status, payment_status, payment_id, transaction_id, team_name, registered_at')
+        .eq('user_id', targetUserId)
+
+      if (seqId !== userLookupSeqRef.current) return
+
+      const nextRegMap = {}
+      const nextIdSet = new Set()
+
+      if (regError) {
+        console.warn('[User Registrations Fetch Notice]:', regError.message)
+      } else if (Array.isArray(regRows)) {
+        regRows.forEach((row) => {
+          if (!row?.tournament_id) return
+          const tId = String(row.tournament_id)
+          nextRegMap[tId] = row
+          nextIdSet.add(tId)
+        })
+        setUserRegisteredIds(nextIdSet)
+        setUserRegistrationsByTournament(nextRegMap)
+      }
+
+      try {
+        const { data: payRows, error: payError } = await supabase
+          .from('tournament_payments')
+          .select('id, tournament_id, provider, provider_order_id, provider_payment_id, registration_id, amount, currency, status, metadata, created_at')
+          .eq('user_id', targetUserId)
+          .in('status', ['PENDING', 'VERIFIED'])
+          .is('registration_id', null)
+          .order('created_at', { ascending: false })
+
+        if (seqId !== userLookupSeqRef.current) return
+
+        if (payError) {
+          console.warn('[User Pending Payments Fetch Notice]:', payError.message)
+        } else if (Array.isArray(payRows)) {
+          const nextPendingMap = {}
+          const nowMs = Date.now()
+          payRows.forEach((payRow) => {
+            const tId = String(payRow?.tournament_id || '')
+            if (!tId || nextPendingMap[tId]) return
+
+            const existingRegStatus = String(nextRegMap[tId]?.status || '').toLowerCase()
+            if (existingRegStatus && existingRegStatus !== 'cancelled' && existingRegStatus !== 'rejected') {
+              return
+            }
+
+            if (isPaymentRecoveryEligible(payRow, tId, targetUserId, nowMs)) {
+              nextPendingMap[tId] = payRow
+            }
+          })
+          setPendingPaymentsByTournament(nextPendingMap)
+        }
+      } catch (payErr) {
+        console.warn('[User Pending Payments Fetch Exception]:', payErr)
+      }
+    } catch (err) {
+      console.warn('[User Registrations Fetch Exception]:', err)
+    }
+  }, [user?.id])
+
+  useEffect(() => {
+    // Clear user registration cache and refresh state cleanly when user changes or logs out
+    cacheRef.current.userRegistrations.clear()
     let isMounted = true
-    supabase
-      .from('tournament_registrations')
-      .select('tournament_id')
-      .eq('user_id', user.id)
-      .then(({ data, error }) => {
+
+    Promise.resolve()
+      .then(() => {
         if (!isMounted) return
-        if (error) {
-          console.warn('[User Registrations Fetch Notice]:', error.message)
-          return
-        }
-        if (data && Array.isArray(data)) {
-          const idSet = new Set(data.map((r) => String(r.tournament_id)))
-          setUserRegisteredIds(idSet)
-        }
+        return refreshUserTournamentState()
       })
-      .catch((err) => console.warn('[User Registrations Fetch Exception]:', err))
+      .catch(() => {})
 
     return () => {
       isMounted = false
     }
-  }, [user?.id])
+  }, [refreshUserTournamentState])
 
   const getTournamentById = (id) => {
     return tournaments.find((t) => String(t.id) === String(id))
@@ -600,7 +663,10 @@ export function TournamentProvider({ children }) {
         cacheRef.current.userRegistrations.clear()
         setUserRegisteredIds((prev) => new Set([...prev, String(tournamentId)]))
 
-        await fetchTournaments({ force: true })
+        await Promise.all([
+          fetchTournaments({ force: true }),
+          refreshUserTournamentState(),
+        ])
         return data.teamRecord || { ...teamInfo, id: refId, refId, status: regStatus }
       }
 
@@ -740,7 +806,10 @@ export function TournamentProvider({ children }) {
       cacheRef.current.userRegistrations.clear()
       setUserRegisteredIds((prev) => new Set([...prev, String(tournamentId)]))
 
-      await fetchTournaments({ force: true })
+      await Promise.all([
+        fetchTournaments({ force: true }),
+        refreshUserTournamentState(),
+      ])
       return data
     } finally {
       activeSubmissionsRef.current.delete(lockKey)
@@ -977,7 +1046,7 @@ export function TournamentProvider({ children }) {
 
       const { data, error } = await supabase
         .from('tournament_registrations')
-        .select('id, tournament_id, team_name, captain_name, free_fire_uid, status, registered_at, user_id')
+        .select('id, tournament_id, team_name, captain_name, free_fire_uid, status, payment_status, payment_id, transaction_id, registered_at, user_id')
         .eq('tournament_id', String(tournamentId))
         .eq('user_id', targetUserId)
         .maybeSingle()
@@ -1019,6 +1088,10 @@ export function TournamentProvider({ children }) {
     fetchTournamentById,
     isUserRegistered,
     getUserRegistration,
+    userRegisteredIds,
+    userRegistrationsByTournament,
+    pendingPaymentsByTournament,
+    refreshUserTournamentState,
     createTournament,
     updateTournament,
     editTournament: updateTournament,
