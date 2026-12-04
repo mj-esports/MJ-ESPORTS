@@ -19,6 +19,7 @@ import {
   ExternalLink,
   RotateCcw,
   Trash2,
+  Clock,
 } from 'lucide-react'
 import { useTournaments } from '../../contexts/TournamentContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -193,6 +194,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
   const mode = isSolo ? 'Solo' : isDuo ? 'Duo' : 'Squad'
 
+  const tournamentId = tournament?.id
+  const userId = user?.id
+
   const entryFeeStr = String(tournament?.entryFee || tournament?.entry_fee || 'Free').trim()
   const rawFeeDigits = entryFeeStr.replace(/[^0-9.]/g, '')
   const numericEntryFee = entryFeeStr.toLowerCase() === 'free' || !rawFeeDigits ? 0 : parseFloat(rawFeeDigits)
@@ -281,9 +285,13 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     () => initialDraft?.pendingRegistrationPayload || null
   )
   const [capacityRefundNotice, setCapacityRefundNotice] = useState(null)
+  const [pendingStatusBanner, setPendingStatusBanner] = useState(null)
 
   // Supabase Realtime & Safe Polling refs for FamGateway payment lifecycle
   const isPollingRef = useRef(false)
+  const verificationInFlightRef = useRef(false)
+  const verificationPromiseRef = useRef(null)
+  const isManualVerificationRef = useRef(false)
   const pollTimeoutRef = useRef(null)
   const realtimeChannelRef = useRef(null)
   const activeOrderIdRef = useRef(null)
@@ -304,7 +312,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           { p_payment_id: paymentId, p_reason: reason }
         )
         if (!refundErr && refundRes?.success) {
-          clearRegistrationDraft(tournament?.id, user?.id)
+          clearRegistrationDraft(tournamentId, userId)
           if (typeof refundRes.balance_after === 'number') {
             notifyWalletBalanceUpdated(refundRes.balance_after)
           }
@@ -321,6 +329,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
               : `Payment of ₹${refundRes.amount || amount} was received, but tournament slots filled up! Your entry fee has been automatically credited to your in-app wallet balance.`,
             isDuplicate ? 'Already Registered — Refund Credited' : 'Tournament Full — Refund Credited'
           )
+          setPendingStatusBanner(null)
           setFamgatewaySession(null)
           setIsRecoveredPayment(false)
           setIsVerifyingFamgateway(false)
@@ -331,17 +340,18 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       }
       return false
     },
-    [showError, tournament?.id, user?.id]
+    [showError, tournamentId, userId]
   )
 
   const handleClearDraft = useCallback(() => {
-    clearRegistrationDraft(tournament?.id, user?.id)
+    clearRegistrationDraft(tournamentId, userId)
     setFormData(buildInitialFormData(user, tournament))
     setProofFile(null)
     setProofPreview('')
     setPopulatedTeamInfo(null)
     setFieldErrors({})
     setError(null)
+    setPendingStatusBanner(null)
     setPendingRegistrationPayload(null)
     setWalletIdempotencyKey(null)
     setFamgatewaySession(null)
@@ -350,7 +360,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     setActiveStep('form')
     setDraftRestored(false)
     setDraftSavedAt(null)
-  }, [isFreeTournament, tournament, user])
+  }, [isFreeTournament, tournament, tournamentId, user, userId])
 
   // Lock body scrolling when modal is open
   useEffect(() => {
@@ -521,14 +531,22 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         teammateIgns: formData.teammateIgns.slice(0, fallbackTeammatesCount).map((t) => toCanonicalIgn(t)),
       }
 
-      if (verifyRes?.success && (verifyRes.status === 'VERIFIED' || verifyRes.already_consumed)) {
+      const normalizedStatus = String(verifyRes?.status || '').toUpperCase()
+      if (
+        verifyRes?.success &&
+        (normalizedStatus === 'VERIFIED' ||
+          normalizedStatus === 'CONSUMED' ||
+          verifyRes?.already_consumed)
+      ) {
         isTerminalRef.current = true
         cleanupPaymentListeners()
+        setError(null)
+        setPendingStatusBanner(null)
         setIsVerifyingFamgateway(true)
         setSubmittingStep('Confirming Registration...')
 
         let registeredRecord = verifyRes.teamRecord || null
-        if (verifyRes.already_consumed) {
+        if (verifyRes.already_consumed || normalizedStatus === 'CONSUMED') {
           registeredRecord = registeredRecord || {
             id: verifyRes.registration_id,
             team_name: effectivePayload.name,
@@ -541,7 +559,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
         } else {
           try {
-            registeredRecord = await registerTeam(tournament.id, {
+            registeredRecord = await registerTeam(tournamentId, {
               ...effectivePayload,
               paymentId: verifyRes.payment_id,
               razorpayPaymentId: verifyRes.utr || currentOrderId,
@@ -577,7 +595,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           }
         }
 
-        clearRegistrationDraft(tournament?.id, user?.id)
+        clearRegistrationDraft(tournamentId, userId)
         showSuccess(
           'Payment & Registration Confirmed',
           `Slot Confirmed • Ref: ${effectivePayload?.refId || verifyRes.utr || currentOrderId}`
@@ -603,19 +621,21 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         setIsRecoveredPayment(false)
         setIsVerifyingFamgateway(false)
         return true
-      } else if (verifyRes?.status === 'EXPIRED' || verifyRes?.status === 'FAILED') {
+      } else if (normalizedStatus === 'EXPIRED' || normalizedStatus === 'FAILED') {
         isTerminalRef.current = true
         cleanupPaymentListeners()
+        setPendingStatusBanner(null)
         setError('Payment order expired or failed. Please start over.')
         setFamgatewaySession(null)
         setIsRecoveredPayment(false)
         setActiveStep('form')
         setIsVerifyingFamgateway(false)
         return true
-      } else if (verifyRes?.status === 'REFUNDED' || verifyRes?.already_refunded) {
+      } else if (normalizedStatus === 'REFUNDED' || verifyRes?.already_refunded) {
         isTerminalRef.current = true
         cleanupPaymentListeners()
-        clearRegistrationDraft(tournament?.id, user?.id)
+        setPendingStatusBanner(null)
+        clearRegistrationDraft(tournamentId, userId)
         setCapacityRefundNotice({
           amount: verifyRes.amount,
           utr: verifyRes.utr || currentOrderId,
@@ -645,31 +665,35 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       registerTeam,
       showError,
       showSuccess,
-      tournament?.id,
-      user?.id,
+      tournamentId,
+      userId,
     ]
   )
+
+  const famgatewayOrderId = famgatewaySession?.orderId
 
   // Core verification runner with concurrency guard and bounded exponential backoff
   const runVerification = useCallback(
     async (trigger = 'poll') => {
-      const currentOrderId = famgatewaySession?.orderId
+      const currentOrderId = famgatewayOrderId
       if (!currentOrderId || !isMountedRef.current || isTerminalRef.current) {
-        return
+        return null
       }
 
       // Concurrency lock: strictly prevent overlapping verification requests
-      if (isPollingRef.current) {
+      if (verificationInFlightRef.current || isPollingRef.current) {
         if (trigger === 'realtime') {
           // If a poll is in-flight when Realtime signals an update, queue an immediate recheck
           recheckPendingRef.current = true
         }
-        return
+        return verificationPromiseRef.current
       }
 
+      verificationInFlightRef.current = true
       isPollingRef.current = true
       if (trigger === 'manual') {
         setIsVerifyingFamgateway(true)
+        setError(null)
       }
 
       // Clear pending scheduled poll while active request executes
@@ -678,67 +702,85 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         pollTimeoutRef.current = null
       }
 
-      try {
-        const verifyRes = await verifyFamgatewayPayment({
-          orderId: currentOrderId,
-          tournamentId: tournament.id,
-        })
+      const verificationPromise = (async () => {
+        try {
+          const verifyRes = await verifyFamgatewayPayment({
+            orderId: currentOrderId,
+            tournamentId,
+          })
 
-        if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
-          return
-        }
-
-        const isTerminal = await processVerificationResult(verifyRes, currentOrderId)
-
-        if (!isTerminal) {
-          if (trigger === 'manual') {
-            showError(
-              'Payment is still pending clearance from your bank. If you already transferred, please wait a few seconds and try again.',
-              'Payment Pending'
-            )
+          if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) {
+            return null
           }
 
-          // Schedule next poll with bounded exponential backoff: 2s -> 3s -> 4.5s -> 6s max
-          consecutivePollCountRef.current += 1
-          const delays = [2000, 3000, 4500, 6000]
-          const nextDelay = delays[Math.min(consecutivePollCountRef.current, delays.length - 1)]
+          const isTerminal = await processVerificationResult(verifyRes, currentOrderId)
 
-          if (isMountedRef.current && !isTerminalRef.current && activeOrderIdRef.current === currentOrderId) {
+          if (!isTerminal) {
+            setError(null)
+            setPendingStatusBanner({
+              message:
+                verifyRes?.message ||
+                'Bank confirmation is still in progress. Please wait a few seconds and check again.',
+              checkedAt: Date.now(),
+              isRetryableError: false,
+            })
+
+            // Schedule next poll with bounded exponential backoff: 2s -> 3s -> 4.5s -> 6s max
+            consecutivePollCountRef.current += 1
+            const delays = [2000, 3000, 4500, 6000]
+            const nextDelay = delays[Math.min(consecutivePollCountRef.current, delays.length - 1)]
+
+            if (isMountedRef.current && !isTerminalRef.current && activeOrderIdRef.current === currentOrderId) {
+              pollTimeoutRef.current = setTimeout(() => {
+                runVerificationRef.current?.('poll')
+              }, nextDelay)
+            }
+          }
+          return verifyRes
+        } catch (err) {
+          if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) return null
+          console.warn(`[FamGateway ${trigger} Verification Warning]:`, err?.message)
+
+          setError(null)
+          setPendingStatusBanner({
+            message:
+              'Bank confirmation check is taking longer than expected. Please wait a few seconds or tap Retry Request.',
+            checkedAt: Date.now(),
+            isRetryableError: true,
+          })
+
+          // On non-terminal transient failure, schedule next poll with backoff
+          if (!isTerminalRef.current && activeOrderIdRef.current === currentOrderId) {
+            consecutivePollCountRef.current += 1
+            const delays = [2000, 3000, 4500, 6000]
+            const nextDelay = delays[Math.min(consecutivePollCountRef.current, delays.length - 1)]
             pollTimeoutRef.current = setTimeout(() => {
               runVerificationRef.current?.('poll')
             }, nextDelay)
           }
-        }
-      } catch (err) {
-        if (!isMountedRef.current || activeOrderIdRef.current !== currentOrderId) return
-        console.warn(`[FamGateway ${trigger} Verification Warning]:`, err?.message)
-        if (trigger === 'manual') {
-          showError(err?.message || 'Verification check failed.', 'Check Failed')
-        }
+          return null
+        } finally {
+          if (verificationPromiseRef.current === verificationPromise) {
+            verificationPromiseRef.current = null
+            verificationInFlightRef.current = false
+            isPollingRef.current = false
+          }
+          if (trigger === 'manual' && !isManualVerificationRef.current && isMountedRef.current) {
+            setIsVerifyingFamgateway(false)
+          }
 
-        // On non-terminal transient failure, schedule next poll with backoff
-        if (!isTerminalRef.current && activeOrderIdRef.current === currentOrderId) {
-          consecutivePollCountRef.current += 1
-          const delays = [2000, 3000, 4500, 6000]
-          const nextDelay = delays[Math.min(consecutivePollCountRef.current, delays.length - 1)]
-          pollTimeoutRef.current = setTimeout(() => {
-            runVerificationRef.current?.('poll')
-          }, nextDelay)
+          // Drain any pending Realtime trigger if state is not terminal
+          if (recheckPendingRef.current && !isTerminalRef.current && isMountedRef.current && activeOrderIdRef.current === currentOrderId) {
+            recheckPendingRef.current = false
+            runVerificationRef.current?.('realtime')
+          }
         }
-      } finally {
-        isPollingRef.current = false
-        if (trigger === 'manual') {
-          setIsVerifyingFamgateway(false)
-        }
+      })()
 
-        // Drain any pending Realtime trigger if state is not terminal
-        if (recheckPendingRef.current && !isTerminalRef.current && isMountedRef.current && activeOrderIdRef.current === currentOrderId) {
-          recheckPendingRef.current = false
-          runVerificationRef.current?.('realtime')
-        }
-      }
+      verificationPromiseRef.current = verificationPromise
+      return verificationPromise
     },
-    [famgatewaySession?.orderId, processVerificationResult, showError, tournament?.id]
+    [famgatewayOrderId, processVerificationResult, tournamentId]
   )
   useEffect(() => {
     runVerificationRef.current = runVerification
@@ -939,7 +981,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
 
   // Supabase Realtime payment subscription + safe self-scheduling polling fallback
   useEffect(() => {
-    const currentOrderId = famgatewaySession?.orderId
+    const currentOrderId = famgatewayOrderId
     if (!currentOrderId) {
       cleanupPaymentListeners()
       activeOrderIdRef.current = null
@@ -947,6 +989,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       consecutivePollCountRef.current = 0
       recheckPendingRef.current = false
       isPollingRef.current = false
+      verificationInFlightRef.current = false
+      verificationPromiseRef.current = null
       return
     }
 
@@ -955,6 +999,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     consecutivePollCountRef.current = 0
     recheckPendingRef.current = false
     isPollingRef.current = false
+    verificationInFlightRef.current = false
+    verificationPromiseRef.current = null
 
     // 1. Establish Supabase Realtime channel for instant server-pushed payment status
     if (isSupabaseConfigured && supabase) {
@@ -1021,23 +1067,34 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     return () => {
       cleanupPaymentListeners()
     }
-  }, [famgatewaySession?.orderId, cleanupPaymentListeners])
+  }, [famgatewayOrderId, cleanupPaymentListeners])
 
   const handleManualStatusCheck = async () => {
-    if (!famgatewaySession?.orderId) return
-    if (isPollingRef.current) {
-      // In-flight check already running; prevent duplicate network request
-      return
+    if (!famgatewayOrderId || isTerminalRef.current || isManualVerificationRef.current) return
+    isManualVerificationRef.current = true
+    setIsVerifyingFamgateway(true)
+    setError(null)
+    try {
+      if (verificationInFlightRef.current && verificationPromiseRef.current) {
+        await verificationPromiseRef.current
+        return
+      }
+      await runVerificationRef.current?.('manual')
+    } finally {
+      isManualVerificationRef.current = false
+      if (isMountedRef.current) {
+        setIsVerifyingFamgateway(false)
+      }
     }
-    await runVerificationRef.current?.('manual')
   }
 
-  // Reset QR image load error whenever active order session changes
+  // Reset QR image load error and pending banner whenever active order session changes
   useEffect(() => {
     Promise.resolve().then(() => {
       setQrLoadError(false)
+      setPendingStatusBanner(null)
     })
-  }, [famgatewaySession?.orderId])
+  }, [famgatewayOrderId])
 
 
   /**
@@ -2067,12 +2124,46 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 )}
               </div>
 
+              {/* Calm Pending Status Banner */}
+              {pendingStatusBanner && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="p-3 bg-[#181818] border border-[#f5c518]/35 border-l-4 border-l-[#f5c518] rounded-none flex items-start gap-2.5 text-xs animate-fadeIn"
+                >
+                  <Clock className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-headline font-black uppercase tracking-wider text-[#f5c518]">
+                        Awaiting Bank Confirmation
+                      </span>
+                      {pendingStatusBanner.checkedAt && (
+                        <span className="text-[10px] font-mono text-[#a3a3a3] shrink-0">
+                          Checked{' '}
+                          {new Date(pendingStatusBanner.checkedAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            second: '2-digit',
+                          })}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#d4d4d4] leading-relaxed">
+                      {pendingStatusBanner.message}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Status Poller & Action */}
               <div className="p-3.5 bg-[#181818] border border-white/10 rounded-none flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   <div className="w-2 h-2 rounded-none bg-[#10B981] animate-ping" />
                   <span className="text-[#a3a3a3]">
-                    Awaiting UPI confirmation... Session expires in{' '}
+                    {isVerifyingFamgateway
+                      ? 'Checking bank settlement status...'
+                      : 'Awaiting UPI confirmation...'}{' '}
+                    Session expires in{' '}
                     <strong className="text-white font-mono">
                       {Math.floor(famgatewayCountdown / 60)}:
                       {String(famgatewayCountdown % 60).padStart(2, '0')}
@@ -2083,11 +2174,16 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 <LoadingButton
                   type="button"
                   loading={isVerifyingFamgateway}
-                  loadingText="Checking..."
+                  disabled={isVerifyingFamgateway}
+                  loadingText="Checking Status..."
                   onClick={handleManualStatusCheck}
                   className="min-h-[44px] px-4 text-[11px] font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] rounded-none transition-colors cursor-pointer shrink-0"
                 >
-                  {isRecoveredPayment ? 'Check Payment Status' : 'Check Status Now'}
+                  {pendingStatusBanner?.isRetryableError
+                    ? 'Retry Request'
+                    : isRecoveredPayment
+                      ? 'Check Payment Status'
+                      : 'Check Status Now'}
                 </LoadingButton>
               </div>
 
@@ -2095,6 +2191,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 <button
                   type="button"
                   onClick={() => {
+                    setPendingStatusBanner(null)
                     setFamgatewaySession(null)
                     setIsRecoveredPayment(false)
                     setActiveStep('form')

@@ -12,9 +12,47 @@ import {
 
 const FAMGATEWAY_EXPIRED_STATUSES = new Set(['EXPIRED'])
 const FAMGATEWAY_FAILED_STATUSES = new Set(['FAILED', 'CANCELLED'])
+const GATEWAY_FETCH_TIMEOUT_MS = 6000
+const PENDING_BANK_CONFIRMATION_MESSAGE =
+  'Bank confirmation is still in progress. Please wait a few seconds and check again.'
 
 // Explicitly protected historical test payments: MUST NOT be auto-refunded, consumed, or modified
 const PROTECTED_TEST_ORDERS = new Set(['fg_ICKBHUB9', 'fg_KFDWBO2J'])
+
+function logStructuredVerifyEvent(
+  level: 'warn' | 'error',
+  payload: {
+    error_code: string
+    message: string
+    details?: unknown
+    order_id?: string | null
+    payment_id?: string | null
+  }
+) {
+  const safePayload = {
+    error_code: payload.error_code,
+    message: payload.message,
+    details: payload.details ?? null,
+    order_id: payload.order_id ?? null,
+    payment_id: payload.payment_id ?? null,
+  }
+  if (level === 'error') {
+    console.error('[verify-famgateway-payment]', JSON.stringify(safePayload))
+  } else {
+    console.warn('[verify-famgateway-payment]', JSON.stringify(safePayload))
+  }
+}
+
+function buildPendingConfirmationResponse(headers: Record<string, string>) {
+  return new Response(
+    JSON.stringify({
+      success: false,
+      status: 'PENDING',
+      message: PENDING_BANK_CONFIRMATION_MESSAGE,
+    }),
+    { status: 200, headers: { ...headers, 'Content-Type': 'application/json' } }
+  )
+}
 
 function parseTournamentDeadline(startDateStr?: string | null, startTimeStr?: string | null): Date | null {
   if (!startDateStr || typeof startDateStr !== 'string') return null
@@ -434,10 +472,20 @@ serve(async (req: Request) => {
       }
 
       // If already VERIFIED, attempt headless registration recovery if not consumed yet
-      const { data: recoveryRes } = await supabaseAdmin.rpc(
+      const { data: recoveryRes, error: recoveryErr } = await supabaseAdmin.rpc(
         'recover_tournament_registration_from_payment',
         { p_payment_id: paymentRecord.id }
       )
+
+      if (recoveryErr) {
+        logStructuredVerifyEvent('warn', {
+          error_code: recoveryErr.code || 'RECOVERY_RPC_ERROR',
+          message: recoveryErr.message || 'Registration recovery RPC returned an error',
+          details: recoveryErr.details || recoveryErr.hint || null,
+          order_id: cleanOrderId,
+          payment_id: paymentRecord.id,
+        })
+      }
 
       if (recoveryRes?.recovered || recoveryRes?.status === 'CONSUMED') {
         return new Response(
@@ -509,40 +557,87 @@ serve(async (req: Request) => {
     let gatewayStatus = 'pending'
 
     const verifyEndpoint = `${famgatewayApiUrl.replace(/\/+$/, '')}/verify-order.php?order_id=${encodeURIComponent(cleanOrderId)}`
-    const verifyRes = await fetch(
-      verifyEndpoint,
-      {
+    const verifyController = new AbortController()
+    const verifyTimeoutId = setTimeout(() => verifyController.abort(), GATEWAY_FETCH_TIMEOUT_MS)
+
+    let verifyRes: Response
+    let rawVerifyText = ''
+    try {
+      verifyRes = await fetch(verifyEndpoint, {
         method: 'GET',
         headers: {
           'X-Api-Key': famgatewayApiKey,
           'Content-Type': 'application/json',
           'User-Agent': 'MJ-Esports-Backend/1.0',
         },
-      }
-    )
-
-    if (!verifyRes.ok) {
-      console.warn(`[FamGateway Verify HTTP ${verifyRes.status}]:`, await verifyRes.text().catch(() => ''))
-      return new Response(
-        JSON.stringify({
-          success: false,
-          status: 'PENDING',
-          message: 'Payment verification in progress. Awaiting bank confirmation.',
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+        signal: verifyController.signal,
+      })
+      rawVerifyText = await verifyRes.text()
+    } catch (fetchErr: any) {
+      const isTimeout = fetchErr?.name === 'AbortError'
+      logStructuredVerifyEvent('warn', {
+        error_code: isTimeout ? 'GATEWAY_TIMEOUT' : 'GATEWAY_FETCH_ERROR',
+        message: isTimeout
+          ? `FamGateway verify-order request timed out after ${GATEWAY_FETCH_TIMEOUT_MS}ms`
+          : fetchErr?.message || 'Upstream FamGateway fetch failed',
+        details: {
+          error_name: fetchErr?.name || 'Error',
+          timeout_ms: isTimeout ? GATEWAY_FETCH_TIMEOUT_MS : null,
+        },
+        order_id: cleanOrderId,
+        payment_id: paymentRecord.id,
+      })
+      return buildPendingConfirmationResponse(corsHeaders)
+    } finally {
+      clearTimeout(verifyTimeoutId)
     }
 
-    const verifyData = await verifyRes.json()
+    if (!verifyRes.ok) {
+      logStructuredVerifyEvent('warn', {
+        error_code: 'GATEWAY_HTTP_ERROR',
+        message: `FamGateway verify-order returned HTTP ${verifyRes.status}`,
+        details: {
+          http_status: verifyRes.status,
+          body_preview: rawVerifyText.replace(/\s+/g, ' ').trim().slice(0, 300),
+        },
+        order_id: cleanOrderId,
+        payment_id: paymentRecord.id,
+      })
+      return buildPendingConfirmationResponse(corsHeaders)
+    }
+
+    let verifyData: any
+    try {
+      verifyData = rawVerifyText ? JSON.parse(rawVerifyText) : null
+      if (!verifyData || typeof verifyData !== 'object' || Array.isArray(verifyData)) {
+        throw new Error('Gateway response payload is not a JSON object')
+      }
+    } catch (parseErr: any) {
+      logStructuredVerifyEvent('warn', {
+        error_code: 'GATEWAY_NON_JSON_RESPONSE',
+        message: parseErr?.message || 'Upstream FamGateway returned non-JSON payload',
+        details: {
+          http_status: verifyRes.status,
+          body_preview: rawVerifyText.replace(/\s+/g, ' ').trim().slice(0, 300),
+        },
+        order_id: cleanOrderId,
+        payment_id: paymentRecord.id,
+      })
+      return buildPendingConfirmationResponse(corsHeaders)
+    }
+
     const gatewayFields = extractFamGatewayFields(verifyData)
     gatewayStatus = extractFamGatewayStatus(verifyData) || 'pending'
 
     if (gatewayFields.orderId && gatewayFields.orderId !== cleanOrderId) {
-      console.error('[verify-famgateway-payment] Provider response returned a different order ID.')
-      return new Response(
-        JSON.stringify({ success: false, status: 'PENDING', error_code: 'ORDER_ID_MISMATCH', message: 'Payment order could not be verified yet.' }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      )
+      logStructuredVerifyEvent('error', {
+        error_code: 'ORDER_ID_MISMATCH',
+        message: 'Provider response returned a mismatched order ID',
+        details: { returned_order_id: gatewayFields.orderId },
+        order_id: cleanOrderId,
+        payment_id: paymentRecord.id,
+      })
+      return buildPendingConfirmationResponse(corsHeaders)
     }
 
     if (isFamGatewaySuccessfulStatus(gatewayStatus)) {
@@ -688,7 +783,16 @@ serve(async (req: Request) => {
     )
 
     if (settleRpcError) {
-      console.error('[verify-famgateway-payment Settle RPC Error]:', settleRpcError)
+      logStructuredVerifyEvent('error', {
+        error_code: settleRpcError.code || 'DATABASE_SETTLEMENT_ERROR',
+        message: settleRpcError.message || 'Failed to execute verify_and_settle_tournament_payment RPC',
+        details: {
+          pg_details: settleRpcError.details || null,
+          hint: settleRpcError.hint || null,
+        },
+        order_id: cleanOrderId,
+        payment_id: paymentRecord.id,
+      })
       return new Response(
         JSON.stringify({
           error: 'Failed to record tournament payment settlement in database',
@@ -813,7 +917,13 @@ serve(async (req: Request) => {
     )
 
     if (recoveryErr) {
-      console.warn('[verify-famgateway-payment Recovery RPC Notice]:', recoveryErr.message)
+      logStructuredVerifyEvent('warn', {
+        error_code: recoveryErr.code || 'RECOVERY_RPC_ERROR',
+        message: recoveryErr.message || 'Headless registration recovery RPC returned an error',
+        details: recoveryErr.details || recoveryErr.hint || null,
+        order_id: cleanOrderId,
+        payment_id: settleResult.payment_id || paymentRecord.id,
+      })
     }
 
     if (recoveryRes?.recovered || recoveryRes?.status === 'CONSUMED') {
@@ -853,9 +963,16 @@ serve(async (req: Request) => {
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   } catch (err: any) {
-    console.error('[verify-famgateway-payment Exception]:', err)
+    logStructuredVerifyEvent('error', {
+      error_code: err?.code || 'UNHANDLED_VERIFICATION_ERROR',
+      message: err?.message || 'Internal server error',
+      details: err?.details || err?.name || null,
+    })
     return new Response(
-      JSON.stringify({ error: err.message || 'Internal server error' }),
+      JSON.stringify({
+        error: 'Unable to verify payment status right now. Please try again in a few seconds.',
+        error_code: err?.code || 'UNHANDLED_VERIFICATION_ERROR',
+      }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   }
