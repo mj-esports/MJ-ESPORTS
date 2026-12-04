@@ -1,47 +1,54 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import {
   Award,
   Trophy,
   CheckCircle2,
   AlertTriangle,
-  FileText,
   Download,
   Eye,
   Save,
   ShieldCheck,
   Flag,
   CreditCard,
-  DollarSign,
   Crown,
-  Flame,
   Zap,
   Users,
   Clock,
-  Filter,
   Search,
   X,
-  ChevronRight,
-  Sparkles,
   Lock,
   Unlock,
   AlertCircle,
   ArrowRight,
-  RotateCcw,
-  Check,
   Layers,
-  Activity
+  Activity,
+  Swords,
+  MapPin,
+  Loader2,
+  Check,
+  ExternalLink,
 } from 'lucide-react'
 import { useToast } from '../../../contexts/ToastContext'
 import { useAuth } from '../../../contexts/AuthContext'
-import { supabase, isSupabaseConfigured } from '../../../lib/supabase'
-import { finalizeTournamentResults, createPayoutProposal } from '../../../services/payoutService'
-import { getTournamentCheckins } from '../../../services/matchCheckinService'
+import { useTournaments } from '../../../contexts/TournamentContext'
+import { isSupabaseConfigured } from '../../../lib/supabase'
+import { finalizeTournamentResults } from '../../../services/payoutService'
+import {
+  getTournamentCheckins,
+  fetchTournamentActiveRegistrations,
+  fetchMatchOperationsFeed,
+  recordMatchAuditEvent,
+} from '../../../services/matchCheckinService'
+import { fetchTournamentMatches } from '../../../services/matchSchedulingService'
 import {
   calculateAndFinalizeScores,
   fetchTournamentScorecards,
+  fetchTournamentSlotResults,
+  resolveScorecardEvidenceUrl,
+  subscribeToScorecardUpdates,
+  subscribeToSlotResultsUpdates,
 } from '../../../services/matchScoringService'
 import {
-  formatTournamentPrize,
   extractPlacementPrizes,
   extractPerKillAmount,
   extractWinnerPrizeAmount,
@@ -65,6 +72,228 @@ const STANDARD_PLACEMENT_PTS = {
   10: 1, // 10th Place
 }
 
+function buildRoundTeamsList({
+  tournament,
+  selectedMatch,
+  matchesCount,
+  checkins = [],
+  registrations = [],
+  scorecards = [],
+  slotResults = [],
+}) {
+  if (!tournament) return []
+
+  const rawTeams = tournament.teamsList || tournament.teams_list || []
+
+  const matchesScopeFilter = (row) => {
+    if (!selectedMatch) return true
+    if (row?.match_id) return String(row.match_id) === String(selectedMatch.id)
+    return matchesCount <= 1 || Number(selectedMatch.match_number) === 1
+  }
+
+  const roundScorecards = (Array.isArray(scorecards) ? scorecards : []).filter(matchesScopeFilter)
+  const roundSlotResults = (Array.isArray(slotResults) ? slotResults : []).filter(matchesScopeFilter)
+
+  const findScorecard = ({ registrationId, lobbySlot, userId, teamName }) => {
+    return roundScorecards.find((sc) => {
+      if (registrationId && sc.registration_id && String(sc.registration_id) === String(registrationId)) return true
+      if (lobbySlot && sc.lobby_slot && Number(sc.lobby_slot) === Number(lobbySlot)) return true
+      if (userId && sc.submitted_by && String(sc.submitted_by) === String(userId)) return true
+      if (teamName && sc.team_name && sc.team_name.toLowerCase() === teamName.toLowerCase()) return true
+      return false
+    }) || null
+  }
+
+  const findSlotResult = ({ registrationId, lobbySlot, teamName }) => {
+    return roundSlotResults.find((sr) => {
+      if (registrationId && sr.registration_id && String(sr.registration_id) === String(registrationId)) return true
+      if (lobbySlot && sr.lobby_slot && Number(sr.lobby_slot) === Number(lobbySlot)) return true
+      if (teamName && sr.team_name && sr.team_name.toLowerCase() === teamName.toLowerCase()) return true
+      return false
+    }) || null
+  }
+
+  const findRawTeam = ({ registrationId, lobbySlot, teamName }) => {
+    if (!Array.isArray(rawTeams)) return null
+    return rawTeams.find((r) => {
+      if (registrationId && r.id && String(r.id) === String(registrationId)) return true
+      if (lobbySlot && (r.lobby_slot || r.lobbySlot) && Number(r.lobby_slot || r.lobbySlot) === Number(lobbySlot)) return true
+      const rawName = r.name || r.teamName || r.team_name || ''
+      if (teamName && rawName && rawName.toLowerCase() === teamName.toLowerCase()) return true
+      return false
+    }) || null
+  }
+
+  let mapped = []
+
+  if (Array.isArray(checkins) && checkins.length > 0) {
+    mapped = checkins.map((chk, idx) => {
+      const lobbySlot = chk.lobby_slot || idx + 1
+      const teamName = chk.team_name || `Checked-in Team #${lobbySlot}`
+      const existing = findRawTeam({ registrationId: chk.registration_id, lobbySlot, teamName })
+      const slotRes = findSlotResult({ registrationId: chk.registration_id, lobbySlot, teamName })
+      const sc = findScorecard({ registrationId: chk.registration_id, lobbySlot, userId: chk.user_id, teamName })
+
+      const placement = Number(slotRes?.placement ?? existing?.placement ?? lobbySlot)
+      const placementPoints = Number(
+        slotRes?.placement_points ?? existing?.placementPoints ?? (STANDARD_PLACEMENT_PTS[placement] || 0)
+      )
+      const kills = Number(slotRes?.kills ?? existing?.kills ?? 0)
+      const bonus = Number(slotRes?.bonus_points ?? existing?.bonus ?? 0)
+      const points = Number(slotRes?.total_points ?? existing?.points ?? (kills + placementPoints + bonus))
+
+      return {
+        id: chk.registration_id || `slot-${lobbySlot}`,
+        registrationId: chk.registration_id || null,
+        userId: chk.user_id || existing?.userId || null,
+        lobbySlot,
+        name: teamName,
+        captain: chk.captain_name || existing?.captain || 'Captain',
+        freeFireUid: chk.checkin_uid || chk.registered_uid || existing?.freeFireUid || 'Unavailable',
+        kills,
+        placement,
+        placementPoints,
+        bonus,
+        points,
+        status: slotRes ? 'VERIFIED' : (chk.status === 'VERIFIED' ? 'VERIFIED' : (existing?.status || 'PENDING')),
+        flagReason: existing?.flagReason || '',
+        scorecard: sc,
+        screenshotUrl: sc?.screenshot_url || existing?.screenshotUrl || null,
+        storagePath: sc?.storage_path || null,
+      }
+    })
+  } else if (Array.isArray(registrations) && registrations.length > 0) {
+    mapped = registrations.map((reg, idx) => {
+      const lobbySlot = idx + 1
+      const teamName = reg.team_name || 'Unnamed Squad'
+      const existing = findRawTeam({ registrationId: reg.id, lobbySlot, teamName })
+      const slotRes = findSlotResult({ registrationId: reg.id, lobbySlot, teamName })
+      const sc = findScorecard({ registrationId: reg.id, lobbySlot, userId: reg.user_id, teamName })
+
+      const placement = Number(slotRes?.placement ?? existing?.placement ?? lobbySlot)
+      const placementPoints = Number(
+        slotRes?.placement_points ?? existing?.placementPoints ?? (STANDARD_PLACEMENT_PTS[placement] || 0)
+      )
+      const kills = Number(slotRes?.kills ?? existing?.kills ?? 0)
+      const bonus = Number(slotRes?.bonus_points ?? existing?.bonus ?? 0)
+      const points = Number(slotRes?.total_points ?? existing?.points ?? (kills + placementPoints + bonus))
+
+      return {
+        id: reg.id || `reg-${lobbySlot}`,
+        registrationId: reg.id || null,
+        userId: reg.user_id || existing?.userId || null,
+        lobbySlot,
+        name: teamName,
+        captain: reg.captain_name || 'Captain',
+        freeFireUid: reg.free_fire_uid || 'Unavailable',
+        kills,
+        placement,
+        placementPoints,
+        bonus,
+        points,
+        status: slotRes ? 'VERIFIED' : (existing?.status || 'PENDING'),
+        flagReason: existing?.flagReason || '',
+        scorecard: sc,
+        screenshotUrl: sc?.screenshot_url || existing?.screenshotUrl || null,
+        storagePath: sc?.storage_path || null,
+      }
+    })
+  } else if (Array.isArray(rawTeams) && rawTeams.length > 0) {
+    mapped = rawTeams.map((t, idx) => {
+      const lobbySlot = t.lobby_slot || t.lobbySlot || idx + 1
+      const teamName = t.name || t.teamName || t.team_name || 'Unnamed Squad'
+      const slotRes = findSlotResult({ registrationId: t.id, lobbySlot, teamName })
+      const sc = findScorecard({ registrationId: t.id, lobbySlot, userId: t.userId, teamName })
+
+      const placement = Number(slotRes?.placement ?? t.placement ?? lobbySlot)
+      const placementPoints = Number(
+        slotRes?.placement_points ?? t.placementPoints ?? (STANDARD_PLACEMENT_PTS[placement] || 0)
+      )
+      const kills = Number(slotRes?.kills ?? t.kills ?? 0)
+      const bonus = Number(slotRes?.bonus_points ?? t.bonus ?? 0)
+      const points = Number(slotRes?.total_points ?? t.points ?? (kills + placementPoints + bonus))
+
+      return {
+        id: t.id || `team-${idx + 1}`,
+        registrationId: t.id || null,
+        userId: t.userId || null,
+        lobbySlot,
+        name: teamName,
+        captain: t.captain || t.captainName || t.captain_name || 'Captain',
+        freeFireUid: t.freeFireUid || t.captain_uid || t.free_fire_uid || 'Unavailable',
+        kills,
+        placement,
+        placementPoints,
+        bonus,
+        points,
+        status: slotRes ? 'VERIFIED' : (t.verificationStatus || t.status || 'PENDING'),
+        flagReason: t.flagReason || '',
+        scorecard: sc,
+        screenshotUrl: sc?.screenshot_url || t.screenshotUrl || null,
+        storagePath: sc?.storage_path || null,
+      }
+    })
+  } else if (roundSlotResults.length > 0) {
+    mapped = roundSlotResults.map((sr, idx) => {
+      const lobbySlot = sr.lobby_slot || idx + 1
+      const sc = findScorecard({ registrationId: sr.registration_id, lobbySlot, teamName: sr.team_name })
+      return {
+        id: sr.registration_id || sr.id || `sr-${lobbySlot}`,
+        registrationId: sr.registration_id || null,
+        userId: null,
+        lobbySlot,
+        name: sr.team_name || 'Verified Squad',
+        captain: sr.captain_name || 'Captain',
+        freeFireUid: 'Verified Slot',
+        kills: Number(sr.kills || 0),
+        placement: Number(sr.placement || lobbySlot),
+        placementPoints: Number(sr.placement_points ?? (STANDARD_PLACEMENT_PTS[sr.placement] || 0)),
+        bonus: Number(sr.bonus_points || 0),
+        points: Number(sr.total_points || 0),
+        status: 'VERIFIED',
+        flagReason: '',
+        scorecard: sc,
+        screenshotUrl: sc?.screenshot_url || null,
+        storagePath: sc?.storage_path || null,
+      }
+    })
+  } else if (roundScorecards.length > 0) {
+    mapped = roundScorecards.map((sc, idx) => {
+      const lobbySlot = sc.lobby_slot || idx + 1
+      return {
+        id: sc.registration_id || sc.id || `sc-${lobbySlot}`,
+        registrationId: sc.registration_id || null,
+        userId: sc.submitted_by || null,
+        lobbySlot,
+        name: `Lobby Slot #${lobbySlot}`,
+        captain: 'Submitted Captain',
+        freeFireUid: 'Submitted Scorecard',
+        kills: 0,
+        placement: Number(sc.reported_placement || lobbySlot),
+        placementPoints: STANDARD_PLACEMENT_PTS[Number(sc.reported_placement || lobbySlot)] || 0,
+        bonus: 0,
+        points: STANDARD_PLACEMENT_PTS[Number(sc.reported_placement || lobbySlot)] || 0,
+        status: 'PENDING',
+        flagReason: '',
+        scorecard: sc,
+        screenshotUrl: sc.screenshot_url || null,
+        storagePath: sc.storage_path || null,
+      }
+    })
+  }
+
+  return mapped.sort((a, b) => (b.points !== a.points ? b.points - a.points : b.kills - a.kills))
+}
+
+function sanitizeTeamForPublicPersistence(team) {
+  const sanitized = { ...team }
+  delete sanitized.flagReason
+  delete sanitized.internalNotes
+  delete sanitized.adminAudit
+  delete sanitized.scorecard
+  return sanitized
+}
+
 export default function MatchResultsWorkspaceView({
   tournaments = [],
   updateTournamentScores,
@@ -72,139 +301,235 @@ export default function MatchResultsWorkspaceView({
   editTournament,
   setActiveTab,
   initialTournamentId,
+  scopedTournamentMode = false,
+  hideFinanceHandoff = false,
 }) {
   const { showSuccess, showError } = useToast()
   const { user } = useAuth()
+  const { fetchTournaments } = useTournaments()
 
   // Selected tournament state
-  const [selectedTourneyId, setSelectedTourneyId] = useState(tournaments[0]?.id || '')
-  const selectedTournament = tournaments.find((t) => String(t.id) === String(selectedTourneyId)) || tournaments[0]
+  const [selectedTourneyIdState, setSelectedTourneyIdState] = useState(initialTournamentId || tournaments[0]?.id || '')
+  const [prevInitialTournamentId, setPrevInitialTournamentId] = useState(initialTournamentId)
+  if (initialTournamentId && initialTournamentId !== prevInitialTournamentId) {
+    setPrevInitialTournamentId(initialTournamentId)
+    setSelectedTourneyIdState(initialTournamentId)
+  }
+
+  const selectedTournament = tournaments.find((t) => String(t.id) === String(selectedTourneyIdState)) || tournaments[0]
+  const selectedTourneyId = selectedTournament?.id || ''
+  const setSelectedTourneyId = useCallback((id) => {
+    setSelectedTourneyIdState(id)
+  }, [])
+
+  // Multi-Round Matches State
+  const [matches, setMatches] = useState([])
+  const [isMatchesLoading, setIsMatchesLoading] = useState(false)
+  const [selectedMatchId, setSelectedMatchId] = useState(null)
+
+  const selectedMatch = useMemo(() => {
+    if (!matches || matches.length === 0) return null
+    if (selectedMatchId) {
+      const found = matches.find((m) => String(m.id) === String(selectedMatchId))
+      if (found) return found
+    }
+    return matches[0] || null
+  }, [matches, selectedMatchId])
 
   // Filter & Search
   const [statusFilter, setStatusFilter] = useState('ALL') // 'ALL' | 'PENDING' | 'REVIEW' | 'FINALIZED'
   const [searchQuery, setSearchQuery] = useState('')
-  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('SCORE_ENTRY') // 'SCORE_ENTRY' | 'PROVISIONAL_STANDINGS' | 'VERIFICATION'
+  const [activeWorkspaceTab, setActiveWorkspaceTab] = useState('SCORE_ENTRY') // 'SCORE_ENTRY' | 'PROVISIONAL_STANDINGS'
 
-  // Teams & Scores State
+  // Live Verification Sources & Scores State
+  const [tournamentCheckins, setTournamentCheckins] = useState([])
+  const [activeRegistrations, setActiveRegistrations] = useState([])
+  const [scorecards, setScorecards] = useState([])
+  const [slotResults, setSlotResults] = useState([])
   const [teams, setTeams] = useState([])
   const [isSaving, setIsSaving] = useState(false)
   const [isFinalizing, setIsFinalizing] = useState(false)
-  const [isUnlockedForCorrection, setIsUnlockedForCorrection] = useState(false)
-
+  const [correctionUnlockMap, setCorrectionUnlockMap] = useState({})
+  const isUnlockedForCorrection = Boolean(correctionUnlockMap[selectedTourneyId])
+  const setIsUnlockedForCorrection = useCallback(
+    (val) => {
+      if (selectedTourneyId) {
+        setCorrectionUnlockMap((prev) => ({
+          ...prev,
+          [selectedTourneyId]: typeof val === 'function' ? val(Boolean(prev[selectedTourneyId])) : Boolean(val),
+        }))
+      }
+    },
+    [selectedTourneyId]
+  )
 
   // Modals & Inspection States
   const [showFinalizeModal, setShowFinalizeModal] = useState(false)
   const [flagTargetTeam, setFlagTargetTeam] = useState(null)
   const [flagReason, setFlagReason] = useState('')
   const [viewEvidenceTeam, setViewEvidenceTeam] = useState(null)
+  const [evidencePreviewUrl, setEvidencePreviewUrl] = useState(null)
+  const [isLoadingEvidence, setIsLoadingEvidence] = useState(false)
 
-  // Local incident / audit log for corrections
-  const [auditLogs, setAuditLogs] = useState([
-    { id: 'aud-1', time: '18:30:00', event: 'Match concluded in Match Control. Result workspace initialized.', type: 'info' },
-  ])
+  // Persisted + Local Results Audit Log
+  const [persistedAuditLogs, setPersistedAuditLogs] = useState([])
+  const [localAuditEvents, setLocalAuditEvents] = useState([])
 
   const adminName = user?.user_metadata?.username || user?.email?.split('@')[0] || 'Admin'
 
-  // Sync selected tournament if initialTournamentId provided or none selected
-  useEffect(() => {
-    if (initialTournamentId) {
-      setSelectedTourneyId(initialTournamentId)
-    } else if (!selectedTourneyId && tournaments.length > 0) {
-      setSelectedTourneyId(tournaments[0].id)
-    }
-  }, [tournaments, selectedTourneyId, initialTournamentId])
+  // Load workspace data (scheduled rounds, check-ins, registrations, scorecards, slot results, audit logs)
+  const loadWorkspaceData = useCallback(
+    async (tourneyObj, activeMatchIdOverride = null) => {
+      if (!tourneyObj?.id) {
+        setMatches([])
+        setTournamentCheckins([])
+        setActiveRegistrations([])
+        setScorecards([])
+        setSlotResults([])
+        setPersistedAuditLogs([])
+        setTeams([])
+        return
+      }
 
-  // Initialize Team Scores with verified Phase 6 Lobby Slots
-  useEffect(() => {
-    let isMounted = true
-    if (selectedTournament) {
-      setIsUnlockedForCorrection(false)
-      const rawTeams = selectedTournament.teamsList || selectedTournament.teams_list || []
+      setIsMatchesLoading(true)
+      try {
+        const [matchList, checkins, registrations, scList, srList, opsFeed] = await Promise.all([
+          fetchTournamentMatches(tourneyObj.id),
+          getTournamentCheckins(tourneyObj.id),
+          fetchTournamentActiveRegistrations(tourneyObj.id),
+          fetchTournamentScorecards(tourneyObj.id),
+          fetchTournamentSlotResults(tourneyObj.id),
+          fetchMatchOperationsFeed(tourneyObj.id),
+        ])
 
-      // Link with Phase 6 match_checkins to preserve authoritative lobby slots
-      getTournamentCheckins(selectedTournament.id).then((checkins) => {
-        if (!isMounted) return
-        if (Array.isArray(checkins) && checkins.length > 0) {
-          const mappedFromCheckins = checkins.map((chk, idx) => {
-            const existing = Array.isArray(rawTeams)
-              ? rawTeams.find((r) => Number(r.lobby_slot || r.lobbySlot) === Number(chk.lobby_slot) || r.id === chk.registration_id)
-              : null
+        const normalizedMatches = Array.isArray(matchList) ? matchList : []
+        setMatches(normalizedMatches)
 
-            const kills = Number(existing?.kills || 0)
-            const placement = Number(existing?.placement || chk.lobby_slot || idx + 1)
-            const placementPts = Number(existing?.placementPoints ?? (STANDARD_PLACEMENT_PTS[placement] || 0))
-            const bonus = Number(existing?.bonus || 0)
-            const totalPts = Number(existing?.points ?? (kills + placementPts + bonus))
+        const resolvedMatchId =
+          activeMatchIdOverride && normalizedMatches.some((m) => String(m.id) === String(activeMatchIdOverride))
+            ? activeMatchIdOverride
+            : selectedMatchId && normalizedMatches.some((m) => String(m.id) === String(selectedMatchId))
+            ? selectedMatchId
+            : normalizedMatches[0]?.id || null
 
-            return {
-              id: chk.registration_id || `slot-${chk.lobby_slot}`,
-              lobbySlot: chk.lobby_slot || idx + 1,
-              name: chk.team_name || `Squad #${chk.lobby_slot}`,
-              captain: chk.captain_name || 'Captain',
-              freeFireUid: chk.checkin_uid || chk.registered_uid || 'N/A',
-              kills,
-              placement,
-              placementPoints: placementPts,
-              bonus,
-              points: totalPts,
-              status: chk.status === 'VERIFIED' ? 'VERIFIED' : (existing?.status || 'PENDING'),
-              flagReason: existing?.flagReason || '',
-              screenshotUrl: existing?.screenshotUrl || null,
-            }
+        if (resolvedMatchId !== selectedMatchId) {
+          setSelectedMatchId(resolvedMatchId)
+        }
+
+        const resolvedMatch = normalizedMatches.find((m) => String(m.id) === String(resolvedMatchId)) || null
+
+        setTournamentCheckins(Array.isArray(checkins) ? checkins : [])
+        setActiveRegistrations(Array.isArray(registrations) ? registrations : [])
+        setScorecards(Array.isArray(scList) ? scList : [])
+        setSlotResults(Array.isArray(srList) ? srList : [])
+        setPersistedAuditLogs(Array.isArray(opsFeed?.auditLogs) ? opsFeed.auditLogs : [])
+
+        setTeams(
+          buildRoundTeamsList({
+            tournament: tourneyObj,
+            selectedMatch: resolvedMatch,
+            matchesCount: normalizedMatches.length,
+            checkins,
+            registrations,
+            scorecards: scList,
+            slotResults: srList,
           })
-          setTeams(mappedFromCheckins.sort((a, b) => (b.points !== a.points ? b.points - a.points : b.kills - a.kills)))
-          return
-        }
+        )
+      } catch (err) {
+        console.warn('[MatchResultsWorkspaceView] loadWorkspaceData notice:', err)
+      } finally {
+        setIsMatchesLoading(false)
+      }
+    },
+    [selectedMatchId]
+  )
 
-        // Fallback if no checkins recorded
-        let initialList = rawTeams
-        if (!Array.isArray(initialList) || initialList.length === 0) {
-          const slotsCount = Number(selectedTournament.registeredTeams || selectedTournament.registered_teams || selectedTournament.maxTeams || 12)
-          initialList = Array.from({ length: Math.min(slotsCount, 12) }, (_, idx) => ({
-            id: `team-slot-${idx + 1}`,
-            lobbySlot: idx + 1,
-            name: `Squad #${idx + 1}`,
-            captain: `Captain #${idx + 1}`,
-            freeFireUid: `UID-${7891200 + idx}`,
-            kills: 0,
-            placement: idx + 1,
-            placementPoints: STANDARD_PLACEMENT_PTS[idx + 1] || 0,
-            bonus: 0,
-            points: STANDARD_PLACEMENT_PTS[idx + 1] || 0,
-            status: 'PENDING',
-            flagReason: '',
-          }))
-        }
+  useEffect(() => {
+    let cancelled = false
+    if (!selectedTournament?.id) return undefined
 
-        const mapped = initialList.map((t, idx) => {
-          const kills = Number(t.kills || 0)
-          const placement = Number(t.placement || idx + 1)
-          const placementPts = Number(t.placementPoints ?? (STANDARD_PLACEMENT_PTS[placement] || 0))
-          const bonus = Number(t.bonus || 0)
-          const totalPts = Number(t.points ?? (kills + placementPts + bonus))
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        loadWorkspaceData(selectedTournament)
+      }
+    })
 
-          return {
-            id: t.id || `team-${idx}`,
-            lobbySlot: t.lobby_slot || t.lobbySlot || idx + 1,
-            name: t.name || t.teamName || `Squad #${idx + 1}`,
-            captain: t.captain || t.captainName || 'Captain',
-            freeFireUid: t.freeFireUid || t.captain_uid || 'N/A',
-            kills,
-            placement,
-            placementPoints: placementPts,
-            bonus,
-            points: totalPts,
-            status: t.verificationStatus || t.status || 'PENDING',
-            flagReason: t.flagReason || '',
-            screenshotUrl: t.screenshotUrl || null,
-          }
-        })
+    const unsubScorecards = subscribeToScorecardUpdates(selectedTournament.id, () => {
+      loadWorkspaceData(selectedTournament)
+    })
+    const unsubResults = subscribeToSlotResultsUpdates(selectedTournament.id, () => {
+      loadWorkspaceData(selectedTournament)
+    })
 
-        setTeams(mapped.sort((a, b) => (b.points !== a.points ? b.points - a.points : b.kills - a.kills)))
-      })
+    return () => {
+      cancelled = true
+      if (typeof unsubScorecards === 'function') unsubScorecards()
+      if (typeof unsubResults === 'function') unsubResults()
     }
-    return () => { isMounted = false }
-  }, [selectedTournament])
+  }, [selectedTournament, loadWorkspaceData])
+
+  const handleSelectRound = (match) => {
+    setSelectedMatchId(match.id)
+    setTeams(
+      buildRoundTeamsList({
+        tournament: selectedTournament,
+        selectedMatch: match,
+        matchesCount: matches.length,
+        checkins: tournamentCheckins,
+        registrations: activeRegistrations,
+        scorecards,
+        slotResults,
+      })
+    )
+    showSuccess(`Switched scorecard view to M${match.match_number} (${match.round_name}).`, 'Round Selected')
+  }
+
+  const handleOpenEvidenceModal = async (team) => {
+    setViewEvidenceTeam(team)
+    setEvidencePreviewUrl(null)
+    if (!team?.scorecard && !team?.screenshotUrl && !team?.storagePath) return
+    setIsLoadingEvidence(true)
+    try {
+      const url = await resolveScorecardEvidenceUrl(
+        team.scorecard || { screenshot_url: team.screenshotUrl, storage_path: team.storagePath }
+      )
+      setEvidencePreviewUrl(url)
+    } catch (err) {
+      console.warn('[handleOpenEvidenceModal notice]:', err)
+    } finally {
+      setIsLoadingEvidence(false)
+    }
+  }
+
+  const handleApplyReportedScorecard = (team) => {
+    if (!team?.scorecard) return
+    const repKills = Math.min(100, Math.max(0, Number(team.scorecard.reported_kills || 0)))
+    const repPlacement = Math.max(1, Number(team.scorecard.reported_placement || team.placement || 1))
+    const repPlacementPts = STANDARD_PLACEMENT_PTS[repPlacement] || 0
+
+    setTeams((prev) => {
+      const updated = prev.map((item) => {
+        if (item.id !== team.id) return item
+        const bonus = Number(item.bonus || 0)
+        return {
+          ...item,
+          kills: repKills,
+          placement: repPlacement,
+          placementPoints: repPlacementPts,
+          points: repKills + repPlacementPts + bonus,
+          status: 'VERIFIED',
+          flagReason: '',
+        }
+      })
+      return updated.sort((a, b) => (b.points !== a.points ? b.points - a.points : b.kills - a.kills))
+    })
+
+    showSuccess(
+      `Applied reported stats (${repKills} kills, #${repPlacement} placement) for ${team.name}.`,
+      'Evidence Applied'
+    )
+    setViewEvidenceTeam(null)
+  }
 
   // Authoritative Team Winnings Calculator per tournament prize rules
   const calculateTeamWinnings = (team, rankIndex, tournament) => {
@@ -281,7 +606,7 @@ export default function MatchResultsWorkspaceView({
     try {
       if (updateTournamentScores) {
         // Priority 4: Sanitize teams list for public database persistence (strip internal dispute notes)
-        const sanitizedTeams = teams.map(({ flagReason, internalNotes, adminAudit, ...rest }) => rest)
+        const sanitizedTeams = teams.map(sanitizeTeamForPublicPersistence)
         await updateTournamentScores(selectedTournament.id, sanitizedTeams)
       }
       showSuccess(`Draft match scores saved for "${selectedTournament.title}".`, 'Scores Saved')
@@ -355,7 +680,7 @@ export default function MatchResultsWorkspaceView({
       const winner = finalTeams[0]
 
       // Sanitize teams list for public database persistence (strip internal dispute notes)
-      const sanitizedTeams = finalTeams.map(({ flagReason, internalNotes, adminAudit, ...rest }) => rest)
+      const sanitizedTeams = finalTeams.map(sanitizeTeamForPublicPersistence)
 
       // Construct verified payout queue proposals for winning teams
       const payoutProposals = finalTeams
@@ -374,7 +699,7 @@ export default function MatchResultsWorkspaceView({
           }
         })
 
-      // Phase 7: Server-Authoritative Finalization via calculateAndFinalizeScores
+      // Authoritative Server Finalization via calculateAndFinalizeScores
       let rpcSucceeded = false
       if (isSupabaseConfigured) {
         const teamScoresPayload = sanitizedTeams.map((t, idx) => ({
@@ -416,7 +741,7 @@ export default function MatchResultsWorkspaceView({
             return
           }
 
-          // Fallback to finalizeTournamentResults if new RPC is not yet loaded in current DB instance
+          // Fallback to finalizeTournamentResults if new RPC is unavailable in current DB instance
           console.warn('[handleFinalizeResults] calculateAndFinalizeScores notice, attempting fallback:', scoringRpcResult.message)
           const fallbackResult = await finalizeTournamentResults({
             tournamentId: selectedTournament.id,
@@ -435,8 +760,13 @@ export default function MatchResultsWorkspaceView({
         }
       }
 
-      // If RPC succeeded or running in mock environment, update local state
-      if (rpcSucceeded || !isSupabaseConfigured) {
+      // Refresh React context & scoresheets directly from PostgreSQL when RPC succeeded (no redundant client mutations!)
+      if (isSupabaseConfigured && rpcSucceeded) {
+        await Promise.all([
+          fetchTournaments?.({ force: true }),
+          loadWorkspaceData(selectedTournament, selectedMatch?.id || null),
+        ])
+      } else if (!isSupabaseConfigured) {
         if (updateTournamentScores) {
           await updateTournamentScores(selectedTournament.id, sanitizedTeams)
         }
@@ -456,7 +786,7 @@ export default function MatchResultsWorkspaceView({
 
       setTeams(finalTeams)
       showSuccess(`Match results officially FINALIZED for "${selectedTournament.title}"! Standings published and winners queued for payout.`, 'Results Finalized')
-      addAuditEvent(`Tournament results FINALIZED & PUBLISHED by ${adminName}`, 'success')
+      await addAuditEvent('RESULTS_FINALIZED', `Tournament results FINALIZED & PUBLISHED by ${adminName}`, 'success')
       setShowFinalizeModal(false)
       setActiveWorkspaceTab('PROVISIONAL_STANDINGS')
     } catch (err) {
@@ -466,10 +796,34 @@ export default function MatchResultsWorkspaceView({
     }
   }
 
-  // Add audit log helper
-  const addAuditEvent = (eventText, type = 'info') => {
+  // Persist operational audit event in match_operations_audit_log
+  const addAuditEvent = async (actionOrText, eventTextOrType = 'info', maybeType = 'info') => {
+    const isActionPair = ['RESULTS_FINALIZED', 'DRAFT_SCORES_SAVED', 'TEAM_VERIFIED', 'ALL_VERIFIED', 'RESULT_FLAGGED'].includes(actionOrText)
+    const action = isActionPair ? actionOrText : 'RESULTS_EVENT'
+    const eventText = isActionPair ? eventTextOrType : actionOrText
+    const type = isActionPair ? maybeType : eventTextOrType
+
+    if (selectedTourneyId) {
+      const res = await recordMatchAuditEvent({
+        tournamentId: selectedTourneyId,
+        matchId: selectedMatch?.id || null,
+        action,
+        actorId: user?.id || null,
+        details: {
+          summary: eventText,
+          match_label: selectedMatch ? `M${selectedMatch.match_number} • ${selectedMatch.round_name}` : null,
+          actor_name: adminName,
+        },
+      })
+      if (res.persisted) {
+        const opsFeed = await fetchMatchOperationsFeed(selectedTourneyId)
+        setPersistedAuditLogs(Array.isArray(opsFeed?.auditLogs) ? opsFeed.auditLogs : [])
+        return
+      }
+    }
+
     const logTime = new Date().toLocaleTimeString()
-    setAuditLogs((prev) => [
+    setLocalAuditEvents((prev) => [
       { id: `aud-${Date.now()}`, time: logTime, event: eventText, type },
       ...prev,
     ])
@@ -557,6 +911,33 @@ export default function MatchResultsWorkspaceView({
     return { pendingReview, inReview, finalized, disputed }
   }, [tournaments])
 
+  // Combined Results Audit Entries (PostgreSQL match_operations_audit_log + local fallback)
+  const auditEntries = useMemo(() => {
+    if (persistedAuditLogs.length > 0) {
+      return persistedAuditLogs.map((log) => {
+        const parsedTime = log.created_at
+          ? new Date(log.created_at).toLocaleTimeString('en-IN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              second: '2-digit',
+            })
+          : '--:--:--'
+        const detailsObj = log.details && typeof log.details === 'object' ? log.details : {}
+        const summary =
+          detailsObj.summary ||
+          (detailsObj.message ? `${log.action}: "${detailsObj.message}"` : log.action)
+        return {
+          id: log.id,
+          time: parsedTime,
+          event: summary,
+          matchLabel: detailsObj.match_label || null,
+          type: String(log.action || '').includes('FLAG') ? 'warning' : 'info',
+        }
+      })
+    }
+    return localAuditEvents
+  }, [persistedAuditLogs, localAuditEvents])
+
   // Filtered Results Queue
   const resultsQueue = useMemo(() => {
     return tournaments
@@ -588,15 +969,16 @@ export default function MatchResultsWorkspaceView({
         }
 
         const isSelected = String(t.id) === String(selectedTourneyId)
+        const refCode = t.id ? `#${String(t.id).slice(0, 8).toUpperCase()}` : `R-${String(idx + 1).padStart(2, '0')}`
 
         return {
           id: t.id,
-          matchId: `MATCH_${String(idx + 1).padStart(3, '0')}`,
+          refCode,
           tournament: t.title,
           game: t.game || 'Free Fire India',
           format: t.format || t.matchFormat || 'Squad (4P)',
-          teamsCount: t.registeredTeams || t.registered_teams || 12,
-          matchTime: `${t.startDate || 'Today'} ${t.startTime ? '• ' + t.startTime : ''}`,
+          teamsCount: Number(t.registeredTeams ?? t.registered_teams ?? tList.length ?? 0),
+          matchTime: `${t.startDate || 'TBD'} ${t.startTime ? '• ' + t.startTime : ''}`,
           resultStatus,
           isSelected,
           raw: t,
@@ -606,17 +988,18 @@ export default function MatchResultsWorkspaceView({
 
   // Finalized Results History List
   const finalizedHistory = useMemo(() => {
-    return tournaments
+    const source = scopedTournamentMode && selectedTournament ? [selectedTournament] : tournaments
+    return source
       .filter((t) => t.status === 'Completed' || t.status === 'Prize Distributed')
       .map((t, idx) => ({
         id: t.id,
-        matchId: `MATCH_${String(idx + 1).padStart(3, '0')}`,
+        refCode: t.id ? `#${String(t.id).slice(0, 8).toUpperCase()}` : `H-${String(idx + 1).padStart(2, '0')}`,
         tournament: t.title,
         finalizedAt: t.updatedAt || t.updated_at ? new Date(t.updatedAt || t.updated_at).toLocaleDateString() : 'Recent',
-        finalizedBy: 'Authorized Admin',
+        finalizedBy: t.winnerCaptain ? `Admin (${t.winnerCaptain} Winner)` : 'Authorized Admin',
         status: 'FINALIZED',
       }))
-  }, [tournaments])
+  }, [tournaments, scopedTournamentMode, selectedTournament])
 
   // Filtered scoring table
   const filteredTeams = useMemo(() => {
@@ -634,269 +1017,350 @@ export default function MatchResultsWorkspaceView({
   return (
     <div className="space-y-6 font-body antialiased">
 
-      {/* 1. PAGE HEADER */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-headline font-bold text-[#FFB900] uppercase tracking-wider mb-1.5">
-            <Award className="w-4 h-4" />
-            <span>RESULTS CONSOLE</span>
-          </div>
-          <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-white uppercase tracking-tight">
-            RESULTS & STANDINGS
-          </h1>
-          <p className="text-xs sm:text-sm text-[#A1A1AA] font-body mt-1 max-w-2xl">
-            Verify completed matches, calculate standings, finalize tournament results and prepare verified winners for payout.
-          </p>
-        </div>
+      {!scopedTournamentMode && (
+        <>
+          {/* 1. PAGE HEADER */}
+          <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-headline font-bold text-[#f5c518] uppercase tracking-wider mb-1.5">
+                <Award className="w-4 h-4" />
+                <span>RESULTS CONSOLE</span>
+              </div>
+              <h1 className="font-headline text-2xl sm:text-3xl font-extrabold text-white uppercase tracking-tight">
+                RESULTS & STANDINGS
+              </h1>
+              <p className="text-xs sm:text-sm text-[#a3a3a3] font-body mt-1 max-w-2xl">
+                Verify completed matches, inspect submitted scorecard screenshots, finalize standings and release winners to Finance.
+              </p>
+            </div>
 
-        {/* Header Controls: Tournament Selector & Status Filter */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-          <div className="space-y-1">
-            <label className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider block">
-              Active Tournament:
-            </label>
-            <select
-              value={selectedTourneyId}
-              onChange={(e) => setSelectedTourneyId(e.target.value)}
-              className="w-full sm:w-auto px-3.5 py-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-headline font-bold text-[#FFB900] focus:outline-none focus:border-[#FFB900] cursor-pointer min-w-[220px]"
-            >
-              {tournaments.map((t) => (
-                <option key={`res-t-${t.id}`} value={t.id}>{t.title}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider block">
-              Result Status Filter:
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full sm:w-auto px-3 py-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#FFB900] cursor-pointer"
-            >
-              <option value="ALL">ALL STATUSES</option>
-              <option value="PENDING">PENDING ONLY</option>
-              <option value="REVIEW">IN REVIEW</option>
-              <option value="FINALIZED">FINALIZED ONLY</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. RESULTS OVERVIEW (OPERATIONAL METRICS) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* PENDING REVIEW */}
-        <div className="bg-[#111215] border border-[#27272A] rounded-none p-4 shadow-xl space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider">
-              PENDING REVIEW
-            </span>
-            <Clock className="w-4 h-4 text-[#FFB900]" />
-          </div>
-          <p className="font-headline text-2xl font-extrabold text-[#FFB900]">
-            {overviewMetrics.pendingReview}
-          </p>
-          <span className="text-[10px] font-body text-[#A1A1AA] block">
-            Awaiting score entry & audit
-          </span>
-        </div>
-
-        {/* IN REVIEW */}
-        <div className="bg-[#111215] border border-[#27272A] rounded-none p-4 shadow-xl space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider">
-              IN REVIEW
-            </span>
-            <Activity className="w-4 h-4 text-[#FFB900]" />
-          </div>
-          <p className="font-headline text-2xl font-extrabold text-[#FFB900]">
-            {overviewMetrics.inReview}
-          </p>
-          <span className="text-[10px] font-body text-[#A1A1AA] block">
-            Actively verifying scoring
-          </span>
-        </div>
-
-        {/* FINALIZED */}
-        <div className="bg-[#111215] border border-[#27272A] rounded-none p-4 shadow-xl space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider">
-              FINALIZED
-            </span>
-            <CheckCircle2 className="w-4 h-4 text-[#10b981]" />
-          </div>
-          <p className="font-headline text-2xl font-extrabold text-[#10b981]">
-            {overviewMetrics.finalized}
-          </p>
-          <span className="text-[10px] font-body text-[#A1A1AA] block">
-            Published authoritative results
-          </span>
-        </div>
-
-        {/* DISPUTED */}
-        <div className="bg-[#111215] border border-[#27272A] rounded-none p-4 shadow-xl space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider">
-              DISPUTED
-            </span>
-            <AlertTriangle className="w-4 h-4 text-[#FF8C00]" />
-          </div>
-          <p className="font-headline text-2xl font-extrabold text-[#FF8C00]">
-            {overviewMetrics.disputed}
-          </p>
-          <span className="text-[10px] font-body text-[#A1A1AA] block">
-            Flagged for review
-          </span>
-        </div>
-      </div>
-
-      {/* 3. RESULTS QUEUE */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 shadow-xl space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#27272A] pb-4">
-          <div>
-            <h2 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-              <Layers className="w-4 h-4 text-[#FFB900]" />
-              <span>RESULTS QUEUE</span>
-            </h2>
-            <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
-              Select a match to load its scorecard into the Result Verification Workspace.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-mono text-[#A1A1AA]">
-              Showing {resultsQueue.length} Matches
-            </span>
-          </div>
-        </div>
-
-        {/* Results Queue Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#27272A] text-[10px] font-headline font-extrabold text-[#A1A1AA] uppercase tracking-wider">
-                <th className="py-3 px-3">MATCH</th>
-                <th className="py-3 px-3">TOURNAMENT</th>
-                <th className="py-3 px-3">GAME / FORMAT</th>
-                <th className="py-3 px-3">TEAMS</th>
-                <th className="py-3 px-3">MATCH TIME</th>
-                <th className="py-3 px-3">RESULT STATUS</th>
-                <th className="py-3 px-3 text-right">ACTION</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#27272A] text-xs font-body">
-              {resultsQueue.map((item) => (
-                <tr
-                  key={`res-q-row-${item.id}`}
-                  className={`transition-colors ${item.isSelected
-                    ? 'bg-[#FFB900]/5 hover:bg-[#FFB900]/10'
-                    : 'hover:bg-[#18181B]'
-                    }`}
+            {/* Header Controls: Tournament Selector & Status Filter */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+              <div className="space-y-1">
+                <label className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider block">
+                  Active Tournament:
+                </label>
+                <select
+                  value={selectedTourneyId}
+                  onChange={(e) => {
+                    setSelectedTourneyId(e.target.value)
+                    setSelectedMatchId(null)
+                  }}
+                  className="w-full sm:w-auto min-h-[44px] px-3.5 py-2 bg-[#181818] border border-white/10 rounded-none text-xs font-headline font-bold text-[#f5c518] focus:outline-none focus:border-[#f5c518] cursor-pointer min-w-[220px]"
                 >
-                  <td className="py-3 px-3 font-mono font-bold text-[#FFB900]">
-                    {item.matchId}
-                  </td>
-                  <td className="py-3 px-3 font-headline font-bold text-white max-w-[200px] truncate">
-                    {item.tournament}
-                  </td>
-                  <td className="py-3 px-3">
-                    <span className="font-headline font-bold text-[#A1A1AA] block">
-                      {item.game}
-                    </span>
-                    <span className="text-[#A1A1AA] text-[11px]">
-                      {item.format}
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 font-mono text-white">
-                    {item.teamsCount} Teams
-                  </td>
-                  <td className="py-3 px-3 text-[11px] text-[#A1A1AA]">
-                    {item.matchTime}
-                  </td>
-                  <td className="py-3 px-3">
-                    <span className={`px-2.5 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${item.resultStatus === 'FINALIZED'
-                      ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                      : item.resultStatus === 'DISPUTED'
-                        ? 'bg-[#FF8C00]/15 text-[#FF8C00] border-[#FF8C00]/40'
-                        : item.resultStatus === 'IN REVIEW'
-                          ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                          : 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                      }`}>
-                      {item.resultStatus}
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-right">
-                    <button
-                      onClick={() => {
-                        setSelectedTourneyId(item.id)
-                        showSuccess(`Loaded ${item.tournament} into Verification Workspace.`, 'Result Loaded')
-                      }}
-                      className={`px-3.5 py-1.5 rounded-none text-xs font-headline font-extrabold uppercase transition-all cursor-pointer ${item.isSelected
-                        ? 'bg-[#FFB900] text-[#000000] '
-                        : 'bg-[#18181B] hover:bg-[#27272A] text-white border border-[#27272A]'
-                        }`}
-                    >
-                      {item.resultStatus === 'FINALIZED' ? 'VIEW' : 'REVIEW'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                  {tournaments.map((t) => (
+                    <option key={`res-t-${t.id}`} value={t.id}>{t.title}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider block">
+                  Result Status Filter:
+                </label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full sm:w-auto min-h-[44px] px-3 py-2 bg-[#181818] border border-white/10 rounded-none text-xs font-headline font-bold text-white focus:outline-none focus:border-[#f5c518] cursor-pointer"
+                >
+                  <option value="ALL">ALL STATUSES</option>
+                  <option value="PENDING">PENDING ONLY</option>
+                  <option value="REVIEW">IN REVIEW</option>
+                  <option value="FINALIZED">FINALIZED ONLY</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. RESULTS OVERVIEW (OPERATIONAL METRICS) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {/* PENDING REVIEW */}
+            <div className="bg-[#141414] border border-white/10 rounded-none p-4 shadow-xl space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider">
+                  PENDING REVIEW
+                </span>
+                <Clock className="w-4 h-4 text-[#f5c518]" />
+              </div>
+              <p className="font-headline text-2xl font-extrabold text-[#f5c518]">
+                {overviewMetrics.pendingReview}
+              </p>
+              <span className="text-[10px] font-body text-[#a3a3a3] block">
+                Awaiting score entry & audit
+              </span>
+            </div>
+
+            {/* IN REVIEW */}
+            <div className="bg-[#141414] border border-white/10 rounded-none p-4 shadow-xl space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider">
+                  IN REVIEW
+                </span>
+                <Activity className="w-4 h-4 text-[#f5c518]" />
+              </div>
+              <p className="font-headline text-2xl font-extrabold text-[#f5c518]">
+                {overviewMetrics.inReview}
+              </p>
+              <span className="text-[10px] font-body text-[#a3a3a3] block">
+                Actively verifying scoring
+              </span>
+            </div>
+
+            {/* FINALIZED */}
+            <div className="bg-[#141414] border border-white/10 rounded-none p-4 shadow-xl space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider">
+                  FINALIZED
+                </span>
+                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+              </div>
+              <p className="font-headline text-2xl font-extrabold text-emerald-400">
+                {overviewMetrics.finalized}
+              </p>
+              <span className="text-[10px] font-body text-[#a3a3a3] block">
+                Published authoritative results
+              </span>
+            </div>
+
+            {/* DISPUTED */}
+            <div className="bg-[#141414] border border-white/10 rounded-none p-4 shadow-xl space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider">
+                  DISPUTED
+                </span>
+                <AlertTriangle className="w-4 h-4 text-[#f29a38]" />
+              </div>
+              <p className="font-headline text-2xl font-extrabold text-[#f29a38]">
+                {overviewMetrics.disputed}
+              </p>
+              <span className="text-[10px] font-body text-[#a3a3a3] block">
+                Flagged for review
+              </span>
+            </div>
+          </div>
+
+          {/* 3. RESULTS QUEUE */}
+          <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 shadow-xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div>
+                <h2 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-[#f5c518]" />
+                  <span>RESULTS QUEUE</span>
+                </h2>
+                <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
+                  Select a tournament to inspect its scorecards and finalize standings.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-mono text-[#a3a3a3]">
+                  Showing {resultsQueue.length} Tournaments
+                </span>
+              </div>
+            </div>
+
+            {/* Results Queue Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 text-[10px] font-headline font-extrabold text-[#a3a3a3] uppercase tracking-wider">
+                    <th className="py-3 px-3">REF ID</th>
+                    <th className="py-3 px-3">TOURNAMENT</th>
+                    <th className="py-3 px-3">GAME / FORMAT</th>
+                    <th className="py-3 px-3">TEAMS</th>
+                    <th className="py-3 px-3">MATCH TIME</th>
+                    <th className="py-3 px-3">RESULT STATUS</th>
+                    <th className="py-3 px-3 text-right">ACTION</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 text-xs font-body">
+                  {resultsQueue.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-8 px-4 text-center text-xs text-[#a3a3a3]">
+                        No tournaments match the selected result filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    resultsQueue.map((item) => (
+                      <tr
+                        key={`res-q-row-${item.id}`}
+                        className={`transition-colors ${item.isSelected
+                          ? 'bg-[#f5c518]/5 hover:bg-[#f5c518]/10'
+                          : 'hover:bg-[#181818]'
+                          }`}
+                      >
+                        <td className="py-3 px-3 font-mono font-bold text-[#f5c518]">
+                          {item.refCode}
+                        </td>
+                        <td className="py-3 px-3 font-headline font-bold text-white max-w-[200px] truncate">
+                          {item.tournament}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="font-headline font-bold text-[#a3a3a3] block">
+                            {item.game}
+                          </span>
+                          <span className="text-[#a3a3a3] text-[11px]">
+                            {item.format}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-white">
+                          {item.teamsCount} Teams
+                        </td>
+                        <td className="py-3 px-3 text-[11px] text-[#a3a3a3]">
+                          {item.matchTime}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className={`px-2.5 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${item.resultStatus === 'FINALIZED'
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                            : item.resultStatus === 'DISPUTED'
+                              ? 'bg-[#f29a38]/15 text-[#f29a38] border-[#f29a38]/40'
+                              : 'bg-[#f5c518]/15 text-[#f5c518] border-[#f5c518]/40'
+                            }`}>
+                            {item.resultStatus}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            onClick={() => {
+                              if (String(item.id) !== String(selectedTourneyId)) {
+                                setSelectedTourneyId(item.id)
+                                setSelectedMatchId(null)
+                              }
+                              showSuccess(`Loaded ${item.tournament} into Verification Workspace.`, 'Result Loaded')
+                            }}
+                            className={`px-3.5 min-h-[44px] sm:min-h-0 py-2 sm:py-1.5 rounded-none text-xs font-headline font-extrabold uppercase transition-all cursor-pointer ${item.isSelected
+                              ? 'bg-[#f5c518] text-[#090909]'
+                              : 'bg-[#181818] hover:bg-white/10 text-white border border-white/10'
+                              }`}
+                          >
+                            {item.resultStatus === 'FINALIZED' ? 'VIEW' : 'REVIEW'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* 4. RESULT WORKSPACE (ACTIVE MATCH HEADER) */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 shadow-xl space-y-5">
+      <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 shadow-xl space-y-5">
 
         {/* Workspace Top Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#27272A] pb-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div>
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="px-2.5 py-0.5 bg-[#FFB900]/10 text-[#FFB900] border border-[#FFB900]/30 rounded-none text-[10px] font-headline font-bold uppercase">
-                MATCH_001
+              <span className="px-2.5 py-0.5 bg-[#f5c518]/10 text-[#f5c518] border border-[#f5c518]/30 rounded-none text-[10px] font-headline font-bold uppercase">
+                {selectedMatch ? `M${selectedMatch.match_number} • ${selectedMatch.round_name}` : 'SINGLE LOBBY / NO SCHEDULED ROUND'}
               </span>
-              <span className="px-2.5 py-0.5 bg-[#18181B] text-white border border-[#27272A] rounded-none text-[10px] font-headline font-bold uppercase">
+              <span className="px-2.5 py-0.5 bg-[#181818] text-white border border-white/10 rounded-none text-[10px] font-headline font-bold uppercase">
                 {selectedTournament?.game || 'Free Fire India'}
               </span>
-              <span className="px-2.5 py-0.5 bg-[#18181B] text-[#A1A1AA] border border-[#27272A] rounded-none text-[10px] font-headline font-bold uppercase">
+              <span className="px-2.5 py-0.5 bg-[#181818] text-[#a3a3a3] border border-white/10 rounded-none text-[10px] font-headline font-bold uppercase">
                 {selectedTournament?.mode ? selectedTournament.mode.toUpperCase() : selectedTournament?.format || 'SQUAD (4P)'}
               </span>
-              <span className="px-2.5 py-0.5 bg-[#18181B] text-[#10b981] border border-[#10b981]/30 rounded-none text-[10px] font-mono font-bold uppercase">
+              <span className="px-2.5 py-0.5 bg-[#181818] text-emerald-400 border border-emerald-500/30 rounded-none text-[10px] font-mono font-bold uppercase">
                 {teams.length} TEAMS IN SCORESHEET
               </span>
+              {scorecards.length > 0 && (
+                <span className="px-2.5 py-0.5 bg-[#f5c518]/15 text-[#f5c518] border border-[#f5c518]/40 rounded-none text-[10px] font-mono font-bold uppercase">
+                  {scorecards.length} SCORECARD EVIDENCE
+                </span>
+              )}
             </div>
 
             <h2 className="font-headline text-xl sm:text-2xl font-extrabold text-white uppercase tracking-tight">
               {selectedTournament?.title || 'Selected Tournament Result Workspace'}
             </h2>
-            <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
-              Match Status: <strong className="text-white">{selectedTournament?.status || 'Completed'}</strong> &bull; Schedule: {selectedTournament?.startDate || 'Today'} {selectedTournament?.startTime}
+            <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
+              Match Status: <strong className="text-white">{selectedTournament?.status || 'Pending Review'}</strong> &bull; Schedule: {selectedTournament?.startDate || 'TBD'} {selectedTournament?.startTime || ''}
             </p>
           </div>
 
           {/* Handoff from Match Control Banner */}
-          <div className="p-3 bg-[#FFB900]/5 border border-[#FFB900]/20 rounded-none flex items-center gap-3 shrink-0">
-            <CheckCircle2 className="w-5 h-5 text-[#FFB900] shrink-0" />
+          <div className="p-3 bg-[#f5c518]/5 border border-[#f5c518]/20 rounded-none flex items-center gap-3 shrink-0">
+            <CheckCircle2 className="w-5 h-5 text-[#f5c518] shrink-0" />
             <div>
               <span className="font-headline text-xs font-bold text-white uppercase tracking-wider block">
-                HANDED OFF FROM MATCH CONTROL
+                {selectedMatch ? `ROUND M${selectedMatch.match_number} ACTIVE` : 'RESULTS WORKSPACE ACTIVE'}
               </span>
-              <span className="text-[11px] text-[#A1A1AA] font-body block">
-                Live custom room closed &bull; Scoring workspace active
+              <span className="text-[11px] text-[#a3a3a3] font-body block">
+                {selectedMatch
+                  ? `${selectedMatch.map_name || 'Bermuda'} • ${selectedMatch.status || 'Scheduled'}`
+                  : 'Inspect evidence, enter scores, and finalize authoritatively'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Workspace Tab Switcher: Score Entry, Provisional Standings, Verification */}
-        <div className="flex items-center gap-2 border-b border-[#27272A] pb-3">
+        {/* Multi-Match / Round Selector Strip */}
+        {isMatchesLoading ? (
+          <div className="p-3 bg-[#181818] border border-white/10 rounded-none flex items-center gap-2 text-xs text-[#a3a3a3]">
+            <Loader2 className="w-4 h-4 text-[#f5c518] animate-spin" />
+            <span>Loading tournament rounds & submitted scorecards...</span>
+          </div>
+        ) : matches.length > 0 ? (
+          <div className="space-y-2 border-b border-white/10 pb-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider flex items-center gap-1.5">
+                <Swords className="w-3.5 h-3.5 text-[#f5c518]" />
+                <span>ROUND SCORESHEET SELECTOR ({matches.length} {matches.length === 1 ? 'ROUND' : 'ROUNDS'})</span>
+              </span>
+              {selectedMatch && (
+                <span className="text-[10px] font-mono text-[#a3a3a3] flex items-center gap-1">
+                  <MapPin className="w-3 h-3 text-[#f5c518]" />
+                  <span>{selectedMatch.map_name || 'Bermuda'} &bull; {selectedMatch.status || 'Scheduled'}</span>
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1">
+              {matches.map((m) => {
+                const isActive = String(m.id) === String(selectedMatch?.id)
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleSelectRound(m)}
+                    className={`shrink-0 px-3.5 py-2 min-h-[44px] rounded-none border text-left flex items-center gap-2 cursor-pointer transition-all ${
+                      isActive
+                        ? 'bg-[#f5c518]/15 border-[#f5c518] text-white'
+                        : 'bg-[#181818] border-white/10 text-[#a3a3a3] hover:text-white hover:border-white/25'
+                    }`}
+                  >
+                    <span
+                      className={`px-1.5 py-0.5 text-[10px] font-mono font-extrabold border ${
+                        isActive
+                          ? 'bg-[#f5c518] text-[#090909] border-[#f5c518]'
+                          : 'bg-[#141414] text-[#a3a3a3] border-white/10'
+                      }`}
+                    >
+                      M{m.match_number}
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-xs font-headline font-bold truncate max-w-[140px]">
+                        {m.round_name || `Round ${m.match_number}`}
+                      </span>
+                      <span className="text-[10px] font-mono text-[#a3a3a3]">
+                        {m.map_name || 'Bermuda'} &bull; {m.status || 'Scheduled'}
+                      </span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Workspace Tab Switcher: Score Entry, Provisional Standings */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
           <button
             onClick={() => setActiveWorkspaceTab('SCORE_ENTRY')}
-            className={`px-4 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${activeWorkspaceTab === 'SCORE_ENTRY'
-              ? 'bg-[#FFB900] text-[#000000] '
-              : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border border-[#27272A]'
+            className={`px-4 py-2 min-h-[44px] rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${activeWorkspaceTab === 'SCORE_ENTRY'
+              ? 'bg-[#f5c518] text-[#090909]'
+              : 'bg-[#181818] text-[#a3a3a3] hover:text-white border border-white/10'
               }`}
           >
             1. SCORE ENTRY & VERIFICATION
@@ -904,9 +1368,9 @@ export default function MatchResultsWorkspaceView({
 
           <button
             onClick={() => setActiveWorkspaceTab('PROVISIONAL_STANDINGS')}
-            className={`px-4 py-2 rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${activeWorkspaceTab === 'PROVISIONAL_STANDINGS'
-              ? 'bg-[#FFB900] text-[#000000] '
-              : 'bg-[#18181B] text-[#A1A1AA] hover:text-white border border-[#27272A]'
+            className={`px-4 py-2 min-h-[44px] rounded-none text-xs font-headline font-bold uppercase transition-all cursor-pointer ${activeWorkspaceTab === 'PROVISIONAL_STANDINGS'
+              ? 'bg-[#f5c518] text-[#090909]'
+              : 'bg-[#181818] text-[#a3a3a3] hover:text-white border border-white/10'
               }`}
           >
             2. PROVISIONAL STANDINGS PREVIEW
@@ -920,21 +1384,21 @@ export default function MatchResultsWorkspaceView({
             {/* Search & Actions Bar */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#a3a3a3] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filter team name or captain UID..."
-                  className="w-full pl-9 pr-3.5 py-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#FFB900]"
+                  className="w-full min-h-[44px] pl-9 pr-3.5 py-2 bg-[#181818] border border-white/10 rounded-none text-xs text-white placeholder-[#a3a3a3] focus:outline-none focus:border-[#f5c518]"
                 />
               </div>
 
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   onClick={handleMarkAllVerified}
-                  disabled={isSelectedFinalized && !isUnlockedForCorrection}
-                  className="px-3.5 py-2 bg-[#18181B] hover:bg-[#27272A] text-[#10b981] border border-[#10b981]/30 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  disabled={teams.length === 0 || (isSelectedFinalized && !isUnlockedForCorrection)}
+                  className="px-3.5 py-2 min-h-[44px] bg-[#181818] hover:bg-white/10 text-emerald-400 border border-emerald-500/30 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span>Verify All Teams</span>
@@ -944,9 +1408,9 @@ export default function MatchResultsWorkspaceView({
                   onClick={handleSaveDraft}
                   loading={isSaving}
                   loadingText="Saving..."
-                  disabled={isSelectedFinalized && !isUnlockedForCorrection}
+                  disabled={teams.length === 0 || (isSelectedFinalized && !isUnlockedForCorrection)}
                   variant="secondary"
-                  className="px-4 py-2 bg-[#18181B] text-white hover:bg-[#27272A] border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase"
+                  className="px-4 py-2 min-h-[44px] bg-[#181818] text-white hover:bg-white/10 border border-white/10 rounded-none text-xs font-headline font-bold uppercase"
                 >
                   <Save className="w-3.5 h-3.5 mr-1.5" />
                   <span>Save Draft Scores</span>
@@ -955,173 +1419,219 @@ export default function MatchResultsWorkspaceView({
             </div>
 
             {/* Main Scoring Table */}
-            <div className="overflow-x-auto border border-[#27272A] rounded-none">
+            <div className="overflow-x-auto border border-white/10 rounded-none">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#18181B] text-[10px] font-headline font-extrabold text-[#A1A1AA] uppercase tracking-wider border-b border-[#27272A]">
+                  <tr className="bg-[#181818] text-[10px] font-headline font-extrabold text-[#a3a3a3] uppercase tracking-wider border-b border-white/10">
                     <th className="py-3 px-3 w-12 text-center">RANK</th>
                     <th className="py-3 px-2 w-14 text-center">SLOT</th>
                     <th className="py-3 px-3">TEAM & CAPTAIN</th>
-                    <th className="py-3 px-3">PLAYERS / UID</th>
+                    <th className="py-3 px-3">UID & SCORECARD</th>
                     <th className="py-3 px-3 w-28">PLACEMENT</th>
                     <th className="py-3 px-3 w-24">KILLS</th>
                     <th className="py-3 px-3 w-24">BONUS</th>
                     <th className="py-3 px-3 w-28 text-center">TOTAL POINTS</th>
                     <th className="py-3 px-3 w-28 text-center">WINNINGS</th>
                     <th className="py-3 px-3 w-28">STATUS</th>
-                    <th className="py-3 px-3 text-right">VERIFY / FLAG</th>
+                    <th className="py-3 px-3 text-right">EVIDENCE / VERIFY</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#27272A] text-xs font-body bg-[#111215]">
-                  {filteredTeams.map((team, idx) => {
-                    const isTopThree = idx < 3
-                    const isFinalized = isSelectedFinalized && !isUnlockedForCorrection
+                <tbody className="divide-y divide-white/10 text-xs font-body bg-[#141414]">
+                  {filteredTeams.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="py-10 px-4 text-center space-y-3">
+                        <Users className="w-8 h-8 text-[#a3a3a3] mx-auto opacity-50" />
+                        <div className="space-y-1">
+                          <p className="font-headline font-bold text-sm text-white uppercase">
+                            {teams.length === 0
+                              ? 'No Verified Teams or Check-Ins Available'
+                              : 'No Squads Match Search Filter'}
+                          </p>
+                          <p className="text-xs text-[#a3a3a3] max-w-md mx-auto">
+                            {teams.length === 0
+                              ? 'No confirmed registrations, lobby check-ins, or submitted scorecards were found for this tournament round yet.'
+                              : 'Clear your search filter to inspect the full tournament scoresheet.'}
+                          </p>
+                        </div>
+                        {teams.length === 0 && setActiveTab && !scopedTournamentMode && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('matches', selectedTournament?.id)}
+                            className="px-4 py-2.5 min-h-[44px] bg-[#181818] hover:bg-white/10 text-[#f5c518] border border-[#f5c518]/30 rounded-none text-xs font-headline font-bold uppercase cursor-pointer"
+                          >
+                            Open Match Control Console
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredTeams.map((team, idx) => {
+                      const isFinalized = isSelectedFinalized && !isUnlockedForCorrection
+                      const hasEvidence = Boolean(team.scorecard || team.screenshotUrl || team.storagePath)
 
-                    return (
-                      <tr
-                        key={`team-score-row-${team.id}`}
-                        className={`transition-colors ${team.status === 'FLAGGED'
-                          ? 'bg-red-950/20 hover:bg-red-950/30'
-                          : team.status === 'VERIFIED'
-                            ? 'bg-[#10b981]/5 hover:bg-[#10b981]/10'
-                            : 'hover:bg-[#18181B]'
-                          }`}
-                      >
-                        {/* RANK */}
-                        <td className="py-3 px-3 text-center">
-                          <span className={`inline-flex items-center justify-center w-6 h-6 rounded-none font-headline font-extrabold text-xs ${idx === 0
-                            ? 'bg-[#FFB900]/20 text-[#FFB900] border border-[#FFB900]/50'
-                            : idx === 1
-                              ? 'bg-[#c0c0c0]/20 text-[#c0c0c0] border border-[#c0c0c0]/50'
-                              : idx === 2
-                                ? 'bg-[#cd7f32]/20 text-[#cd7f32] border border-[#cd7f32]/50'
-                                : 'text-[#A1A1AA]'
-                            }`}>
-                            {idx + 1}
-                          </span>
-                        </td>
-
-                        {/* LOBBY SLOT */}
-                        <td className="py-3 px-2 text-center font-mono font-bold text-[#FFB900]">
-                          #{team.lobbySlot || idx + 1}
-                        </td>
-
-                        {/* TEAM */}
-                        <td className="py-3 px-3">
-                          <span className="font-headline font-bold text-white text-sm block">
-                            {team.name}
-                          </span>
-                          <span className="text-[11px] text-[#A1A1AA]">
-                            Captain: {team.captain}
-                          </span>
-                        </td>
-
-                        {/* PLAYERS / UID */}
-                        <td className="py-3 px-3 font-mono text-[11px] text-[#FFB900]">
-                          {team.freeFireUid}
-                        </td>
-
-                        {/* PLACEMENT */}
-                        <td className="py-3 px-3">
-                          <input
-                            type="number"
-                            min="0"
-                            value={team.placementPoints}
-                            onChange={(e) => handleScoreChange(team.id, 'placementPoints', e.target.value)}
-                            disabled={isFinalized}
-                            className="w-20 px-2.5 py-1.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-mono font-bold text-white text-center focus:outline-none focus:border-[#FFB900] disabled:opacity-50"
-                          />
-                        </td>
-
-                        {/* KILLS */}
-                        <td className="py-3 px-3">
-                          <input
-                            type="number"
-                            min="0"
-                            value={team.kills}
-                            onChange={(e) => handleScoreChange(team.id, 'kills', e.target.value)}
-                            disabled={isFinalized}
-                            className="w-16 px-2 py-1.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-mono font-bold text-[#FF8C00] text-center focus:outline-none focus:border-[#FF8C00] disabled:opacity-50"
-                          />
-                        </td>
-
-                        {/* BONUS */}
-                        <td className="py-3 px-3">
-                          <input
-                            type="number"
-                            min="0"
-                            value={team.bonus}
-                            onChange={(e) => handleScoreChange(team.id, 'bonus', e.target.value)}
-                            disabled={isFinalized}
-                            className="w-16 px-2 py-1.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-mono font-bold text-[#FFB900] text-center focus:outline-none focus:border-[#FFB900] disabled:opacity-50"
-                          />
-                        </td>
-
-                        {/* TOTAL POINTS */}
-                        <td className="py-3 px-3 text-center">
-                          <span className="font-headline font-extrabold text-base text-[#FFB900]">
-                            {team.points}
-                          </span>
-                        </td>
-
-                        {/* WINNINGS */}
-                        <td className="py-3 px-3 text-center">
-                          {(() => {
-                            const winnings = calculateTeamWinnings(team, idx, selectedTournament)
-                            return (
-                              <span className={`font-headline font-bold text-xs px-2 py-0.5 rounded-none border inline-block font-mono ${winnings > 0
-                                ? 'text-[#10b981] bg-[#10b981]/10 border-[#10b981]/30'
-                                : 'text-[#A1A1AA] bg-[#18181B] border-[#27272A]'
-                                }`}>
-                                {winnings > 0 ? `₹${winnings.toLocaleString('en-IN')}` : '₹0'}
-                              </span>
-                            )
-                          })()}
-                        </td>
-
-                        {/* STATUS */}
-                        <td className="py-3 px-3">
-                          <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${team.status === 'VERIFIED'
-                            ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                            : team.status === 'FLAGGED'
-                              ? 'bg-red-950/40 text-red-400 border-red-800'
-                              : 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                            }`}>
-                            {team.status}
-                          </span>
-                          {team.flagReason && (
-                            <span className="text-[10px] text-red-400 block mt-0.5 truncate max-w-[120px]">
-                              {team.flagReason}
+                      return (
+                        <tr
+                          key={`team-score-row-${team.id}`}
+                          className={`transition-colors ${team.status === 'FLAGGED'
+                            ? 'bg-red-950/20 hover:bg-red-950/30'
+                            : team.status === 'VERIFIED'
+                              ? 'bg-emerald-500/5 hover:bg-emerald-500/10'
+                              : 'hover:bg-[#181818]'
+                            }`}
+                        >
+                          {/* RANK */}
+                          <td className="py-3 px-3 text-center">
+                            <span className={`inline-flex items-center justify-center w-6 h-6 rounded-none font-headline font-extrabold text-xs ${idx === 0
+                              ? 'bg-[#f5c518]/20 text-[#f5c518] border border-[#f5c518]/50'
+                              : idx === 1
+                                ? 'bg-[#c0c0c0]/20 text-[#c0c0c0] border border-[#c0c0c0]/50'
+                                : idx === 2
+                                  ? 'bg-[#cd7f32]/20 text-[#cd7f32] border border-[#cd7f32]/50'
+                                  : 'text-[#a3a3a3]'
+                              }`}>
+                              {idx + 1}
                             </span>
-                          )}
-                        </td>
+                          </td>
 
-                        {/* ACTIONS */}
-                        <td className="py-3 px-3 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          {/* LOBBY SLOT */}
+                          <td className="py-3 px-2 text-center font-mono font-bold text-[#f5c518]">
+                            #{team.lobbySlot || idx + 1}
+                          </td>
 
-                            <button
-                              onClick={() => handleVerifyTeam(team.id)}
+                          {/* TEAM */}
+                          <td className="py-3 px-3">
+                            <span className="font-headline font-bold text-white text-sm block">
+                              {team.name}
+                            </span>
+                            <span className="text-[11px] text-[#a3a3a3]">
+                              Captain: {team.captain}
+                            </span>
+                          </td>
+
+                          {/* UID & SUBMITTED SCORECARD EVIDENCE */}
+                          <td className="py-3 px-3 space-y-1">
+                            <span className="font-mono text-[11px] text-[#f5c518] block">
+                              {team.freeFireUid}
+                            </span>
+                            {team.scorecard && (
+                              <span className="inline-block px-1.5 py-0.5 bg-[#181818] border border-[#f5c518]/30 text-[10px] font-mono text-[#f5c518]">
+                                Reported: {team.scorecard.reported_kills ?? 0}K &bull; #{team.scorecard.reported_placement || '?'}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* PLACEMENT */}
+                          <td className="py-3 px-3">
+                            <input
+                              type="number"
+                              min="0"
+                              value={team.placementPoints}
+                              onChange={(e) => handleScoreChange(team.id, 'placementPoints', e.target.value)}
                               disabled={isFinalized}
-                              className="p-1.5 rounded-none bg-[#18181B] hover:bg-[#10b981]/20 text-[#10b981] border border-[#27272A] hover:border-[#10b981]/40 cursor-pointer disabled:opacity-40"
-                              title="Mark Verified"
-                            >
-                              <CheckCircle2 className="w-4 h-4" />
-                            </button>
+                              className="w-20 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 bg-[#181818] border border-white/10 rounded-none text-xs font-mono font-bold text-white text-center focus:outline-none focus:border-[#f5c518] disabled:opacity-50"
+                            />
+                          </td>
 
-                            <button
-                              onClick={() => handleOpenFlagModal(team)}
+                          {/* KILLS */}
+                          <td className="py-3 px-3">
+                            <input
+                              type="number"
+                              min="0"
+                              value={team.kills}
+                              onChange={(e) => handleScoreChange(team.id, 'kills', e.target.value)}
                               disabled={isFinalized}
-                              className="p-1.5 rounded-none bg-[#18181B] hover:bg-red-950/40 text-red-400 border border-[#27272A] hover:border-red-800 cursor-pointer disabled:opacity-40"
-                              title="Flag Result"
-                            >
-                              <Flag className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
+                              className="w-16 min-h-[44px] sm:min-h-[36px] px-2 py-1.5 bg-[#181818] border border-white/10 rounded-none text-xs font-mono font-bold text-[#f29a38] text-center focus:outline-none focus:border-[#f29a38] disabled:opacity-50"
+                            />
+                          </td>
+
+                          {/* BONUS */}
+                          <td className="py-3 px-3">
+                            <input
+                              type="number"
+                              min="0"
+                              value={team.bonus}
+                              onChange={(e) => handleScoreChange(team.id, 'bonus', e.target.value)}
+                              disabled={isFinalized}
+                              className="w-16 min-h-[44px] sm:min-h-[36px] px-2 py-1.5 bg-[#181818] border border-white/10 rounded-none text-xs font-mono font-bold text-[#f5c518] text-center focus:outline-none focus:border-[#f5c518] disabled:opacity-50"
+                            />
+                          </td>
+
+                          {/* TOTAL POINTS */}
+                          <td className="py-3 px-3 text-center">
+                            <span className="font-headline font-extrabold text-base text-[#f5c518]">
+                              {team.points}
+                            </span>
+                          </td>
+
+                          {/* WINNINGS */}
+                          <td className="py-3 px-3 text-center">
+                            {(() => {
+                              const winnings = calculateTeamWinnings(team, idx, selectedTournament)
+                              return (
+                                <span className={`font-headline font-bold text-xs px-2 py-0.5 rounded-none border inline-block font-mono ${winnings > 0
+                                  ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
+                                  : 'text-[#a3a3a3] bg-[#181818] border-white/10'
+                                  }`}>
+                                  {winnings > 0 ? `₹${winnings.toLocaleString('en-IN')}` : '₹0'}
+                                </span>
+                              )
+                            })()}
+                          </td>
+
+                          {/* STATUS */}
+                          <td className="py-3 px-3">
+                            <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${team.status === 'VERIFIED'
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                              : team.status === 'FLAGGED'
+                                ? 'bg-red-950/40 text-red-400 border-red-800'
+                                : 'bg-[#f5c518]/15 text-[#f5c518] border-[#f5c518]/40'
+                              }`}>
+                              {team.status}
+                            </span>
+                            {team.flagReason && (
+                              <span className="text-[10px] text-red-400 block mt-0.5 truncate max-w-[120px]">
+                                {team.flagReason}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* ACTIONS */}
+                          <td className="py-3 px-3 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {hasEvidence && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEvidenceModal(team)}
+                                  className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 rounded-none bg-[#181818] hover:bg-[#f5c518]/20 text-[#f5c518] border border-white/10 hover:border-[#f5c518]/40 cursor-pointer flex items-center justify-center"
+                                  title="Inspect Scorecard Evidence"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => handleVerifyTeam(team.id)}
+                                disabled={isFinalized}
+                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 rounded-none bg-[#181818] hover:bg-emerald-500/20 text-emerald-400 border border-white/10 hover:border-emerald-500/40 cursor-pointer disabled:opacity-40 flex items-center justify-center"
+                                title="Mark Verified"
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                              </button>
+
+                              <button
+                                onClick={() => handleOpenFlagModal(team)}
+                                disabled={isFinalized}
+                                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 rounded-none bg-[#181818] hover:bg-red-950/40 text-red-400 border border-white/10 hover:border-red-800 cursor-pointer disabled:opacity-40 flex items-center justify-center"
+                                title="Flag Result"
+                              >
+                                <Flag className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1130,45 +1640,45 @@ export default function MatchResultsWorkspaceView({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
               {/* CARD A: SCORING RULES */}
-              <div className="bg-[#18181B] border border-[#27272A] rounded-none p-5 space-y-3.5 shadow-xl">
-                <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
+              <div className="bg-[#181818] border border-white/10 rounded-none p-5 space-y-3.5 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <h3 className="font-headline text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-[#FFB900]" />
+                    <Zap className="w-4 h-4 text-[#f5c518]" />
                     <span>CONFIGURED SCORING RULES</span>
                   </h3>
-                  <span className="text-[10px] font-mono text-[#FFB900] uppercase font-bold">Standard Match Matrix</span>
+                  <span className="text-[10px] font-mono text-[#f5c518] uppercase font-bold">Standard Match Matrix</span>
                 </div>
 
                 <div className="space-y-2 text-xs font-body">
-                  <div className="flex justify-between p-2 rounded-none bg-[#111215] border border-[#27272A]">
-                    <span className="text-[#A1A1AA]">Placement Points Scale</span>
+                  <div className="flex justify-between p-2 rounded-none bg-[#141414] border border-white/10">
+                    <span className="text-[#a3a3a3]">Placement Points Scale</span>
                     <span className="text-white font-mono font-bold">1st: 12 &bull; 2nd: 9 &bull; 3rd: 8 &bull; 4th: 7 &bull; 5th: 6</span>
                   </div>
-                  <div className="flex justify-between p-2 rounded-none bg-[#111215] border border-[#27272A]">
-                    <span className="text-[#A1A1AA]">Kill Points Rate</span>
-                    <span className="text-[#FF8C00] font-mono font-bold">1 Pt per verified elimination</span>
+                  <div className="flex justify-between p-2 rounded-none bg-[#141414] border border-white/10">
+                    <span className="text-[#a3a3a3]">Kill Points Rate</span>
+                    <span className="text-[#f29a38] font-mono font-bold">1 Pt per verified elimination</span>
                   </div>
-                  <div className="flex justify-between p-2 rounded-none bg-[#111215] border border-[#27272A]">
-                    <span className="text-[#A1A1AA]">Bonus Points</span>
-                    <span className="text-[#FFB900] font-mono font-bold">Objective / Special Host Bonus</span>
+                  <div className="flex justify-between p-2 rounded-none bg-[#141414] border border-white/10">
+                    <span className="text-[#a3a3a3]">Bonus Points</span>
+                    <span className="text-[#f5c518] font-mono font-bold">Objective / Special Host Bonus</span>
                   </div>
-                  <div className="flex justify-between p-2 rounded-none bg-[#111215] border border-[#27272A]">
-                    <span className="text-[#A1A1AA]">Calculation Formula</span>
-                    <span className="text-[#FFB900] font-headline font-bold uppercase">Total = Placement + Kills + Bonus</span>
+                  <div className="flex justify-between p-2 rounded-none bg-[#141414] border border-white/10">
+                    <span className="text-[#a3a3a3]">Calculation Formula</span>
+                    <span className="text-[#f5c518] font-headline font-bold uppercase">Total = Placement + Kills + Bonus</span>
                   </div>
                 </div>
               </div>
 
               {/* CARD B: SCORE VERIFICATION CHECKLIST */}
-              <div className="bg-[#18181B] border border-[#27272A] rounded-none p-5 space-y-3.5 shadow-xl">
-                <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
+              <div className="bg-[#181818] border border-white/10 rounded-none p-5 space-y-3.5 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <h3 className="font-headline text-sm font-extrabold text-white uppercase tracking-wider flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-[#10b981]" />
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
                     <span>SCORE VERIFICATION CHECKLIST</span>
                   </h3>
                   <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${allChecklistPassed
-                    ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-                    : 'bg-[#FF8C00]/15 text-[#FF8C00] border-[#FF8C00]/40'
+                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+                    : 'bg-[#f29a38]/15 text-[#f29a38] border-[#f29a38]/40'
                     }`}>
                     {allChecklistPassed ? 'READY FOR FINALIZATION' : 'VERIFICATION REQUIRED'}
                   </span>
@@ -1178,11 +1688,11 @@ export default function MatchResultsWorkspaceView({
                   {verificationChecklist.map((c) => (
                     <div key={c.id} className="flex items-center gap-2.5 py-1">
                       {c.passed ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                       ) : (
-                        <AlertCircle className="w-4 h-4 text-[#FF8C00] shrink-0" />
+                        <AlertCircle className="w-4 h-4 text-[#f29a38] shrink-0" />
                       )}
-                      <span className={c.passed ? 'text-[#A1A1AA]' : 'text-[#FF8C00] font-medium'}>
+                      <span className={c.passed ? 'text-[#a3a3a3]' : 'text-[#f29a38] font-medium'}>
                         {c.label}
                       </span>
                     </div>
@@ -1204,72 +1714,73 @@ export default function MatchResultsWorkspaceView({
 
               {/* 2nd Place Silver */}
               {teams[1] && (
-                <div className="p-4 bg-[#18181B] border border-[#c0c0c0]/30 rounded-none text-center space-y-2 shadow-xl">
+                <div className="p-4 bg-[#181818] border border-[#c0c0c0]/30 rounded-none text-center space-y-2 shadow-xl">
                   <span className="inline-flex items-center justify-center w-8 h-8 rounded-none bg-[#c0c0c0]/20 text-[#c0c0c0] font-headline font-extrabold text-sm border border-[#c0c0c0]/40">
                     2
                   </span>
                   <h4 className="font-headline font-extrabold text-white text-base truncate">{teams[1].name}</h4>
-                  <p className="text-xs text-[#A1A1AA]">Captain: {teams[1].captain}</p>
+                  <p className="text-xs text-[#a3a3a3]">Captain: {teams[1].captain}</p>
                   <p className="font-headline text-lg font-extrabold text-[#c0c0c0]">{teams[1].points} PTS</p>
-                  <p className="font-headline text-xs font-bold text-[#10b981]">
+                  <p className="font-headline text-xs font-bold text-emerald-400">
                     WINNINGS: ₹{calculateTeamWinnings(teams[1], 1, selectedTournament).toLocaleString('en-IN')}
                   </p>
-                  <span className="text-[10px] text-[#A1A1AA] block">{teams[1].kills} Kills &bull; {teams[1].placementPoints} Placement</span>
+                  <span className="text-[10px] text-[#a3a3a3] block">{teams[1].kills} Kills &bull; {teams[1].placementPoints} Placement</span>
                 </div>
               )}
 
               {/* 1st Place Gold Champion */}
               {teams[0] && (
-                <div className="p-5 bg-[#18181B] border-2 border-[#FFB900]/50 rounded-none text-center space-y-2.5 shadow-2xl relative order-first sm:order-none">
-                  <div className="inline-flex items-center justify-center w-10 h-10 rounded-none bg-[#FFB900]/20 text-[#FFB900] font-headline font-extrabold text-base border border-[#FFB900]/60 ">
+                <div className="p-5 bg-[#181818] border-2 border-[#f5c518]/50 rounded-none text-center space-y-2.5 shadow-2xl relative order-first sm:order-none">
+                  <div className="inline-flex items-center justify-center w-10 h-10 rounded-none bg-[#f5c518]/20 text-[#f5c518] font-headline font-extrabold text-base border border-[#f5c518]/60">
                     <Crown className="w-5 h-5" />
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-none text-[10px] font-headline font-extrabold bg-[#FFB900]/15 text-[#FFB900] border border-[#FFB900]/40 uppercase block mx-auto w-max">
+                  <span className="px-2.5 py-0.5 rounded-none text-[10px] font-headline font-extrabold bg-[#f5c518]/15 text-[#f5c518] border border-[#f5c518]/40 uppercase block mx-auto w-max">
                     GRAND CHAMPION
                   </span>
                   <h3 className="font-headline font-extrabold text-white text-lg truncate">{teams[0].name}</h3>
-                  <p className="text-xs text-[#A1A1AA]">Captain: {teams[0].captain}</p>
-                  <p className="font-headline text-2xl font-extrabold text-[#FFB900]">{teams[0].points} PTS</p>
-                  <p className="font-headline text-sm font-extrabold text-[#10b981] bg-[#10b981]/10 px-3 py-1 rounded-none border border-[#10b981]/30 inline-block font-mono">
+                  <p className="text-xs text-[#a3a3a3]">Captain: {teams[0].captain}</p>
+                  <p className="font-headline text-2xl font-extrabold text-[#f5c518]">{teams[0].points} PTS</p>
+                  <p className="font-headline text-sm font-extrabold text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-none border border-emerald-500/30 inline-block font-mono">
                     WINNINGS: ₹{calculateTeamWinnings(teams[0], 0, selectedTournament).toLocaleString('en-IN')}
                   </p>
-                  <span className="text-[11px] text-[#A1A1AA] block">{teams[0].kills} Kills &bull; {teams[0].placementPoints} Placement</span>
+                  <span className="text-[11px] text-[#a3a3a3] block">{teams[0].kills} Kills &bull; {teams[0].placementPoints} Placement</span>
                 </div>
               )}
 
               {/* 3rd Place Bronze */}
               {teams[2] && (
-                <div className="p-4 bg-[#18181B] border border-[#cd7f32]/30 rounded-none text-center space-y-2 shadow-xl">
+                <div className="p-4 bg-[#181818] border border-[#cd7f32]/30 rounded-none text-center space-y-2 shadow-xl">
                   <span className="inline-flex items-center justify-center w-8 h-8 rounded-none bg-[#cd7f32]/20 text-[#cd7f32] font-headline font-extrabold text-sm border border-[#cd7f32]/40">
                     3
                   </span>
                   <h4 className="font-headline font-extrabold text-white text-base truncate">{teams[2].name}</h4>
-                  <p className="text-xs text-[#A1A1AA]">Captain: {teams[2].captain}</p>
+                  <p className="text-xs text-[#a3a3a3]">Captain: {teams[2].captain}</p>
                   <p className="font-headline text-lg font-extrabold text-[#cd7f32]">{teams[2].points} PTS</p>
-                  <p className="font-headline text-xs font-bold text-[#10b981]">
+                  <p className="font-headline text-xs font-bold text-emerald-400">
                     WINNINGS: ₹{calculateTeamWinnings(teams[2], 2, selectedTournament).toLocaleString('en-IN')}
                   </p>
-                  <span className="text-[10px] text-[#A1A1AA] block">{teams[2].kills} Kills &bull; {teams[2].placementPoints} Placement</span>
+                  <span className="text-[10px] text-[#a3a3a3] block">{teams[2].kills} Kills &bull; {teams[2].placementPoints} Placement</span>
                 </div>
               )}
 
             </div>
 
             {/* Standings Table Header & Download Action */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#27272A] pb-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
               <div>
                 <h3 className="font-headline text-base font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-                  <Trophy className="w-4 h-4 text-[#FFB900]" />
+                  <Trophy className="w-4 h-4 text-[#f5c518]" />
                   <span>PROVISIONAL STANDINGS</span>
                 </h3>
-                <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
+                <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
                   Provisional rankings &bull; Results become authoritative once finalized below.
                 </p>
               </div>
 
               <button
                 onClick={exportCSV}
-                className="px-4 py-2 bg-[#18181B] hover:bg-[#27272A] text-[#FFB900] border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center justify-center gap-2"
+                disabled={teams.length === 0}
+                className="px-4 py-2 min-h-[44px] bg-[#181818] hover:bg-white/10 text-[#f5c518] border border-white/10 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-40"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>DOWNLOAD CSV</span>
@@ -1277,66 +1788,74 @@ export default function MatchResultsWorkspaceView({
             </div>
 
             {/* Provisional Standings Table */}
-            <div className="overflow-x-auto border border-[#27272A] rounded-none">
+            <div className="overflow-x-auto border border-white/10 rounded-none">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#18181B] text-[10px] font-headline font-extrabold text-[#A1A1AA] uppercase tracking-wider border-b border-[#27272A]">
+                  <tr className="bg-[#181818] text-[10px] font-headline font-extrabold text-[#a3a3a3] uppercase tracking-wider border-b border-white/10">
                     <th className="py-3 px-3 w-14 text-center">RANK</th>
                     <th className="py-3 px-3">TEAM</th>
-                    <th className="py-3 px-3 text-center">MATCHES</th>
+                    <th className="py-3 px-3 text-center">ROUND</th>
                     <th className="py-3 px-3 text-center">PLACEMENT POINTS</th>
                     <th className="py-3 px-3 text-center">KILL POINTS</th>
                     <th className="py-3 px-3 text-center">BONUS</th>
                     <th className="py-3 px-3 text-center font-bold text-white">TOTAL</th>
-                    <th className="py-3 px-3 text-center font-bold text-[#10b981]">EST. WINNINGS</th>
+                    <th className="py-3 px-3 text-center font-bold text-emerald-400">EST. WINNINGS</th>
                     <th className="py-3 px-3 text-right">TREND</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#27272A] text-xs font-body bg-[#111215]">
-                  {teams.map((team, idx) => (
-                    <tr key={`standings-row-${team.id}`} className="hover:bg-[#18181B] transition-colors">
-                      <td className="py-3 px-3 text-center font-headline font-bold text-white">
-                        #{idx + 1}
-                      </td>
-                      <td className="py-3 px-3 font-headline font-bold text-white">
-                        {team.name}
-                        <span className="text-[11px] font-body text-[#A1A1AA] block">
-                          Captain: {team.captain}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono text-white">
-                        1
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono text-white">
-                        {team.placementPoints}
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono text-[#FF8C00]">
-                        {team.kills}
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono text-[#FFB900]">
-                        {team.bonus}
-                      </td>
-                      <td className="py-3 px-3 text-center font-headline font-extrabold text-base text-[#FFB900]">
-                        {team.points}
-                      </td>
-                      <td className="py-3 px-3 text-center font-headline font-extrabold text-xs text-[#10b981] font-mono">
-                        {(() => {
-                          const winnings = calculateTeamWinnings(team, idx, selectedTournament)
-                          return winnings > 0 ? `₹${winnings.toLocaleString('en-IN')}` : '₹0'
-                        })()}
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${idx === 0
-                          ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                          : idx < 3
-                            ? 'bg-[#FFB900]/15 text-[#FFB900] border-[#FFB900]/40'
-                            : 'bg-slate-800 text-slate-300 border-slate-700'
-                          }`}>
-                          {idx === 0 ? 'CHAMPION' : idx < 3 ? 'PODIUM' : 'RANKED'}
-                        </span>
+                <tbody className="divide-y divide-white/10 text-xs font-body bg-[#141414]">
+                  {teams.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-8 px-4 text-center text-xs text-[#a3a3a3]">
+                        No verified squads in standings yet.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    teams.map((team, idx) => (
+                      <tr key={`standings-row-${team.id}`} className="hover:bg-[#181818] transition-colors">
+                        <td className="py-3 px-3 text-center font-headline font-bold text-white">
+                          #{idx + 1}
+                        </td>
+                        <td className="py-3 px-3 font-headline font-bold text-white">
+                          {team.name}
+                          <span className="text-[11px] font-body text-[#a3a3a3] block">
+                            Captain: {team.captain}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-white">
+                          {selectedMatch ? `M${selectedMatch.match_number}` : `M1`}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-white">
+                          {team.placementPoints}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-[#f29a38]">
+                          {team.kills}
+                        </td>
+                        <td className="py-3 px-3 text-center font-mono text-[#f5c518]">
+                          {team.bonus}
+                        </td>
+                        <td className="py-3 px-3 text-center font-headline font-extrabold text-base text-[#f5c518]">
+                          {team.points}
+                        </td>
+                        <td className="py-3 px-3 text-center font-headline font-extrabold text-xs text-emerald-400 font-mono">
+                          {(() => {
+                            const winnings = calculateTeamWinnings(team, idx, selectedTournament)
+                            return winnings > 0 ? `₹${winnings.toLocaleString('en-IN')}` : '₹0'
+                          })()}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${idx === 0
+                            ? 'bg-[#f5c518]/15 text-[#f5c518] border-[#f5c518]/40'
+                            : idx < 3
+                              ? 'bg-[#f5c518]/15 text-[#f5c518] border-[#f5c518]/40'
+                              : 'bg-[#181818] text-[#a3a3a3] border-white/15'
+                            }`}>
+                            {idx === 0 ? 'CHAMPION' : idx < 3 ? 'PODIUM' : 'RANKED'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1347,23 +1866,23 @@ export default function MatchResultsWorkspaceView({
       </div>
 
       {/* 5. FINALIZE RESULT & CORRECTION CONTROLS */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 shadow-xl space-y-5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-[#27272A] pb-4">
+      <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 shadow-xl space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4">
           <div>
             <h3 className="font-headline text-base sm:text-lg font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-[#10b981]" />
+              <ShieldCheck className="w-5 h-5 text-emerald-400" />
               <span>FINALIZE & PUBLISH RESULTS</span>
             </h3>
-            <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
-              Confirming finalization locks standings and authorizes downstream Finance prize disbursements.
+            <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
+              Confirming finalization locks standings and authorizes downstream Finance prize disbursements atomically.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-wrap">
             {isSelectedFinalized && (
               <button
                 onClick={() => setIsUnlockedForCorrection(!isUnlockedForCorrection)}
-                className="px-4 py-2.5 bg-[#18181B] hover:bg-[#27272A] text-[#FF8C00] border border-[#FF8C00]/40 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5"
+                className="px-4 py-2.5 min-h-[44px] bg-[#181818] hover:bg-white/10 text-[#f29a38] border border-[#f29a38]/40 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer flex items-center gap-1.5"
               >
                 {isUnlockedForCorrection ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
                 <span>{isUnlockedForCorrection ? 'Lock Scores' : 'Unlock for Correction'}</span>
@@ -1373,9 +1892,9 @@ export default function MatchResultsWorkspaceView({
             <button
               onClick={() => setShowFinalizeModal(true)}
               disabled={!allChecklistPassed || (isSelectedFinalized && !isUnlockedForCorrection)}
-              className="px-6 py-2.5 bg-[#10b981] hover:bg-[#10b981]/90 text-slate-950 font-headline font-extrabold text-xs uppercase rounded-none transition-all  cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
+              className="px-6 py-2.5 min-h-[44px] bg-emerald-500 hover:bg-emerald-400 text-[#090909] font-headline font-extrabold text-xs uppercase rounded-none transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-2"
             >
-              <CheckCircle2 className="w-4 h-4 text-slate-950" />
+              <CheckCircle2 className="w-4 h-4 text-[#090909]" />
               <span>FINALIZE & PUBLISH</span>
             </button>
           </div>
@@ -1383,42 +1902,76 @@ export default function MatchResultsWorkspaceView({
 
         {/* Finalization Status Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 bg-[#18181B] border border-[#27272A] rounded-none space-y-1">
-            <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase">Result Status</span>
+          <div className="p-3.5 bg-[#181818] border border-white/10 rounded-none space-y-1">
+            <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase">
+              Result Status ({totalVerifiedCount}/{teams.length} Verified)
+            </span>
             <p className="font-headline font-extrabold text-sm uppercase text-white">
               {isSelectedFinalized ? 'FINALIZED' : isAllVerified ? 'VERIFIED' : 'IN REVIEW'}
             </p>
           </div>
 
-          <div className="p-3.5 bg-[#18181B] border border-[#27272A] rounded-none space-y-1">
-            <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase">Standings Status</span>
-            <p className="font-headline font-extrabold text-sm uppercase text-[#10b981]">
+          <div className="p-3.5 bg-[#181818] border border-white/10 rounded-none space-y-1">
+            <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase">Standings Status</span>
+            <p className="font-headline font-extrabold text-sm uppercase text-emerald-400">
               {allChecklistPassed ? 'READY FOR FINALIZATION' : 'CALCULATION PENDING'}
             </p>
           </div>
 
-          <div className="p-3.5 bg-[#18181B] border border-[#27272A] rounded-none space-y-1">
-            <span className="text-[10px] font-headline font-bold text-[#A1A1AA] uppercase">Payout Handoff</span>
-            <p className="font-headline font-extrabold text-sm uppercase text-[#FFB900]">
+          <div className="p-3.5 bg-[#181818] border border-white/10 rounded-none space-y-1">
+            <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase">Payout Handoff</span>
+            <p className="font-headline font-extrabold text-sm uppercase text-[#f5c518]">
               {isSelectedFinalized ? 'READY FOR FINANCE' : 'PENDING FINALIZATION'}
             </p>
           </div>
         </div>
+
+        {/* Results Audit Trail */}
+        {auditEntries.length > 0 && (
+          <div className="pt-2 border-t border-white/10 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider">
+                RESULTS AUDIT TELEMETRY
+              </span>
+              <span className="text-[10px] font-mono text-[#a3a3a3]">{auditEntries.length} Events</span>
+            </div>
+            <div className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+              {auditEntries.slice(0, 8).map((ev) => (
+                <div
+                  key={ev.id}
+                  className="p-2 bg-[#181818] border border-white/10 rounded-none flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[10px] text-[#a3a3a3] shrink-0">{ev.time}</span>
+                    <span className={`truncate ${ev.type === 'warning' ? 'text-[#f29a38] font-bold' : 'text-white'}`}>
+                      {ev.event}
+                    </span>
+                  </div>
+                  {ev.matchLabel && (
+                    <span className="font-mono text-[9px] text-[#f5c518] border border-[#f5c518]/30 px-1.5 py-0.5 shrink-0">
+                      {ev.matchLabel}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 6. RESULT HISTORY TABLE */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-5 sm:p-6 shadow-xl space-y-4">
-        <div className="flex items-center justify-between border-b border-[#27272A] pb-3">
+      <div className="bg-[#141414] border border-white/10 rounded-none p-5 sm:p-6 shadow-xl space-y-4">
+        <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div>
             <h3 className="font-headline text-base font-extrabold text-white uppercase tracking-tight flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#FFB900]" />
+              <Clock className="w-4 h-4 text-[#f5c518]" />
               <span>RESULT HISTORY</span>
             </h3>
-            <p className="text-xs text-[#A1A1AA] font-body mt-0.5">
+            <p className="text-xs text-[#a3a3a3] font-body mt-0.5">
               Historical log of authoritative finalized tournament outcomes.
             </p>
           </div>
-          <span className="text-xs font-mono text-[#A1A1AA]">
+          <span className="text-xs font-mono text-[#a3a3a3]">
             {finalizedHistory.length} Finalized Records
           </span>
         </div>
@@ -1426,42 +1979,47 @@ export default function MatchResultsWorkspaceView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[#27272A] text-[10px] font-headline font-extrabold text-[#A1A1AA] uppercase tracking-wider">
-                <th className="py-3 px-3">MATCH</th>
+              <tr className="border-b border-white/10 text-[10px] font-headline font-extrabold text-[#a3a3a3] uppercase tracking-wider">
+                <th className="py-3 px-3">REF ID</th>
                 <th className="py-3 px-3">TOURNAMENT</th>
                 <th className="py-3 px-3">FINALIZED AT</th>
                 <th className="py-3 px-3">FINALIZED BY</th>
                 <th className="py-3 px-3">STATUS</th>
-                <th className="py-3 px-3 text-right">ACTION</th>
+                {!scopedTournamentMode && <th className="py-3 px-3 text-right">ACTION</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#27272A] text-xs font-body">
+            <tbody className="divide-y divide-white/10 text-xs font-body">
               {finalizedHistory.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-4 text-center text-xs text-[#A1A1AA] italic font-body">
+                  <td colSpan={scopedTournamentMode ? 5 : 6} className="py-4 text-center text-xs text-[#a3a3a3] italic font-body">
                     No finalized results yet. Finalize an active tournament match to record history.
                   </td>
                 </tr>
               ) : (
                 finalizedHistory.map((item) => (
-                  <tr key={`hist-${item.id}`} className="hover:bg-[#18181B] transition-colors">
-                    <td className="py-3 px-3 font-mono font-bold text-[#FFB900]">{item.matchId}</td>
+                  <tr key={`hist-${item.id}`} className="hover:bg-[#181818] transition-colors">
+                    <td className="py-3 px-3 font-mono font-bold text-[#f5c518]">{item.refCode}</td>
                     <td className="py-3 px-3 font-headline font-bold text-white">{item.tournament}</td>
-                    <td className="py-3 px-3 text-[#A1A1AA]">{item.finalizedAt}</td>
-                    <td className="py-3 px-3 text-[#A1A1AA] font-mono">{item.finalizedBy}</td>
+                    <td className="py-3 px-3 text-[#a3a3a3]">{item.finalizedAt}</td>
+                    <td className="py-3 px-3 text-[#a3a3a3] font-mono">{item.finalizedBy}</td>
                     <td className="py-3 px-3">
-                      <span className="px-2.5 py-0.5 rounded-none text-[10px] font-headline font-bold bg-[#10b981]/15 text-[#10b981] border border-[#10b981]/40 uppercase">
+                      <span className="px-2.5 py-0.5 rounded-none text-[10px] font-headline font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 uppercase">
                         {item.status}
                       </span>
                     </td>
-                    <td className="py-3 px-3 text-right">
-                      <button
-                        onClick={() => setSelectedTourneyId(item.id)}
-                        className="px-3 py-1 bg-[#18181B] hover:bg-[#27272A] text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
-                      >
-                        VIEW
-                      </button>
-                    </td>
+                    {!scopedTournamentMode && (
+                      <td className="py-3 px-3 text-right">
+                        <button
+                          onClick={() => {
+                            setSelectedTourneyId(item.id)
+                            setSelectedMatchId(null)
+                          }}
+                          className="px-3 py-1.5 min-h-[44px] sm:min-h-0 bg-[#181818] hover:bg-white/10 text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
+                        >
+                          VIEW
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -1471,32 +2029,32 @@ export default function MatchResultsWorkspaceView({
       </div>
 
       {/* 7. FINANCE HANDOFF */}
-      <div className="p-5 sm:p-6 bg-[#111215] border border-[#10b981]/30 rounded-none shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-5 sm:p-6 bg-[#141414] border border-emerald-500/30 rounded-none shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <CreditCard className="w-4 h-4 text-[#10b981]" />
+            <CreditCard className="w-4 h-4 text-emerald-400" />
             <h3 className="font-headline text-sm sm:text-base font-extrabold text-white uppercase tracking-wider">
               FINANCE HANDOFF
             </h3>
             <span className={`px-2 py-0.5 rounded-none text-[10px] font-headline font-bold uppercase border ${isSelectedFinalized
-              ? 'bg-[#10b981]/15 text-[#10b981] border-[#10b981]/40'
-              : 'bg-slate-800 text-slate-400 border-slate-700'
+              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/40'
+              : 'bg-[#181818] text-[#a3a3a3] border-white/15'
               }`}>
               {isSelectedFinalized ? 'READY FOR FINANCE' : 'PENDING FINALIZATION'}
             </span>
           </div>
-          <p className="text-xs text-[#A1A1AA] font-body">
+          <p className="text-xs text-[#a3a3a3] font-body">
             Finalized results are ready for downstream prize and payout processing in the Finance section.
           </p>
         </div>
 
-        {setActiveTab && (
+        {setActiveTab && !scopedTournamentMode && !hideFinanceHandoff && (
           <button
             onClick={() => setActiveTab('finance')}
-            className="w-full sm:w-auto px-6 py-2.5 bg-[#10b981] hover:bg-[#10b981]/90 text-slate-950 rounded-none text-xs font-headline font-extrabold uppercase transition-all  flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
           >
-            <span>OPEN FINANCE &rarr;</span>
-            <ArrowRight className="w-4 h-4 text-slate-950" />
+            <span>OPEN FINANCE</span>
+            <ArrowRight className="w-4 h-4 text-[#090909]" />
           </button>
         )}
       </div>
@@ -1504,34 +2062,34 @@ export default function MatchResultsWorkspaceView({
       {/* MODAL 1: FINALIZE RESULT CONFIRMATION */}
       {showFinalizeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#111215] border border-[#27272A] rounded-none p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <div className="flex items-center gap-3 text-[#10b981]">
-              <div className="w-10 h-10 rounded-none bg-[#10b981]/10 border border-[#10b981]/30 flex items-center justify-center">
-                <CheckCircle2 className="w-5 h-5 text-[#10b981]" />
+          <div className="bg-[#141414] border border-white/10 rounded-none p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center gap-3 text-emerald-400">
+              <div className="w-10 h-10 rounded-none bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+                <CheckCircle2 className="w-5 h-5 text-emerald-400" />
               </div>
               <div>
                 <h3 className="font-headline font-extrabold text-base uppercase text-white">
                   FINALIZE RESULT?
                 </h3>
-                <p className="text-xs text-[#A1A1AA] font-body">Authoritative tournament result publishing.</p>
+                <p className="text-xs text-[#a3a3a3] font-body">Authoritative tournament result publishing.</p>
               </div>
             </div>
 
-            <p className="text-xs text-[#A1A1AA] font-body leading-relaxed">
-              Once finalized, this result becomes the authoritative tournament result for <span className="font-bold text-white">{selectedTournament?.title}</span>. Standings will be locked and <span className="text-[#10b981] font-bold">₹{calculateTeamWinnings(teams[0], 0, selectedTournament).toLocaleString('en-IN')}</span> will be queued for Champion <strong className="text-white font-headline">"{teams[0]?.name}"</strong>. Further adjustments require an authorized correction workflow.
+            <p className="text-xs text-[#a3a3a3] font-body leading-relaxed">
+              Once finalized, this result becomes the authoritative tournament result for <span className="font-bold text-white">{selectedTournament?.title}</span>. Standings will be locked and <span className="text-emerald-400 font-bold">₹{calculateTeamWinnings(teams[0], 0, selectedTournament).toLocaleString('en-IN')}</span> will be queued for Champion <strong className="text-white font-headline">&ldquo;{teams[0]?.name}&rdquo;</strong>. Further adjustments require an authorized correction workflow.
             </p>
 
             <div className="flex items-center gap-3 pt-2">
               <button
                 onClick={() => setShowFinalizeModal(false)}
-                className="flex-1 py-2.5 bg-[#18181B] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-2.5 bg-[#181818] hover:bg-white/10 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleFinalizeResults}
                 disabled={isFinalizing}
-                className="flex-1 py-2.5 bg-[#10b981] hover:bg-[#10b981]/90 text-slate-950 rounded-none text-xs font-headline font-extrabold uppercase transition-colors cursor-pointer shadow-lg /30"
+                className="flex-1 min-h-[44px] py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase transition-colors cursor-pointer"
               >
                 {isFinalizing ? 'Finalizing...' : 'Confirm Finalization'}
               </button>
@@ -1543,21 +2101,21 @@ export default function MatchResultsWorkspaceView({
       {/* MODAL 2: FLAG RESULT REASON */}
       {flagTargetTeam && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#111215] border border-[#27272A] rounded-none p-6 max-w-md w-full space-y-4 shadow-2xl">
-            <div className="flex items-center gap-3 text-[#FF8C00]">
-              <div className="w-10 h-10 rounded-none bg-[#FF8C00]/10 border border-[#FF8C00]/30 flex items-center justify-center">
-                <Flag className="w-5 h-5 text-[#FF8C00]" />
+          <div className="bg-[#141414] border border-white/10 rounded-none p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <div className="flex items-center gap-3 text-[#f29a38]">
+              <div className="w-10 h-10 rounded-none bg-[#f29a38]/10 border border-[#f29a38]/30 flex items-center justify-center">
+                <Flag className="w-5 h-5 text-[#f29a38]" />
               </div>
               <div>
                 <h3 className="font-headline font-extrabold text-base uppercase text-white">
                   FLAG TEAM RESULT
                 </h3>
-                <p className="text-xs text-[#A1A1AA] font-body">{flagTargetTeam.name}</p>
+                <p className="text-xs text-[#a3a3a3] font-body">{flagTargetTeam.name}</p>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[11px] font-headline font-bold text-[#A1A1AA] uppercase tracking-wider block">
+              <label className="text-[11px] font-headline font-bold text-[#a3a3a3] uppercase tracking-wider block">
                 Flagging Reason / Dispute Description:
               </label>
               <textarea
@@ -1565,20 +2123,20 @@ export default function MatchResultsWorkspaceView({
                 onChange={(e) => setFlagReason(e.target.value)}
                 placeholder="e.g. Screenshot discrepancy, unauthorized player character UID, or disputed kill count..."
                 rows={3}
-                className="w-full px-3 py-2 bg-[#18181B] border border-[#27272A] rounded-none text-xs text-white placeholder-[#A1A1AA] focus:outline-none focus:border-[#FF8C00] resize-none"
+                className="w-full px-3 py-2 bg-[#181818] border border-white/10 rounded-none text-xs text-white placeholder-[#a3a3a3] focus:outline-none focus:border-[#f29a38] resize-none"
               />
             </div>
 
             <div className="flex items-center gap-3 pt-2">
               <button
                 onClick={() => setFlagTargetTeam(null)}
-                className="flex-1 py-2.5 bg-[#18181B] hover:bg-[#27272A] text-[#A1A1AA] hover:text-white border border-[#27272A] rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-2.5 bg-[#181818] hover:bg-white/10 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmFlag}
-                className="flex-1 py-2.5 bg-[#FF8C00] hover:bg-[#FF8C00]/90 text-slate-950 rounded-none text-xs font-headline font-extrabold uppercase transition-colors cursor-pointer"
+                className="flex-1 min-h-[44px] py-2.5 bg-[#f29a38] hover:bg-[#f29a38]/90 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase transition-colors cursor-pointer"
               >
                 Confirm Flag
               </button>
@@ -1587,7 +2145,130 @@ export default function MatchResultsWorkspaceView({
         </div>
       )}
 
+      {/* MODAL 3: SCORECARD EVIDENCE INSPECTOR */}
+      {viewEvidenceTeam && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fadeIn"
+          onClick={() => setViewEvidenceTeam(null)}
+        >
+          <div
+            className="bg-[#141414] border border-white/10 rounded-none p-6 max-w-lg w-full space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div>
+                <span className="font-mono text-[10px] font-bold text-[#f5c518] uppercase block">
+                  SCORECARD EVIDENCE INSPECTOR &bull; SLOT #{viewEvidenceTeam.lobbySlot}
+                </span>
+                <h3 className="font-headline font-extrabold text-base uppercase text-white">
+                  {viewEvidenceTeam.name}
+                </h3>
+                <p className="text-xs text-[#a3a3a3] font-body">
+                  Captain: {viewEvidenceTeam.captain} &bull; UID: {viewEvidenceTeam.freeFireUid}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewEvidenceTeam(null)}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-[#181818] border border-white/10 text-[#a3a3a3] hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
+            {viewEvidenceTeam.scorecard && (
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                <div className="p-2.5 bg-[#181818] border border-white/10 rounded-none">
+                  <span className="text-[10px] text-[#a3a3a3] uppercase block font-headline font-bold">
+                    REPORTED KILLS
+                  </span>
+                  <span className="font-mono font-extrabold text-sm text-[#f29a38]">
+                    {viewEvidenceTeam.scorecard.reported_kills ?? 0}
+                  </span>
+                </div>
+                <div className="p-2.5 bg-[#181818] border border-white/10 rounded-none">
+                  <span className="text-[10px] text-[#a3a3a3] uppercase block font-headline font-bold">
+                    REPORTED RANK
+                  </span>
+                  <span className="font-mono font-extrabold text-sm text-[#f5c518]">
+                    #{viewEvidenceTeam.scorecard.reported_placement || '?'}
+                  </span>
+                </div>
+                <div className="p-2.5 bg-[#181818] border border-white/10 rounded-none">
+                  <span className="text-[10px] text-[#a3a3a3] uppercase block font-headline font-bold">
+                    SUBMISSION
+                  </span>
+                  <span className="font-mono font-extrabold text-xs text-white uppercase">
+                    {viewEvidenceTeam.scorecard.verification_status || 'PENDING'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="bg-[#181818] border border-white/10 rounded-none p-3 min-h-[180px] flex flex-col items-center justify-center">
+              {isLoadingEvidence ? (
+                <div className="flex flex-col items-center gap-2 text-xs text-[#a3a3a3]">
+                  <Loader2 className="w-6 h-6 text-[#f5c518] animate-spin" />
+                  <span>Signing scorecard evidence URL...</span>
+                </div>
+              ) : evidencePreviewUrl ? (
+                <div className="w-full space-y-2">
+                  <img
+                    src={evidencePreviewUrl}
+                    alt={`${viewEvidenceTeam.name} match scorecard proof`}
+                    className="w-full max-h-72 object-contain border border-white/10 bg-[#090909]"
+                  />
+                  <a
+                    href={evidencePreviewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#f5c518] hover:underline"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Open Full-Resolution Proof</span>
+                  </a>
+                </div>
+              ) : (
+                <p className="text-xs text-[#a3a3a3] text-center">
+                  No screenshot image attached to this scorecard submission.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
+              {viewEvidenceTeam.scorecard && !(isSelectedFinalized && !isUnlockedForCorrection) && (
+                <button
+                  type="button"
+                  onClick={() => handleApplyReportedScorecard(viewEvidenceTeam)}
+                  className="flex-1 min-h-[44px] py-2.5 px-4 bg-[#f5c518] hover:bg-[#f5c518]/90 text-[#090909] rounded-none text-xs font-headline font-extrabold uppercase cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Apply Reported Stats</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  const target = viewEvidenceTeam
+                  setViewEvidenceTeam(null)
+                  handleOpenFlagModal(target)
+                }}
+                disabled={isSelectedFinalized && !isUnlockedForCorrection}
+                className="min-h-[44px] py-2.5 px-4 bg-[#181818] hover:bg-red-950/40 text-red-400 border border-red-800/60 rounded-none text-xs font-headline font-bold uppercase cursor-pointer disabled:opacity-40"
+              >
+                Flag Discrepancy
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewEvidenceTeam(null)}
+                className="min-h-[44px] py-2.5 px-4 bg-[#181818] hover:bg-white/10 text-[#a3a3a3] hover:text-white border border-white/10 rounded-none text-xs font-headline font-bold uppercase cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   )

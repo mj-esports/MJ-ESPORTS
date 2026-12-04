@@ -384,3 +384,213 @@ export function subscribeToTournamentIncidents(tournamentId, onUpdate) {
     supabase.removeChannel(channel)
   }
 }
+
+/**
+ * Fetches persisted operational audit logs from public.match_operations_audit_log
+ * alongside active tournament incidents for Match Control telemetry.
+ *
+ * @param {string} tournamentId
+ * @returns {Promise<{ auditLogs: Array, incidents: Array, persisted: boolean }>}
+ */
+export async function fetchMatchOperationsFeed(tournamentId) {
+  if (!isSupabaseConfigured || !tournamentId) {
+    return { auditLogs: [], incidents: [], persisted: false }
+  }
+
+  try {
+    const [auditRes, incidents] = await Promise.all([
+      supabase
+        .from('match_operations_audit_log')
+        .select('id, tournament_id, match_id, action, actor_id, details, created_at')
+        .eq('tournament_id', String(tournamentId))
+        .order('created_at', { ascending: false })
+        .limit(30),
+      getTournamentIncidents(tournamentId),
+    ])
+
+    if (auditRes.error) {
+      console.warn('[fetchMatchOperationsFeed audit notice]:', auditRes.error.message)
+      return { auditLogs: [], incidents, persisted: false }
+    }
+
+    return {
+      auditLogs: auditRes.data || [],
+      incidents,
+      persisted: true,
+    }
+  } catch (err) {
+    console.warn('[fetchMatchOperationsFeed exception]:', err)
+    return { auditLogs: [], incidents: [], persisted: false }
+  }
+}
+
+/**
+ * Persists a single operational event in public.match_operations_audit_log.
+ */
+export async function recordMatchAuditEvent({
+  tournamentId,
+  matchId = null,
+  action,
+  actorId = null,
+  details = {},
+}) {
+  if (!isSupabaseConfigured || !tournamentId || !action) {
+    return { success: false, persisted: false }
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('match_operations_audit_log')
+      .insert([
+        {
+          tournament_id: String(tournamentId),
+          match_id: matchId || null,
+          action: String(action),
+          actor_id: actorId || null,
+          details: details || {},
+        },
+      ])
+      .select('id, created_at')
+      .single()
+
+    if (error) {
+      console.warn('[recordMatchAuditEvent notice]:', error.message)
+      return { success: false, persisted: false, error: error.message }
+    }
+
+    return { success: true, persisted: true, entry: data }
+  } catch (err) {
+    console.warn('[recordMatchAuditEvent exception]:', err)
+    return { success: false, persisted: false, error: err.message }
+  }
+}
+
+/**
+ * Fetches authoritative active registered squads/players for a tournament
+ * from public.tournament_registrations (excluding Rejected/Cancelled rows).
+ */
+export async function fetchTournamentActiveRegistrations(tournamentId) {
+  if (!isSupabaseConfigured || !tournamentId) return []
+
+  try {
+    const { data, error } = await supabase
+      .from('tournament_registrations')
+      .select('id, tournament_id, user_id, team_name, captain_name, free_fire_uid, whatsapp_number, status, payment_status, registered_at')
+      .eq('tournament_id', String(tournamentId))
+      .order('registered_at', { ascending: true })
+
+    if (error) {
+      console.warn('[fetchTournamentActiveRegistrations notice]:', error.message)
+      return []
+    }
+
+    return (data || []).filter((r) => {
+      const s = String(r.status || '').toLowerCase()
+      return s !== 'rejected' && s !== 'cancelled'
+    })
+  } catch (err) {
+    console.warn('[fetchTournamentActiveRegistrations exception]:', err)
+    return []
+  }
+}
+
+/**
+ * Dispatches an emergency match broadcast to registered captains/participants
+ * in public.notifications and writes a permanent audit log entry.
+ */
+export async function dispatchEmergencyMatchBroadcast({
+  tournamentId,
+  matchId = null,
+  matchLabel = null,
+  tournamentTitle,
+  message,
+  adminUserId = null,
+  adminName = 'Admin',
+}) {
+  const cleanMsg = String(message || '').trim()
+  if (!cleanMsg || !tournamentId) {
+    return { success: false, deliveredCount: 0, targetCount: 0, auditPersisted: false, error: 'Message and tournament are required.' }
+  }
+
+  if (!isSupabaseConfigured) {
+    return {
+      success: false,
+      deliveredCount: 0,
+      targetCount: 0,
+      auditPersisted: false,
+      error: 'Supabase is not configured; cannot persist broadcast.',
+    }
+  }
+
+  const [regs, checkins] = await Promise.all([
+    fetchTournamentActiveRegistrations(tournamentId),
+    getTournamentCheckins(tournamentId),
+  ])
+
+  const recipientUserIds = Array.from(
+    new Set(
+      [...regs.map((r) => r.user_id), ...checkins.map((c) => c.user_id)]
+        .filter((uid) => typeof uid === 'string' && uid.trim().length > 0)
+    )
+  )
+
+  let deliveredCount = 0
+  let notificationError = null
+
+  if (recipientUserIds.length > 0) {
+    const title = `URGENT: ${tournamentTitle || 'Match Alert'}${matchLabel ? ` (${matchLabel})` : ''}`
+    const rows = recipientUserIds.map((uid) => ({
+      user_id: uid,
+      title,
+      message: cleanMsg,
+      type: 'warning',
+      is_read: false,
+      link: `/tournaments/${tournamentId}`,
+    }))
+
+    const { data: insertedRows, error: notifErr } = await supabase
+      .from('notifications')
+      .insert(rows)
+      .select('id')
+
+    if (notifErr) {
+      notificationError = notifErr.message
+      console.warn('[dispatchEmergencyMatchBroadcast notification notice]:', notifErr.message)
+    } else {
+      deliveredCount = Array.isArray(insertedRows) ? insertedRows.length : rows.length
+    }
+  }
+
+  const auditRes = await recordMatchAuditEvent({
+    tournamentId,
+    matchId,
+    action: 'EMERGENCY_BROADCAST',
+    actorId: adminUserId,
+    details: {
+      message: cleanMsg,
+      match_label: matchLabel || null,
+      target_user_count: recipientUserIds.length,
+      delivered_count: deliveredCount,
+      notification_error: notificationError,
+      broadcast_by: adminName,
+    },
+  })
+
+  if (notificationError && !auditRes.persisted) {
+    return {
+      success: false,
+      deliveredCount: 0,
+      targetCount: recipientUserIds.length,
+      auditPersisted: false,
+      error: notificationError || auditRes.error || 'Broadcast delivery and audit persistence failed.',
+    }
+  }
+
+  return {
+    success: true,
+    deliveredCount,
+    targetCount: recipientUserIds.length,
+    auditPersisted: auditRes.persisted,
+    notificationError,
+  }
+}

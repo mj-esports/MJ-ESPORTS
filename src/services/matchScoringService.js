@@ -221,3 +221,27 @@ export function subscribeToSlotResultsUpdates(tournamentId, onUpdate) {
     supabase.removeChannel(channel)
   }
 }
+
+/**
+ * Resolves an authoritative viewable image URL for a match_scorecards row,
+ * signing private storage_path objects inside 'match-scorecards' if needed.
+ */
+export async function resolveScorecardEvidenceUrl(scorecard) {
+  if (!scorecard) return null
+  if (scorecard.screenshot_url && /^https?:\/\//i.test(scorecard.screenshot_url)) {
+    return scorecard.screenshot_url
+  }
+  if (isSupabaseConfigured && scorecard.storage_path) {
+    try {
+      const { data, error } = await supabase.storage
+        .from('match-scorecards')
+        .createSignedUrl(scorecard.storage_path, 300)
+      if (!error && data?.signedUrl) {
+        return data.signedUrl
+      }
+    } catch (err) {
+      console.warn('[resolveScorecardEvidenceUrl notice]:', err)
+    }
+  }
+  return scorecard.screenshot_url || null
+}

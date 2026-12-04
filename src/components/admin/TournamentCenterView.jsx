@@ -2,49 +2,15 @@ import { useState, useRef, useEffect } from 'react'
 import {
   Trophy,
   Plus,
-  Edit3,
-  Copy,
-  Trash2,
-  Lock,
-  Unlock,
-  Eye,
-  Search,
-  Filter,
-  Calendar,
-  Clock,
-  CheckCircle2,
-  Flame,
-  Gamepad2,
-  X,
-  FileText,
-  Users,
-  Image,
-  Sparkles,
-  MapPin,
-  Zap,
-  Shield,
-  Target,
-  Crosshair,
-  ChevronRight,
   Swords,
   Award,
   History,
   ClipboardList
 } from 'lucide-react'
-import { SUPPORTED_GAMES } from '../../data/mockData'
-import { getTournamentImage } from '../../utils/tournamentImageUtils'
 import { calculateFormattedPrize, formatTournamentPrize } from '../../utils/tournamentPrizeUtils'
 import { getDefaultGameCapacity } from '../../utils/tournamentUtils'
-import {
-  TOURNAMENT_LIFECYCLE_STAGES,
-  getNextLifecycleStage,
-  normalizeLifecycleStatus
-} from '../../constants/tournamentLifecycle'
-import FormInput from '../common/FormInput'
-import FormSelect from '../common/FormSelect'
-import FormModeSelector from '../common/FormModeSelector'
+import { getNextLifecycleStage } from '../../constants/tournamentLifecycle'
 import AuthAlert from '../common/AuthAlert'
-import LoadingButton from '../common/LoadingButton'
 import { OFFICIAL_MJ_RULES } from '../common/OfficialRulebook'
 import CreateTournamentWizardModal from './tournaments/wizard/CreateTournamentWizardModal'
 import { useTournaments } from '../../contexts/TournamentContext'
@@ -54,6 +20,7 @@ import AllTournamentsView from './tournaments/AllTournamentsView'
 import TournamentOperationsWorkspace from './tournaments/TournamentOperationsWorkspace'
 import RegistrationQueueView from './RegistrationQueueView'
 import MatchControlView from './MatchControlView'
+import MatchResultsWorkspaceView from './results/MatchResultsWorkspaceView'
 
 export default function TournamentCenterView({
   tournaments = [],
@@ -62,10 +29,11 @@ export default function TournamentCenterView({
   deleteTournament,
   updateTournamentStatus,
 }) {
-  const { advanceTournamentLifecycle } = useTournaments()
+  const { advanceTournamentLifecycle, updateTournamentScores } = useTournaments()
   const { showSuccess, showError } = useToast()
   const [activeOpsTab, setActiveOpsTab] = useState('ALL_TOURNAMENTS') // 'ALL_TOURNAMENTS' | 'REGISTRATION_QUEUE' | 'MATCH_OPERATIONS' | 'RESULTS' | 'HISTORY'
   const [selectedTournamentId, setSelectedTournamentId] = useState(null)
+  const [opsHandoffTourneyId, setOpsHandoffTourneyId] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [currentStep, setCurrentStep] = useState(0)
@@ -113,6 +81,17 @@ export default function TournamentCenterView({
       } else if (elemRight > containerRight) {
         container.scrollTo({ left: elemRight - container.clientWidth + 10, behavior: 'smooth' })
       }
+    }
+  }
+
+  const handleOpsTabHandoff = (targetTab, targetTourneyId) => {
+    if (targetTourneyId) {
+      setOpsHandoffTourneyId(targetTourneyId)
+    }
+    if (targetTab === 'results') {
+      setActiveOpsTab('RESULTS')
+    } else if (targetTab === 'matches' || targetTab === 'match_control') {
+      setActiveOpsTab('MATCH_OPERATIONS')
     }
   }
 
@@ -443,31 +422,31 @@ export default function TournamentCenterView({
       {alert && <AuthAlert type={alert.type} message={alert.message} />}
 
       {/* 1. TOURNAMENTS CONSOLE PAGE HEADER (COMPACT HERO) */}
-      <div className="bg-[#111215] border border-[#27272A] rounded-none p-3 sm:p-4 md:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 w-full box-border">
+      <div className="bg-[#141414] border border-white/10 rounded-none p-3 sm:p-4 md:p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 w-full box-border">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-[11px] font-headline font-bold text-[#FFB900] uppercase tracking-wider mb-0.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-headline font-bold text-[#f5c518] uppercase tracking-wider mb-0.5">
             <Trophy className="w-3.5 h-3.5 shrink-0" />
             <span>Tournaments Console</span>
           </div>
           <h1 className="font-headline text-lg sm:text-2xl lg:text-3xl font-extrabold text-white uppercase tracking-tight leading-tight">
             Arena Operations
           </h1>
-          <p className="text-[11px] sm:text-xs text-[#A1A1AA] font-body mt-0.5 max-w-2xl leading-snug">
+          <p className="text-[11px] sm:text-xs text-[#a3a3a3] font-body mt-0.5 max-w-2xl leading-snug">
             Operational controls & real-time arena management
           </p>
         </div>
 
         <button
           onClick={handleOpenCreateModal}
-          className="px-3.5 py-2 bg-[#FFB900] hover:bg-[#FFC933] text-[#000000] font-headline font-bold rounded-none text-xs uppercase tracking-wider transition-all duration-200 border border-[#FFB900]  flex items-center justify-center gap-1.5 shrink-0 cursor-pointer min-h-[34px] sm:min-h-[38px] self-start sm:self-auto"
+          className="px-3.5 py-2 bg-[#f5c518] hover:bg-[#f5c518]/90 text-[#090909] font-headline font-bold rounded-none text-xs uppercase tracking-wider transition-all duration-200 border border-[#f5c518] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer min-h-[44px] self-start sm:self-auto"
         >
-          <Plus className="w-3.5 h-3.5 text-[#000000] stroke-[3]" />
+          <Plus className="w-3.5 h-3.5 text-[#090909] stroke-[3]" />
           <span>Create Tournament</span>
         </button>
       </div>
 
-      {/* 2. UNIFIED PRIMARY HORIZONTAL NAVIGATION BAR (COMPACT CONTROL BAR 48-56PX) */}
-      <div className="w-full max-w-full min-w-0 box-border bg-[#111215] border border-[#27272A] rounded-none shadow-md overflow-hidden">
+      {/* 2. UNIFIED PRIMARY HORIZONTAL NAVIGATION BAR */}
+      <div className="w-full max-w-full min-w-0 box-border bg-[#141414] border border-white/10 rounded-none shadow-md overflow-hidden">
         <div
           ref={tabContainerRef}
           className="w-full max-w-full min-w-0 box-border overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden overscroll-x-contain touch-pan-x p-1 sm:p-1.5"
@@ -495,9 +474,9 @@ export default function TournamentCenterView({
                   ref={(el) => (tabRefs.current[tab.id] = el)}
                   onClick={() => handleTabClick(tab.id)}
                   style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
-                  className={`px-2.5 sm:px-3.5 py-1.5 rounded-none text-[11px] sm:text-xs font-headline font-bold uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer min-h-[30px] sm:min-h-[34px] select-none ${active
-                    ? 'bg-[#FFB900] text-[#000000] font-extrabold '
-                    : 'bg-[#18181B] sm:bg-transparent text-[#A1A1AA] hover:text-white hover:bg-[#18181B] border border-[#27272A] sm:border-transparent'
+                  className={`px-2.5 sm:px-3.5 py-2 rounded-none text-[11px] sm:text-xs font-headline font-bold uppercase tracking-wider transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer min-h-[44px] sm:min-h-[38px] select-none ${active
+                    ? 'bg-[#f5c518] text-[#090909] font-extrabold'
+                    : 'bg-[#181818] sm:bg-transparent text-[#a3a3a3] hover:text-white hover:bg-[#181818] border border-white/10 sm:border-transparent'
                     }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -542,35 +521,36 @@ export default function TournamentCenterView({
           {activeOpsTab === 'MATCH_OPERATIONS' && (
             <MatchControlView
               tournaments={tournaments}
-              updateTournamentScores={() => { }}
+              setActiveTab={handleOpsTabHandoff}
+              initialTournamentId={opsHandoffTourneyId}
             />
           )}
 
           {activeOpsTab === 'RESULTS' && (
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-8 text-center space-y-3 font-body">
-              <Award className="w-10 h-10 text-[#FFB900] mx-auto opacity-70" />
-              <h3 className="text-sm font-headline font-extrabold text-white uppercase tracking-wider">
-                Result Verification Pipeline
-              </h3>
-              <p className="text-xs text-[#A1A1AA] max-w-md mx-auto">
-                Official match scorecard submission and automated extraction workflow will be integrated in Phase 3.
-              </p>
-            </div>
+            <MatchResultsWorkspaceView
+              tournaments={tournaments}
+              updateTournamentScores={updateTournamentScores}
+              updateTournamentStatus={updateTournamentStatus}
+              editTournament={editTournament}
+              setActiveTab={handleOpsTabHandoff}
+              initialTournamentId={opsHandoffTourneyId}
+              hideFinanceHandoff={true}
+            />
           )}
 
           {activeOpsTab === 'HISTORY' && (
-            <div className="bg-[#111215] border border-[#27272A] rounded-none p-6 space-y-4">
-              <h3 className="text-sm font-headline font-extrabold text-white uppercase tracking-wider border-b border-[#27272A] pb-3">
+            <div className="bg-[#141414] border border-white/10 rounded-none p-6 space-y-4">
+              <h3 className="text-sm font-headline font-extrabold text-white uppercase tracking-wider border-b border-white/10 pb-3">
                 Completed Tournament Archive
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {tournaments.filter(t => t.status === 'Completed' || t.status === 'Prize Distributed').length === 0 ? (
-                  <p className="text-xs text-[#A1A1AA] font-body py-4">No completed tournaments found in historical logs.</p>
+                  <p className="text-xs text-[#a3a3a3] font-body py-4">No completed tournaments found in historical logs.</p>
                 ) : (
                   tournaments.filter(t => t.status === 'Completed' || t.status === 'Prize Distributed').map((t) => (
-                    <div key={t.id} className="p-3.5 bg-[#18181B] border border-[#27272A] rounded-none text-xs font-body space-y-1">
+                    <div key={t.id} className="p-3.5 bg-[#181818] border border-white/10 rounded-none text-xs font-body space-y-1">
                       <span className="font-headline font-bold text-white block">{t.title}</span>
-                      <span className="text-[#A1A1AA]">{t.game} &bull; Prize: {formatTournamentPrize(t)}</span>
+                      <span className="text-[#a3a3a3]">{t.game} &bull; Prize: {formatTournamentPrize(t)}</span>
                     </div>
                   ))
                 )}
