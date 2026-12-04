@@ -3098,7 +3098,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                             className="min-h-[44px] px-3 text-[11px] font-mono uppercase font-bold text-[#f5c518] hover:text-[#090909] hover:bg-[#f5c518] bg-[#181818] border border-white/15 hover:border-[#f5c518] rounded-none transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                           >
                             <Sparkles className="w-3.5 h-3.5" />
-                            <span>{isTeamLoading ? 'Loading Squad...' : 'Use My Team'}</span>
+                            <span>{isTeamLoading ? 'Loading Squad...' : 'Load Saved Squad'}</span>
                           </button>
                         </div>
                       )}
@@ -3691,7 +3691,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 }}
                 className="min-h-[44px] px-4 py-2 bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-headline font-black text-xs rounded-none cursor-pointer uppercase"
               >
-                Use My Team
+                Load Saved Squad
               </button>
             </div>
           </div>

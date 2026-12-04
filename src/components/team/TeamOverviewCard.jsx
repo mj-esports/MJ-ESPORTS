@@ -32,17 +32,16 @@ export default function TeamOverviewCard({
   return (
     <section
       aria-label="Squad Overview"
-      className="relative rounded-none bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] p-4 sm:p-6 shadow-[0_8px_32px_rgba(0,0,0,0.65)] overflow-hidden"
+      className="relative rounded-none bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] p-4 sm:p-6 shadow-[0_8px_32px_rgba(0,0,0,0.65)] overflow-hidden"
     >
       {/* Background Tactical Gold Grid Accent */}
       <div
         className="absolute inset-0 pointer-events-none opacity-15"
         style={{
-          backgroundImage: 'radial-gradient(#FFB900 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(#f5c518 1px, transparent 1px)',
           backgroundSize: '24px 24px',
         }}
       />
-      <div className="absolute top-0 right-0 w-72 h-36 bg-[#FFB900]/5 rounded-none blur-3xl pointer-events-none" />
 
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
         {/* Left: Squad Identity & Badges */}
@@ -53,7 +52,7 @@ export default function TeamOverviewCard({
               <img
                 src={logoUrl}
                 alt={`${team.name} emblem`}
-                className="w-16 h-16 sm:w-20 sm:h-20 rounded-none object-cover border-2 border-[#FFB900]/50 bg-[#18181B]"
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-none object-cover border-2 border-[#f5c518]/50 bg-[#181818]"
                 onError={(e) => {
                   e.target.style.display = 'none'
                   e.target.nextSibling.style.display = 'flex'
@@ -62,13 +61,13 @@ export default function TeamOverviewCard({
             ) : null}
             <div
               style={{ display: logoUrl ? 'none' : 'flex' }}
-              className="w-16 h-16 sm:w-20 sm:h-20 rounded-none bg-gradient-to-br from-[#FFB900]/20 via-[#111215] to-[#18181B] border-2 border-[#FFB900]/50 items-center justify-center text-[#FFB900] font-['Barlow_Condensed',sans-serif] font-black text-xl sm:text-2xl tracking-wider uppercase"
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-none bg-gradient-to-br from-[#f5c518]/20 via-[#141414] to-[#181818] border-2 border-[#f5c518]/50 items-center justify-center text-[#f5c518] font-['Barlow_Condensed',sans-serif] font-black text-xl sm:text-2xl tracking-wider uppercase"
             >
               {tag.slice(0, 3)}
             </div>
             {/* Online/Verified Node */}
             <div
-              className="absolute -bottom-1 -right-1 w-5 h-5 rounded-none bg-[#111215] border-2 border-[#FFB900] flex items-center justify-center text-[#FFB900]"
+              className="absolute -bottom-1 -right-1 w-5 h-5 rounded-none bg-[#141414] border-2 border-[#f5c518] flex items-center justify-center text-[#f5c518]"
               title="Free Fire India Competitive Squad"
             >
               <Shield className="w-2.5 h-2.5" />
@@ -81,7 +80,7 @@ export default function TeamOverviewCard({
               <h1 className="text-2xl sm:text-3xl font-['Barlow_Condensed',sans-serif] font-black text-white tracking-[0.04em] uppercase break-words leading-none">
                 {team.name}
               </h1>
-              <span className="px-2 py-0.5 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900] font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
+              <span className="px-2 py-0.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518] font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
                 [{tag}]
               </span>
               {isVerifiedSquad && (
@@ -93,7 +92,7 @@ export default function TeamOverviewCard({
             </div>
 
             {team.description ? (
-              <p className="text-xs sm:text-sm text-[#A1A1AA] line-clamp-2 max-w-xl font-body leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#A3A3A3] line-clamp-2 max-w-xl font-body leading-relaxed">
                 {team.description}
               </p>
             ) : (
@@ -103,15 +102,15 @@ export default function TeamOverviewCard({
             {/* Badges Row */}
             <div className="flex items-center gap-2.5 sm:gap-4 flex-wrap pt-1 text-xs">
               {/* Captain */}
-              <div className="flex items-center gap-1.5 text-[#e5e2e3]">
-                <Crown className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+              <div className="flex items-center gap-1.5 text-[#D4D4D8]">
+                <Crown className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
                 <span className="text-[#71717A]">Captain:</span>
                 <span className="font-headline font-bold text-white">{team.captain_name || 'Captain'}</span>
               </div>
 
               {/* Roster Capacity */}
-              <div className="flex items-center gap-1.5 text-[#e5e2e3]">
-                <Users className="w-3.5 h-3.5 text-[#FFB900] shrink-0" />
+              <div className="flex items-center gap-1.5 text-[#D4D4D8]">
+                <Users className="w-3.5 h-3.5 text-[#f5c518] shrink-0" />
                 <span className="text-[#71717A]">Roster:</span>
                 <span className="font-mono font-bold text-white tabular-nums">
                   {membersCount} / {maxMembers}
@@ -126,7 +125,7 @@ export default function TeamOverviewCard({
                     <span>Recruiting Open</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none bg-[#18181B] text-[#A1A1AA] border border-[#27272A] text-[11px] font-headline font-bold uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none bg-[#181818] text-[#A3A3A3] border border-white/10 text-[11px] font-headline font-bold uppercase tracking-wider">
                     <span>{isFull ? 'Roster Full' : 'Recruiting Closed'}</span>
                   </span>
                 )}
@@ -142,9 +141,9 @@ export default function TeamOverviewCard({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-[#e5e2e3] hover:text-white hover:border-[#FFB900]/50 text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-none bg-[#181818] border border-white/15 text-[#D4D4D8] hover:text-white hover:border-[#f5c518]/50 text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
               >
-                <Settings className="w-4 h-4 text-[#FFB900]" />
+                <Settings className="w-4 h-4 text-[#f5c518]" />
                 <span>Squad Settings</span>
               </button>
 
@@ -153,7 +152,7 @@ export default function TeamOverviewCard({
                 onClick={onOpenInvite}
                 disabled={isFull}
                 title={isFull ? 'Squad roster has reached maximum capacity (6/6)' : 'Invite player'}
-                className="flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-none bg-[#FFB900] text-[#000000] hover:bg-[#FFC933] text-xs font-headline font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-none bg-[#f5c518] text-[#090909] hover:bg-[#ffdc4b] text-xs font-headline font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>Invite Player</span>

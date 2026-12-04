@@ -6,8 +6,8 @@
  *    - Authoritative hydration via playerStatsService.js with no-op wallet/refund stubs
  *    - Strict zero wallet/ledger isolation, zero fabricated unlock dates/survival metrics
  *    - Interactive TrophyDetailsModal ARIA, Escape close, 44px touch targets
- * 2. Team Portal Dark-Gold Unification & Schema Safety:
- *    - Zero legacy #00f2ff cyan or #0e1017/#0a0b10 surface classes across updated team files
+ * 2. Team Portal 2026 Obsidian-Gold Unification & Schema Safety:
+ *    - Enforces #141414 / #181818 / #f5c518 palette with zero legacy #00f2ff/#0e1017/#0a0b10/#111215/#ffb900 classes
  *    - Strict zero /wallet/i substring across all 7 team portal UI files
  *    - TeamRosterList preserves Captain/Regular comment guards and emits strictly 'Member' | 'Substitute'
  * 3. Sharp-edge rounded-none & mobile overflow guards across all Phase 4.4D files
@@ -196,23 +196,35 @@ const updatedTeamFiles = [
   { name: 'TeamInviteModal.jsx', content: teamInviteModalSrc },
 ]
 
-const legacyCyanTokens = ['#00f2ff', '#0e1017', '#0a0b10', 'rgba(0,242,255']
+const legacyCyanTokens = ['#00f2ff', '#0e1017', '#0a0b10', 'rgba(0,242,255', '#111215', '#ffb900']
 
 assert(
-  updatedTeamFiles.every(({ content }) =>
+  [
+    { name: 'AchievementsPage.jsx', content: achievementsSrc },
+    { name: 'TrophyDetailsModal.jsx', content: trophyModalSrc },
+    ...updatedTeamFiles,
+    { name: 'CreateTeamModal.jsx', content: createTeamModalSrc },
+    { name: 'TeamSettingsModal.jsx', content: teamSettingsModalSrc },
+  ].every(({ content }) =>
     legacyCyanTokens.every((tok) => !content.toLowerCase().includes(tok.toLowerCase()))
   ),
-  'Zero legacy cyan (#00f2ff / #0e1017 / #0a0b10) tokens remain in updated Team Portal files'
+  'Zero legacy cyan (#00f2ff / #0e1017 / #0a0b10) or legacy (#111215 / #FFB900) tokens remain in Phase 4.4D files'
 )
 
 assert(
-  updatedTeamFiles.every(
+  [
+    { name: 'AchievementsPage.jsx', content: achievementsSrc },
+    { name: 'TrophyDetailsModal.jsx', content: trophyModalSrc },
+    ...updatedTeamFiles,
+    { name: 'CreateTeamModal.jsx', content: createTeamModalSrc },
+    { name: 'TeamSettingsModal.jsx', content: teamSettingsModalSrc },
+  ].every(
     ({ content }) =>
-      content.includes('#111215') &&
-      content.includes('#FFB900') &&
-      content.includes('#27272A')
+      content.includes('#141414') &&
+      content.includes('#181818') &&
+      content.includes('#f5c518')
   ),
-  'All 5 updated Team Portal files use unified MJ ESPORTS dark-gold tokens (#111215 / #27272A / #FFB900)'
+  'All Achievements & Team Portal files use unified 2026 obsidian & gold tokens (#141414 / #181818 / #f5c518)'
 )
 
 const allSevenTeamFiles = [

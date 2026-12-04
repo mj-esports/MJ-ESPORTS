@@ -324,19 +324,19 @@ export default function PlayerTeamPortalPage() {
   // ==========================================================================
   if (isLoading) {
     return (
-      <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
+      <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#f5c518]/30 selection:text-white">
         <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 animate-pulse">
           {/* Breadcrumb Skeleton */}
-          <div className="h-6 w-48 bg-[#18181B] rounded-none" />
+          <div className="h-6 w-48 bg-[#181818] rounded-none" />
 
           {/* Hero Overview Skeleton */}
-          <div className="h-44 sm:h-48 bg-[#111215] rounded-none border border-[#27272A]" />
+          <div className="h-44 sm:h-48 bg-[#141414] rounded-none border border-white/10" />
 
           {/* Roster Skeleton */}
           <div className="space-y-3">
-            <div className="h-6 w-36 bg-[#18181B] rounded-none" />
+            <div className="h-6 w-36 bg-[#181818] rounded-none" />
             {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-16 bg-[#18181B] rounded-none border border-[#27272A]" />
+              <div key={i} className="h-16 bg-[#181818] rounded-none border border-white/10" />
             ))}
           </div>
         </main>
@@ -347,22 +347,22 @@ export default function PlayerTeamPortalPage() {
   const defaultUid = profile?.game_uid || user?.user_metadata?.game_uid || ''
 
   return (
-    <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#FFB900]/30 selection:text-white">
+    <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#f5c518]/30 selection:text-white">
       <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 sm:space-y-7">
         {/* ==================================================================== */}
         {/* 1. BREADCRUMBS & SECTION TITLE                                       */}
         {/* ==================================================================== */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#A1A1AA]">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#A3A3A3]">
             <Link
               to="/profile"
-              className="min-h-[44px] inline-flex items-center gap-1.5 hover:text-[#FFB900] transition-colors font-semibold uppercase tracking-wider"
+              className="min-h-[44px] inline-flex items-center gap-1.5 hover:text-[#f5c518] transition-colors font-semibold uppercase tracking-wider"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Profile</span>
             </Link>
             <ChevronRight className="w-3 h-3 text-[#52525B]" />
-            <span className="text-[#FFB900] font-['Barlow_Condensed',sans-serif] font-black uppercase tracking-[0.06em] text-sm">
+            <span className="text-[#f5c518] font-['Barlow_Condensed',sans-serif] font-black uppercase tracking-[0.06em] text-sm">
               Squad Management
             </span>
           </nav>
@@ -371,9 +371,9 @@ export default function PlayerTeamPortalPage() {
             type="button"
             onClick={loadPortalData}
             aria-label="Refresh squad data"
-            className="min-h-[44px] px-3.5 py-2 rounded-none bg-[#111215] border border-[#27272A] text-[#e5e2e3] hover:text-white hover:border-[#FFB900]/50 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 rounded-none bg-[#141414] border border-white/15 text-[#D4D4D8] hover:text-white hover:border-[#f5c518]/50 text-xs font-headline font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#FFB900]" />
+            <RefreshCw className="w-3.5 h-3.5 text-[#f5c518]" />
             <span>Refresh</span>
           </button>
         </div>
@@ -435,19 +435,18 @@ export default function PlayerTeamPortalPage() {
           <div className="space-y-8">
             <section
               aria-label="No Squad State"
-              className="relative rounded-none bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] p-6 sm:p-10 text-center space-y-5 overflow-hidden"
+              className="relative rounded-none bg-[#141414] border border-white/10 border-t-2 border-t-[#f5c518] p-6 sm:p-10 text-center space-y-5 overflow-hidden"
             >
               <div
                 className="absolute inset-0 pointer-events-none opacity-15"
                 style={{
-                  backgroundImage: 'radial-gradient(#FFB900 1px, transparent 1px)',
+                  backgroundImage: 'radial-gradient(#f5c518 1px, transparent 1px)',
                   backgroundSize: '24px 24px',
                 }}
               />
-              <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-64 h-32 bg-[#FFB900]/10 rounded-none blur-3xl pointer-events-none" />
 
               <div className="relative z-10 max-w-md mx-auto space-y-4">
-                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-none bg-[#18181B] border-2 border-[#FFB900]/50 flex items-center justify-center mx-auto text-[#FFB900]">
+                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-none bg-[#181818] border-2 border-[#f5c518]/50 flex items-center justify-center mx-auto text-[#f5c518]">
                   <Shield className="w-8 h-8 sm:w-10 sm:h-10" />
                 </div>
 
@@ -455,7 +454,7 @@ export default function PlayerTeamPortalPage() {
                   <h1 className="text-xl sm:text-2xl md:text-3xl font-['Barlow_Condensed',sans-serif] font-black uppercase text-white tracking-[0.04em]">
                     You Are Not Part of a Squad Yet
                   </h1>
-                  <p className="text-xs sm:text-sm text-[#A1A1AA] font-body leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#A3A3A3] font-body leading-relaxed">
                     {!defaultUid
                       ? 'Create a permanent Free Fire India squad or link your 10-digit UID first so captains can invite you to an active roster.'
                       : 'Form a permanent Free Fire India squad to compete in Duo/Squad events, recruit teammates, and manage tournament line-ups together.'}
@@ -466,7 +465,7 @@ export default function PlayerTeamPortalPage() {
                   <button
                     type="button"
                     onClick={() => setIsCreateOpen(true)}
-                    className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#FFB900] text-[#000000] hover:bg-[#FFC933] text-xs font-headline font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#f5c518] text-[#090909] hover:bg-[#ffdc4b] text-xs font-headline font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Free Fire Squad</span>
@@ -474,7 +473,7 @@ export default function PlayerTeamPortalPage() {
                   {!defaultUid ? (
                     <Link
                       to="/profile/edit"
-                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#181818] border border-white/15 hover:border-[#f5c518]/50 text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <span>Link Free Fire UID</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -482,7 +481,7 @@ export default function PlayerTeamPortalPage() {
                   ) : (
                     <Link
                       to="/tournaments"
-                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#18181B] border border-[#27272A] hover:border-[#FFB900]/50 text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                      className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none bg-[#181818] border border-white/15 hover:border-[#f5c518]/50 text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
                     >
                       <span>Browse Tournaments</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -580,8 +579,8 @@ export default function PlayerTeamPortalPage() {
             onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
           >
             <div
-              className={`relative w-full max-w-md bg-[#111215] border border-[#27272A] border-t-2 rounded-none p-5 sm:p-6 space-y-4 shadow-2xl ${
-                confirmModal.isDanger ? 'border-t-[#EF4444]' : 'border-t-[#FFB900]'
+              className={`relative w-full max-w-md bg-[#141414] border border-white/15 border-t-2 rounded-none p-5 sm:p-6 space-y-4 shadow-2xl ${
+                confirmModal.isDanger ? 'border-t-[#EF4444]' : 'border-t-[#f5c518]'
               }`}
               onClick={(e) => e.stopPropagation()}
             >
@@ -590,7 +589,7 @@ export default function PlayerTeamPortalPage() {
                   className={`w-10 h-10 rounded-none flex items-center justify-center shrink-0 ${
                     confirmModal.isDanger
                       ? 'bg-[#EF4444]/10 border border-[#EF4444]/30 text-[#EF4444]'
-                      : 'bg-[#FFB900]/10 border border-[#FFB900]/30 text-[#FFB900]'
+                      : 'bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518]'
                   }`}
                 >
                   <AlertCircle className="w-5 h-5" />
@@ -602,15 +601,15 @@ export default function PlayerTeamPortalPage() {
                   >
                     {confirmModal.title}
                   </h3>
-                  <p className="text-xs text-[#A1A1AA] font-body leading-relaxed">{confirmModal.message}</p>
+                  <p className="text-xs text-[#A3A3A3] font-body leading-relaxed">{confirmModal.message}</p>
                 </div>
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-[#27272A]">
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => setConfirmModal((prev) => ({ ...prev, isOpen: false }))}
-                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#18181B] border border-[#27272A] text-[#e5e2e3] hover:text-white hover:bg-[#27272A] text-xs font-headline font-semibold uppercase cursor-pointer"
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-none bg-[#181818] border border-white/15 text-[#D4D4D8] hover:text-white hover:bg-white/10 text-xs font-headline font-semibold uppercase cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -620,7 +619,7 @@ export default function PlayerTeamPortalPage() {
                   className={`w-full sm:w-auto min-h-[44px] px-5 py-2 rounded-none text-xs font-headline font-black uppercase transition-all shadow-sm cursor-pointer ${
                     confirmModal.isDanger
                       ? 'bg-[#EF4444] hover:bg-[#dc2626] text-white'
-                      : 'bg-[#FFB900] hover:bg-[#FFC933] text-[#000000]'
+                      : 'bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909]'
                   }`}
                 >
                   {confirmModal.confirmText}

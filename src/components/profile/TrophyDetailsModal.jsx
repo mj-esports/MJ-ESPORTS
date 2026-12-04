@@ -39,15 +39,15 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
         }
       }}
     >
-      <div className="bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] rounded-none w-full max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 font-mono text-white shadow-2xl">
+      <div className="bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] rounded-none w-full max-w-md max-h-[90vh] overflow-y-auto p-4 sm:p-6 space-y-4 font-mono text-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#27272A] pb-3.5">
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3.5">
           <div className="flex items-start gap-3 min-w-0">
             <div
               className={`w-11 h-11 rounded-none border flex items-center justify-center shrink-0 ${
                 isUnlocked
-                  ? achievement.color || 'text-[#FFB900] border-[#FFB900]/40 bg-[#FFB900]/10'
-                  : 'text-[#71717A] border-[#27272A] bg-[#18181B]'
+                  ? achievement.color || 'text-[#f5c518] border-[#f5c518]/40 bg-[#f5c518]/10'
+                  : 'text-[#71717A] border-white/10 bg-[#181818]'
               }`}
             >
               <Icon className="w-5 h-5" />
@@ -55,7 +55,7 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
 
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[#FFB900]">
+                <span className="text-[10px] font-bold uppercase tracking-widest text-[#f5c518]">
                   TROPHY DETAILS
                 </span>
                 {isUnlocked ? (
@@ -64,7 +64,7 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
                     <span>UNLOCKED</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#18181B] text-[#A1A1AA] border border-[#27272A]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[9px] font-bold uppercase bg-[#181818] text-[#A3A3A3] border border-white/10">
                     <Lock className="w-2.5 h-2.5" />
                     <span>LOCKED</span>
                   </span>
@@ -84,19 +84,19 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close trophy details modal"
-            className="min-w-[44px] min-h-[44px] -mr-1 -mt-1 rounded-none flex items-center justify-center bg-[#18181B] border border-[#27272A] text-[#A1A1AA] hover:text-white hover:border-[#FFB900]/50 transition-colors cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] -mr-1 -mt-1 rounded-none flex items-center justify-center bg-[#181818] border border-white/15 text-[#A3A3A3] hover:text-white hover:border-[#f5c518]/50 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Description */}
-        <p className="text-xs text-[#A1A1AA] font-sans leading-relaxed">
+        <p className="text-xs text-[#A3A3A3] font-sans leading-relaxed">
           {achievement.description}
         </p>
 
         {/* Unlock Criteria */}
-        <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none space-y-1">
+        <div className="p-3 bg-[#181818] border border-white/10 rounded-none space-y-1">
           <span className="text-[9px] font-bold uppercase tracking-wider text-[#71717A] block">
             UNLOCK CRITERIA
           </span>
@@ -106,24 +106,24 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
         </div>
 
         {/* Live Progress */}
-        <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none space-y-2">
+        <div className="p-3 bg-[#181818] border border-white/10 rounded-none space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A1A1AA]">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A3A3A3]">
               LIVE PROGRESS
             </span>
             <span
               className={`font-bold tabular-nums ${
-                isUnlocked ? 'text-[#10B981]' : 'text-[#FFB900]'
+                isUnlocked ? 'text-[#10B981]' : 'text-[#f5c518]'
               }`}
             >
               {achievement.progressText} ({progressPct}%)
             </span>
           </div>
 
-          <div className="w-full h-2 bg-[#090909] border border-[#27272A] rounded-none overflow-hidden">
+          <div className="w-full h-2 bg-[#090909] border border-white/10 rounded-none overflow-hidden">
             <div
               className={`h-full transition-all duration-300 rounded-none ${
-                isUnlocked ? 'bg-[#10B981]' : 'bg-[#FFB900]'
+                isUnlocked ? 'bg-[#10B981]' : 'bg-[#f5c518]'
               }`}
               style={{ width: `${progressPct}%` }}
             />
@@ -132,13 +132,13 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
 
         {/* Status & Tier Points Grid */}
         <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none flex flex-col justify-between gap-1">
+          <div className="p-3 bg-[#181818] border border-white/10 rounded-none flex flex-col justify-between gap-1">
             <span className="text-[9px] uppercase tracking-wider text-[#71717A]">
               CURRENT STATUS
             </span>
             <span
               className={`font-black uppercase flex items-center gap-1.5 ${
-                isUnlocked ? 'text-[#10B981]' : 'text-[#A1A1AA]'
+                isUnlocked ? 'text-[#10B981]' : 'text-[#A3A3A3]'
               }`}
             >
               {isUnlocked ? (
@@ -155,19 +155,19 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
             </span>
           </div>
 
-          <div className="p-3 bg-[#18181B] border border-[#27272A] rounded-none flex flex-col justify-between gap-1">
+          <div className="p-3 bg-[#181818] border border-white/10 rounded-none flex flex-col justify-between gap-1">
             <span className="text-[9px] uppercase tracking-wider text-[#71717A]">
               COMPLETION REWARD
             </span>
-            <span className="font-black text-[#FFB900] tabular-nums">
+            <span className="font-black text-[#f5c518] tabular-nums">
               +{achievement.points} XP
             </span>
           </div>
         </div>
 
         {/* Authoritative Timestamp Note */}
-        <div className="p-3 bg-[#090909] border border-[#27272A] rounded-none flex items-start gap-2 text-[11px] text-[#A1A1AA] font-sans leading-relaxed">
-          <Info className="w-3.5 h-3.5 text-[#FFB900] shrink-0 mt-0.5" />
+        <div className="p-3 bg-[#090909] border border-white/10 rounded-none flex items-start gap-2 text-[11px] text-[#A3A3A3] font-sans leading-relaxed">
+          <Info className="w-3.5 h-3.5 text-[#f5c518] shrink-0 mt-0.5" />
           <span>
             {isUnlocked
               ? 'Derived live from confirmed Free Fire India tournament results. Individual badge unlock timestamps are not stored in the database.'
@@ -179,7 +179,7 @@ export default function TrophyDetailsModal({ isOpen, achievement, onClose }) {
         <button
           type="button"
           onClick={onClose}
-          className="w-full min-h-[44px] py-2.5 px-4 rounded-none bg-[#FFB900] hover:bg-[#FFC933] text-black font-['Barlow_Condensed',sans-serif] font-black uppercase text-sm tracking-[0.06em] transition-colors cursor-pointer"
+          className="w-full min-h-[44px] py-2.5 px-4 rounded-none bg-[#f5c518] hover:bg-[#ffdc4b] text-[#090909] font-['Barlow_Condensed',sans-serif] font-black uppercase text-sm tracking-[0.06em] transition-colors cursor-pointer"
         >
           CLOSE INSPECTOR
         </button>

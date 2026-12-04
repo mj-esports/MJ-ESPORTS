@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { X, Shield, AlertCircle, Loader2, Sparkles, Gamepad2, Info } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { X, Shield, AlertCircle, Loader2, Sparkles, Info } from 'lucide-react'
 import { createPlayerTeam } from '../../services/teamService'
 
 /**
@@ -7,6 +7,19 @@ import { createPlayerTeam } from '../../services/teamService'
  * Caller is authoritatively designated as Captain by the backend RPC.
  */
 export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGameUid = '' }) {
+  if (!isOpen) return null
+
+  return (
+    <CreateTeamModalBody
+      key={defaultGameUid || 'create-team'}
+      onClose={onClose}
+      onSuccess={onSuccess}
+      defaultGameUid={defaultGameUid}
+    />
+  )
+}
+
+function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
   const [name, setName] = useState('')
   const [tag, setTag] = useState('')
   const [description, setDescription] = useState('')
@@ -15,28 +28,16 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
   const [errorBanner, setErrorBanner] = useState(null)
   const [validationErrors, setValidationErrors] = useState({})
 
-  useEffect(() => {
-    if (isOpen) {
-      setErrorBanner(null)
-      setValidationErrors({})
-      if (defaultGameUid && !gameUid) {
-        setGameUid(defaultGameUid)
-      }
-    }
-  }, [isOpen, defaultGameUid])
-
   // Keyboard Escape handler
   useEffect(() => {
     function handleKeyDown(e) {
-      if (e.key === 'Escape' && isOpen && !isSubmitting) {
+      if (e.key === 'Escape' && !isSubmitting) {
         onClose()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, isSubmitting, onClose])
-
-  if (!isOpen) return null
+  }, [isSubmitting, onClose])
 
   const validateForm = () => {
     const errors = {}
@@ -102,25 +103,25 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
       aria-modal="true"
       aria-labelledby="create-team-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto animate-fadeIn"
+      onClick={() => {
+        if (!isSubmitting) onClose()
+      }}
     >
       <div
-        className="relative w-full max-w-lg bg-[#111215] border border-[#27272A] rounded-none  overflow-hidden my-auto"
+        className="relative w-full max-w-lg bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] rounded-none overflow-hidden my-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Subtle Ambient Accent */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#FFB900] to-transparent opacity-80" />
-
         {/* Modal Header */}
-        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-[#27272A]">
+        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-white/10">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center text-[#FFB900]">
+            <div className="w-10 h-10 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 flex items-center justify-center text-[#f5c518]">
               <Shield className="w-5 h-5" />
             </div>
             <div>
               <h2 id="create-team-title" className="text-lg sm:text-xl font-headline font-bold text-white tracking-wide">
                 Form Free Fire Squad
               </h2>
-              <p className="text-xs text-[#A1A1AA]">Create your permanent esports squad roster</p>
+              <p className="text-xs text-[#A3A3A3]">Create your permanent esports squad roster</p>
             </div>
           </div>
           <button
@@ -128,7 +129,7 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close dialog"
-            className="w-9 h-9 min-h-[44px] min-w-[44px] rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] hover:text-white hover:border-[#FFB900]/50 transition-colors disabled:opacity-50"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-none bg-[#181818] border border-white/15 flex items-center justify-center text-[#A3A3A3] hover:text-white hover:border-[#f5c518]/50 transition-colors disabled:opacity-50 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -148,8 +149,8 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
 
           {/* Squad Name */}
           <div className="space-y-1.5">
-            <label htmlFor="team-name" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A1A1AA]">
-              Squad Name <span className="text-[#FFB900]">*</span>
+            <label htmlFor="team-name" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
+              Squad Name <span className="text-[#f5c518]">*</span>
             </label>
             <input
               id="team-name"
@@ -163,13 +164,13 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
                 if (validationErrors.name) setValidationErrors((prev) => ({ ...prev, name: null }))
               }}
               placeholder="e.g. Phoenix Rising"
-              className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#18181B] rounded-none border text-sm text-white placeholder-[#A1A1AA]/60 focus:outline-none focus:ring-1 focus:ring-[#FFB900] transition-all ${validationErrors.name ? 'border-red-500/70 focus:border-red-500' : 'border-[#27272A] focus:border-[#FFB900]'
+              className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] rounded-none border text-sm text-white placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#f5c518] transition-all ${validationErrors.name ? 'border-red-500/70 focus:border-red-500' : 'border-white/15 focus:border-[#f5c518]'
                 }`}
             />
             {validationErrors.name ? (
               <p className="text-[11px] text-red-400">{validationErrors.name}</p>
             ) : (
-              <p className="text-[11px] text-[#A1A1AA]">3–30 characters, case-insensitive unique</p>
+              <p className="text-[11px] text-[#A3A3A3]">3–30 characters, case-insensitive unique</p>
             )}
           </div>
 
@@ -177,7 +178,7 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {/* Squad Tag */}
             <div className="space-y-1.5">
-              <label htmlFor="team-tag" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A1A1AA]">
+              <label htmlFor="team-tag" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Squad Tag
               </label>
               <input
@@ -191,20 +192,20 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
                   if (validationErrors.tag) setValidationErrors((prev) => ({ ...prev, tag: null }))
                 }}
                 placeholder="e.g. PHX"
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#18181B] rounded-none border text-sm text-white uppercase font-mono placeholder-[#A1A1AA]/60 focus:outline-none focus:ring-1 focus:ring-[#FFB900] transition-all ${validationErrors.tag ? 'border-red-500/70 focus:border-red-500' : 'border-[#27272A] focus:border-[#FFB900]'
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] rounded-none border text-sm text-white uppercase font-mono placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#f5c518] transition-all ${validationErrors.tag ? 'border-red-500/70 focus:border-red-500' : 'border-white/15 focus:border-[#f5c518]'
                   }`}
               />
               {validationErrors.tag ? (
                 <p className="text-[11px] text-red-400">{validationErrors.tag}</p>
               ) : (
-                <p className="text-[11px] text-[#A1A1AA]">2–5 alphanumeric chars</p>
+                <p className="text-[11px] text-[#A3A3A3]">2–5 alphanumeric chars</p>
               )}
             </div>
 
             {/* Free Fire India UID */}
             <div className="space-y-1.5">
-              <label htmlFor="game-uid" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A1A1AA]">
-                Captain FF UID <span className="text-[#FFB900]">*</span>
+              <label htmlFor="game-uid" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
+                Captain FF UID <span className="text-[#f5c518]">*</span>
               </label>
               <input
                 id="game-uid"
@@ -220,13 +221,13 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
                   if (validationErrors.gameUid) setValidationErrors((prev) => ({ ...prev, gameUid: null }))
                 }}
                 placeholder="10-digit Character UID"
-                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#18181B] rounded-none border text-sm text-white font-mono placeholder-[#A1A1AA]/60 focus:outline-none focus:ring-1 focus:ring-[#FFB900] transition-all ${validationErrors.gameUid ? 'border-red-500/70 focus:border-red-500' : 'border-[#27272A] focus:border-[#FFB900]'
+                className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] rounded-none border text-sm text-white font-mono placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#f5c518] transition-all ${validationErrors.gameUid ? 'border-red-500/70 focus:border-red-500' : 'border-white/15 focus:border-[#f5c518]'
                   }`}
               />
               {validationErrors.gameUid ? (
                 <p className="text-[11px] text-red-400">{validationErrors.gameUid}</p>
               ) : (
-                <p className="text-[11px] text-[#A1A1AA]">Exact 10 numeric digits</p>
+                <p className="text-[11px] text-[#A3A3A3]">Exact 10 numeric digits</p>
               )}
             </div>
           </div>
@@ -234,10 +235,10 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
           {/* Squad Description / Motto */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label htmlFor="team-desc" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A1A1AA]">
+              <label htmlFor="team-desc" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
                 Squad Motto / Bio
               </label>
-              <span className="text-[10px] text-[#A1A1AA]">{description.length}/250</span>
+              <span className="text-[10px] text-[#A3A3A3]">{description.length}/250</span>
             </div>
             <textarea
               id="team-desc"
@@ -250,7 +251,7 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
                 if (validationErrors.description) setValidationErrors((prev) => ({ ...prev, description: null }))
               }}
               placeholder="Tell players about your squad, competitive goals, or recruitment criteria..."
-              className="w-full px-3.5 py-2.5 bg-[#18181B] rounded-none border border-[#27272A] text-sm text-white placeholder-[#A1A1AA]/60 focus:outline-none focus:border-[#FFB900] focus:ring-1 focus:ring-[#FFB900] transition-all resize-none"
+              className="w-full px-3.5 py-2.5 bg-[#181818] rounded-none border border-white/15 text-sm text-white placeholder-[#71717A] focus:outline-none focus:border-[#f5c518] focus:ring-1 focus:ring-[#f5c518] transition-all resize-none"
             />
             {validationErrors.description && (
               <p className="text-[11px] text-red-400">{validationErrors.description}</p>
@@ -258,8 +259,8 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
           </div>
 
           {/* Info Notice */}
-          <div className="p-3 rounded-none bg-[#18181B] border border-[#27272A] flex items-start gap-2.5 text-xs text-[#A1A1AA]">
-            <Info className="w-4 h-4 text-[#FFB900] shrink-0 mt-0.5" />
+          <div className="p-3 rounded-none bg-[#181818] border border-white/10 flex items-start gap-2.5 text-xs text-[#A3A3A3]">
+            <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
             <p>
               You will automatically become the squad <strong className="text-white">Captain</strong>. Roster capacity is set to 6 players (4 starters + 2 substitutes).
             </p>
@@ -271,14 +272,14 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none border border-[#27272A] bg-[#18181B] text-[#FFFFFF] font-headline font-semibold text-xs uppercase tracking-wider hover:bg-[#27272A] transition-colors disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none border border-white/15 bg-[#181818] text-white font-headline font-semibold text-xs uppercase tracking-wider hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#FFB900] text-[#000000] font-headline font-bold text-xs uppercase tracking-wider hover:bg-[#FFC933] active:scale-[0.99] transition-all  flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#f5c518] text-[#090909] font-headline font-bold text-xs uppercase tracking-wider hover:bg-[#ffdc4b] active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <>

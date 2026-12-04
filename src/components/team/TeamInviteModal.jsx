@@ -78,13 +78,13 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
       }}
     >
       <div
-        className="relative w-full max-w-md bg-[#111215] border border-[#27272A] border-t-2 border-t-[#FFB900] rounded-none shadow-[0_10px_40px_rgba(0,0,0,0.8)] overflow-hidden my-auto"
+        className="relative w-full max-w-md bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] rounded-none shadow-[0_10px_40px_rgba(0,0,0,0.8)] overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-[#27272A]">
+        <div className="flex items-center justify-between p-4 sm:p-6 border-b border-white/10">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-none bg-[#FFB900]/10 border border-[#FFB900]/30 flex items-center justify-center text-[#FFB900] shrink-0">
+            <div className="w-10 h-10 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 flex items-center justify-center text-[#f5c518] shrink-0">
               <UserPlus className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -94,7 +94,7 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
               >
                 Invite Roster Member
               </h2>
-              <p className="text-xs text-[#A1A1AA]">Add an active player or substitute to your squad</p>
+              <p className="text-xs text-[#A3A3A3]">Add an active player or substitute to your squad</p>
             </div>
           </div>
           <button
@@ -102,7 +102,7 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
             onClick={onClose}
             disabled={isSubmitting}
             aria-label="Close dialog"
-            className="w-9 h-9 min-h-[44px] min-w-[44px] rounded-none bg-[#18181B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] hover:text-white hover:border-[#FFB900]/50 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+            className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-none bg-[#181818] border border-white/15 flex items-center justify-center text-[#A3A3A3] hover:text-white hover:border-[#f5c518]/50 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -122,8 +122,8 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
 
           {/* Identifier Input */}
           <div className="space-y-1.5">
-            <label htmlFor="invitee-id" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#e5e2e3]">
-              Player Identifier <span className="text-[#FFB900]">*</span>
+            <label htmlFor="invitee-id" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#D4D4D8]">
+              Player Identifier <span className="text-[#f5c518]">*</span>
             </label>
             <input
               id="invitee-id"
@@ -136,20 +136,20 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
                 if (fieldError) setFieldError(null)
               }}
               placeholder="10-digit FF UID, username, or email"
-              className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#18181B] rounded-none border text-sm text-white placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#FFB900] transition-all ${
-                fieldError ? 'border-[#EF4444]/70 focus:border-[#EF4444]' : 'border-[#27272A] focus:border-[#FFB900]'
+              className={`w-full min-h-[44px] px-3.5 py-2.5 bg-[#181818] rounded-none border text-sm text-white placeholder-[#71717A] focus:outline-none focus:ring-1 focus:ring-[#f5c518] transition-all ${
+                fieldError ? 'border-[#EF4444]/70 focus:border-[#EF4444]' : 'border-white/15 focus:border-[#f5c518]'
               }`}
             />
             {fieldError ? (
               <p className="text-[11px] text-[#EF4444]">{fieldError}</p>
             ) : (
-              <p className="text-[11px] text-[#A1A1AA]">Search by 10-digit Free Fire UID, platform username, or account email.</p>
+              <p className="text-[11px] text-[#A3A3A3]">Search by 10-digit Free Fire UID, platform username, or account email.</p>
             )}
           </div>
 
           {/* Role Segmented Selection */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-headline font-bold uppercase tracking-wider text-[#e5e2e3]">
+            <label className="block text-xs font-headline font-bold uppercase tracking-wider text-[#D4D4D8]">
               Assigned Roster Role
             </label>
             <div className="grid grid-cols-2 gap-2.5">
@@ -158,21 +158,21 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
                 onClick={() => setRole('Member')}
                 className={`min-h-[44px] p-3 rounded-none border text-left flex flex-col justify-between transition-all cursor-pointer ${
                   role === 'Member'
-                    ? 'bg-[#FFB900]/10 border-[#FFB900] text-white'
-                    : 'bg-[#18181B] border-[#27272A] text-[#A1A1AA] hover:border-[#FFB900]/40 hover:text-white'
+                    ? 'bg-[#f5c518]/10 border-[#f5c518] text-white'
+                    : 'bg-[#181818] border-white/10 text-[#A3A3A3] hover:border-[#f5c518]/40 hover:text-white'
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="font-headline font-bold text-xs uppercase tracking-wider">Member</span>
                   <div
                     className={`w-3.5 h-3.5 rounded-none border flex items-center justify-center ${
-                      role === 'Member' ? 'border-[#FFB900] bg-[#FFB900]' : 'border-[#71717A]'
+                      role === 'Member' ? 'border-[#f5c518] bg-[#f5c518]' : 'border-[#71717A]'
                     }`}
                   >
-                    {role === 'Member' && <div className="w-1.5 h-1.5 rounded-none bg-[#000000]" />}
+                    {role === 'Member' && <div className="w-1.5 h-1.5 rounded-none bg-[#090909]" />}
                   </div>
                 </div>
-                <span className="text-[11px] mt-1 text-[#A1A1AA]">Main starter slot</span>
+                <span className="text-[11px] mt-1 text-[#A3A3A3]">Main starter slot</span>
               </button>
 
               <button
@@ -180,28 +180,28 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
                 onClick={() => setRole('Substitute')}
                 className={`min-h-[44px] p-3 rounded-none border text-left flex flex-col justify-between transition-all cursor-pointer ${
                   role === 'Substitute'
-                    ? 'bg-[#FF8C00]/10 border-[#FF8C00] text-white'
-                    : 'bg-[#18181B] border-[#27272A] text-[#A1A1AA] hover:border-[#FF8C00]/40 hover:text-white'
+                    ? 'bg-[#f29a38]/10 border-[#f29a38] text-white'
+                    : 'bg-[#181818] border-white/10 text-[#A3A3A3] hover:border-[#f29a38]/40 hover:text-white'
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
                   <span className="font-headline font-bold text-xs uppercase tracking-wider">Substitute</span>
                   <div
                     className={`w-3.5 h-3.5 rounded-none border flex items-center justify-center ${
-                      role === 'Substitute' ? 'border-[#FF8C00] bg-[#FF8C00]' : 'border-[#71717A]'
+                      role === 'Substitute' ? 'border-[#f29a38] bg-[#f29a38]' : 'border-[#71717A]'
                     }`}
                   >
-                    {role === 'Substitute' && <div className="w-1.5 h-1.5 rounded-none bg-[#000000]" />}
+                    {role === 'Substitute' && <div className="w-1.5 h-1.5 rounded-none bg-[#090909]" />}
                   </div>
                 </div>
-                <span className="text-[11px] mt-1 text-[#A1A1AA]">Reserve squad slot</span>
+                <span className="text-[11px] mt-1 text-[#A3A3A3]">Reserve squad slot</span>
               </button>
             </div>
           </div>
 
           {/* Info Notice */}
-          <div className="p-3 rounded-none bg-[#18181B] border border-[#27272A] flex items-start gap-2.5 text-xs text-[#A1A1AA]">
-            <Info className="w-4 h-4 text-[#FFB900] shrink-0 mt-0.5" />
+          <div className="p-3 rounded-none bg-[#181818] border border-white/10 flex items-start gap-2.5 text-xs text-[#A3A3A3]">
+            <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
             <p>
               An atomic Realtime notification will be sent to the player. Invitations remain valid for 7 days unless cancelled.
             </p>
@@ -213,14 +213,14 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none border border-[#27272A] bg-[#18181B] text-[#e5e2e3] font-headline font-semibold text-xs uppercase tracking-wider hover:bg-[#27272A] transition-colors disabled:opacity-50 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-none border border-white/15 bg-[#181818] text-[#D4D4D8] font-headline font-semibold text-xs uppercase tracking-wider hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#FFB900] text-[#000000] font-headline font-black text-xs uppercase tracking-wider hover:bg-[#FFC933] active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 rounded-none bg-[#f5c518] text-[#090909] font-headline font-black text-xs uppercase tracking-wider hover:bg-[#ffdc4b] active:scale-[0.99] transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
