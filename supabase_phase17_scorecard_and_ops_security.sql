@@ -160,7 +160,7 @@ BEGIN
   END IF;
 
   -- 4. Validate numbers non-negative and placement valid
-  IF p_reported_kills < 0 OR (p_reported_placement IS NOT NULL AND p_reported_placement < 1) THEN
+  IF p_reported_kills IS NULL OR p_reported_kills < 0 OR (p_reported_placement IS NOT NULL AND p_reported_placement < 1) THEN
     RETURN jsonb_build_object(
       'success', false,
       'error_code', 'INVALID_INPUT',
@@ -231,22 +231,24 @@ BEGIN
   END IF;
 
   -- 6. Audit logging
-  INSERT INTO public.match_operations_audit_log (
-    tournament_id,
-    actor_id,
-    action,
-    details
-  ) VALUES (
-    p_tournament_id,
-    v_user_id,
-    'SCORECARD_SUBMITTED',
-    jsonb_build_object(
-      'scorecard_id', v_new_id,
-      'lobby_slot', v_target_slot,
-      'reported_kills', p_reported_kills,
-      'reported_placement', p_reported_placement
-    )
-  );
+  IF to_regclass('public.match_operations_audit_log') IS NOT NULL THEN
+    INSERT INTO public.match_operations_audit_log (
+      tournament_id,
+      actor_id,
+      action,
+      details
+    ) VALUES (
+      p_tournament_id,
+      v_user_id,
+      'SCORECARD_SUBMITTED',
+      jsonb_build_object(
+        'scorecard_id', v_new_id,
+        'lobby_slot', v_target_slot,
+        'reported_kills', p_reported_kills,
+        'reported_placement', p_reported_placement
+      )
+    );
+  END IF;
 
   RETURN jsonb_build_object(
     'success', true,
