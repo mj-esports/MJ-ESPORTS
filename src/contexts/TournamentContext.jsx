@@ -519,7 +519,10 @@ export function TournamentProvider({ children }) {
     setTournaments((prev) => prev.filter((t) => String(t.id) !== String(id)))
   }
 
-  const updateTournamentStatus = async (tournamentId, newStatus) => {
+  const updateTournamentStatus = async (tournamentId, newStatus, reason = 'Tournament Cancelled by Organizer') => {
+    if (String(newStatus || '').trim().toLowerCase() === 'cancelled') {
+      return cancelTournament(tournamentId, reason)
+    }
     return updateTournament(tournamentId, { status: newStatus })
   }
 
