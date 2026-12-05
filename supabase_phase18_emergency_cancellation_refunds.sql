@@ -133,7 +133,7 @@ BEGIN
      )
     WHERE tr.tournament_id = TRIM(p_tournament_id)
       AND COALESCE(tr.status, '') NOT IN ('Rejected', 'Cancelled')
-      AND COALESCE(tr.payment_status, '') != 'Free'
+      AND COALESCE(tr.payment_status, '') NOT IN ('Free', 'Refunded')
       AND COALESCE(tr.payment_id, '') != 'FREE_ENTRY'
       AND NOT EXISTS (
         SELECT 1 FROM public.tournament_refunds ref
@@ -263,7 +263,6 @@ BEGIN
 
     UPDATE public.tournament_registrations
     SET
-      status = 'Cancelled',
       payment_status = 'Refunded',
       updated_at = NOW()
     WHERE id = v_reg.registration_id;
