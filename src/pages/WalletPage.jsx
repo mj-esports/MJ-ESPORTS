@@ -34,7 +34,7 @@ import {
   verifyWalletTopup,
 } from '../services/walletService'
 
-const MIN_WITHDRAWAL = 100
+const MIN_WITHDRAWAL = 1
 
 const LEDGER_FILTERS = [
   { id: 'ALL', label: 'All' },
@@ -466,8 +466,8 @@ export default function WalletPage() {
       return
     }
 
-    if (num < 100) {
-      showError('Minimum withdrawal amount is ₹100.', 'Minimum Amount ₹100')
+    if (num < MIN_WITHDRAWAL) {
+      showError(`Minimum withdrawal amount is ₹${MIN_WITHDRAWAL}.`, `Minimum Amount ₹${MIN_WITHDRAWAL}`)
       return
     }
 
