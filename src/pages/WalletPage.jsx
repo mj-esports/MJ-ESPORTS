@@ -34,6 +34,8 @@ import {
   verifyWalletTopup,
 } from '../services/walletService'
 
+const MIN_WITHDRAWAL = 100
+
 const LEDGER_FILTERS = [
   { id: 'ALL', label: 'All' },
   { id: 'CREDITS', label: 'Credits (+)' },
@@ -1564,7 +1566,9 @@ export default function WalletPage() {
                     Withdrawal Amount (Whole INR)
                   </label>
                   <span className="text-[#f29a38] font-mono">
-                    Min: ₹100 • Max: ₹{authoritativeBalance}
+                    {authoritativeBalance < MIN_WITHDRAWAL
+                      ? `Min: ₹${MIN_WITHDRAWAL} • Available: ₹${authoritativeBalance}`
+                      : `Min: ₹${MIN_WITHDRAWAL} • Max: ₹${authoritativeBalance}`}
                   </span>
                 </div>
                 <div className="relative">
@@ -1573,20 +1577,29 @@ export default function WalletPage() {
                   </span>
                   <input
                     type="number"
-                    min="100"
-                    max={authoritativeBalance}
+                    min={MIN_WITHDRAWAL}
+                    max={Math.max(MIN_WITHDRAWAL, authoritativeBalance)}
                     step="1"
                     value={withdrawAmountInput}
-                    disabled={isSubmittingWithdrawal}
+                    disabled={isSubmittingWithdrawal || authoritativeBalance < MIN_WITHDRAWAL}
                     onChange={(e) => {
                       const val = e.target.value.replace(/[^0-9]/g, '')
                       setWithdrawAmountInput(val)
                     }}
-                    placeholder="Enter whole rupee amount (min 100)"
+                    placeholder={`Enter whole rupee amount (min ${MIN_WITHDRAWAL})`}
                     required
                     className="w-full bg-[#181818] border border-white/15 rounded-none pl-8 pr-4 py-2.5 text-sm text-white focus:border-[#f5c518] focus:outline-none font-mono disabled:opacity-50"
                   />
                 </div>
+                {authoritativeBalance < MIN_WITHDRAWAL ? (
+                  <p className="text-[11px] text-[#f29a38] font-sans">
+                    Minimum withdrawal amount is ₹{MIN_WITHDRAWAL}. Your current balance is ₹{authoritativeBalance}.
+                  </p>
+                ) : withdrawAmountInput && (Number.isNaN(parseInt(withdrawAmountInput, 10)) || parseInt(withdrawAmountInput, 10) < MIN_WITHDRAWAL) ? (
+                  <p className="text-[11px] text-[#f29a38] font-sans">
+                    Minimum withdrawal amount is ₹{MIN_WITHDRAWAL}.
+                  </p>
+                ) : null}
               </div>
 
               {withdrawalPayoutMethod === 'UPI' && (
@@ -1716,8 +1729,10 @@ export default function WalletPage() {
                   type="submit"
                   disabled={
                     isSubmittingWithdrawal ||
+                    authoritativeBalance < MIN_WITHDRAWAL ||
                     !withdrawAmountInput ||
-                    parseInt(withdrawAmountInput, 10) < 100 ||
+                    Number.isNaN(parseInt(withdrawAmountInput, 10)) ||
+                    parseInt(withdrawAmountInput, 10) < MIN_WITHDRAWAL ||
                     parseInt(withdrawAmountInput, 10) > authoritativeBalance
                   }
                   className="flex-1 py-2.5 bg-[#f29a38] hover:bg-[#f5c518] text-[#090909] rounded-none text-xs font-black uppercase transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
