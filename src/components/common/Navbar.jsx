@@ -24,6 +24,7 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
   subscribeToUserNotifications,
+  triggerBrowserNotification,
 } from '../../services/notificationService'
 import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 import {
@@ -208,6 +209,7 @@ export default function Navbar() {
           if (prev.some((n) => n.id === newNotif.id)) return prev
           return [newNotif, ...prev]
         })
+        triggerBrowserNotification(newNotif)
       }
     })
 

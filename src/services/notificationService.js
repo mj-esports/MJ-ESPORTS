@@ -261,3 +261,68 @@ export function subscribeToUserNotifications(userId, callback) {
     }
   }
 }
+
+/**
+ * Returns the current browser Notification permission state, or 'unsupported'.
+ *
+ * @returns {'granted' | 'denied' | 'default' | 'unsupported'}
+ */
+export function getBrowserNotificationPermission() {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported'
+  }
+  return window.Notification.permission || 'default'
+}
+
+/**
+ * Safely requests browser Notification permission inside a user gesture.
+ *
+ * @returns {Promise<'granted' | 'denied' | 'default' | 'unsupported'>}
+ */
+export async function requestBrowserNotificationPermission() {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return 'unsupported'
+  }
+  try {
+    if (window.Notification.permission === 'granted' || window.Notification.permission === 'denied') {
+      return window.Notification.permission
+    }
+    const permission = await window.Notification.requestPermission()
+    return permission || window.Notification.permission || 'default'
+  } catch (err) {
+    console.warn('[notificationService] requestBrowserNotificationPermission warn:', err)
+    return window.Notification.permission || 'default'
+  }
+}
+
+/**
+ * Displays a native browser notification when permission is granted.
+ * Focuses the window and navigates to notif.link when clicked.
+ *
+ * @param {object} notif
+ */
+export function triggerBrowserNotification(notif) {
+  if (!notif || getBrowserNotificationPermission() !== 'granted') return null
+  try {
+    const title = notif.title || 'MJ Esports Alert'
+    const instance = new window.Notification(title, {
+      body: notif.message || '',
+      tag: notif.id ? String(notif.id) : undefined,
+    })
+    instance.onclick = () => {
+      try {
+        window.focus()
+      } catch {
+        // ignore focus restriction
+      }
+      if (notif.link && typeof window !== 'undefined') {
+        window.location.assign(notif.link)
+      }
+      instance.close()
+    }
+    return instance
+  } catch (err) {
+    console.warn('[notificationService] triggerBrowserNotification warn:', err)
+    return null
+  }
+}

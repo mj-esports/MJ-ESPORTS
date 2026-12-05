@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Trash2,
   Clock,
+  Bell,
 } from 'lucide-react'
 import { useTournaments } from '../../contexts/TournamentContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -36,6 +37,10 @@ import {
   verifyFamgatewayPayment,
 } from '../../services/tournamentPaymentService'
 import { getMyTeamPortalData } from '../../services/teamService'
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+} from '../../services/notificationService'
 import FormInput from '../common/FormInput'
 import AuthAlert from '../common/AuthAlert'
 import LoadingButton from '../common/LoadingButton'
@@ -461,6 +466,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState(null)
   const [registrationSummary, setRegistrationSummary] = useState(null)
+  const [notifPermission, setNotifPermission] = useState(() => getBrowserNotificationPermission())
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submittingStep, setSubmittingStep] = useState('')
   const [copied, setCopied] = useState(false)
@@ -2178,6 +2184,12 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       return
     }
 
+    if (getBrowserNotificationPermission() === 'default') {
+      requestBrowserNotificationPermission()
+        .then((perm) => setNotifPermission(perm))
+        .catch(() => {})
+    }
+
     // Turnstile bot protection check
     if (isTurnstileEnabled()) {
       if (!turnstileToken) {
@@ -2368,6 +2380,12 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       return
     }
 
+    if (getBrowserNotificationPermission() === 'default') {
+      requestBrowserNotificationPermission()
+        .then((perm) => setNotifPermission(perm))
+        .catch(() => {})
+    }
+
     // Turnstile bot protection check
     if (isTurnstileEnabled()) {
       if (!turnstileToken) {
@@ -2456,7 +2474,6 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       )
 
       clearRegistrationDraft(tournament.id, user.id)
-      setActiveStep('confirmed')
 
       // Refresh authoritative wallet balance after settlement
       const updatedWallet = await fetchUserWallet()
@@ -2464,27 +2481,33 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         setWalletData(updatedWallet)
       }
 
-      showSuccess(
-        'Payment & Registration Confirmed',
-        res?.idempotent_replay
-          ? `Slot already processed (idempotent replay) • Ref: ${res.refId || refId}`
-          : `Paid ₹${numericEntryFee.toFixed(2)} from Wallet • Ref: ${res.refId || refId}`
-      )
-
-      if (onRegistered) {
-        onRegistered(res.teamRecord || {
-          refId: res.refId || refId,
-          name: isSolo ? (toCanonicalIgn(formData.teamName || formData.captainName) || 'Solo Player') : sanitizeString(formData.teamName),
-          captain: toCanonicalIgn(formData.captainName),
-          mode,
-          freeFireUid: sanitizeString(formData.freeFireUid),
-          status: 'Approved',
-          paymentStatus: 'Paid',
-          paymentId: res.payment_id,
-        })
+      const walletPayload = {
+        refId: res.refId || refId,
+        name: isSolo ? (toCanonicalIgn(formData.teamName || formData.captainName) || 'Solo Player') : sanitizeString(formData.teamName),
+        captain: toCanonicalIgn(formData.captainName),
+        email: sanitizeString(formData.email),
+        freeFireUid: sanitizeString(formData.freeFireUid),
+        whatsappNumber: sanitizeString(formData.whatsappNumber),
+        mode,
+        teammates: activeTeammates,
+        teammateIgns: activeTeammateIgns,
       }
 
-      onClose()
+      finalizeConfirmedSlot({
+        registeredRecord: res.teamRecord || {
+          refId: res.refId || refId,
+          team_name: walletPayload.name,
+          captain_name: walletPayload.captain,
+          free_fire_uid: walletPayload.freeFireUid,
+          mode,
+          status: 'Approved',
+          payment_status: 'Paid',
+          payment_id: res.payment_id,
+        },
+        effectivePayload: walletPayload,
+        paymentId: res.payment_id,
+        fallbackRef: res.refId || refId,
+      })
     } catch (err) {
       console.error('[handleWalletPaymentSubmit error]:', err)
       if (isTurnstileEnabled()) {
@@ -2936,6 +2959,38 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   </span>
                 </div>
               </div>
+
+              {/* Room ID & Password Alert Status */}
+              {notifPermission !== 'unsupported' && (
+                <div className="p-4 bg-[#141414] border border-[#f5c518]/35 rounded-none space-y-2.5 text-left">
+                  <div className="flex items-center gap-2 text-[11px] font-headline font-bold uppercase tracking-wider text-[#f5c518]">
+                    <Bell className="w-3.5 h-3.5 shrink-0" />
+                    <span>Room ID &amp; Password Alert Status</span>
+                  </div>
+                  {notifPermission === 'granted' && (
+                    <p className="text-xs text-[#10B981] font-sans">
+                      Notifications Active — You will receive Room ID &amp; Password alerts here.
+                    </p>
+                  )}
+                  {notifPermission === 'default' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const perm = await requestBrowserNotificationPermission()
+                        setNotifPermission(perm)
+                      }}
+                      className="w-full min-h-[44px] px-4 py-2 text-[11px] font-headline font-black uppercase tracking-wider text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] rounded-none transition-colors cursor-pointer"
+                    >
+                      ALLOW ROOM ID &amp; PASSWORD NOTIFICATIONS
+                    </button>
+                  )}
+                  {notifPermission === 'denied' && (
+                    <p className="text-xs text-[#f29a38] font-sans leading-relaxed">
+                      Browser notifications are blocked — enable notifications for this site in your browser settings to receive Room ID &amp; Password alerts.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Action */}
               <div className="pt-2">
