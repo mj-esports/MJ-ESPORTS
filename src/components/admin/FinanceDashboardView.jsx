@@ -62,6 +62,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
   const [tournamentRefunds, setTournamentRefunds] = useState([])
   const [registrations, setRegistrations] = useState([])
   const [walletTxList, setWalletTxList] = useState([])
+  const [walletPrizeLedger, setWalletPrizeLedger] = useState([])
   const [dbPayoutQueue, setDbPayoutQueue] = useState([])
   const [dbApprovalRequests, setDbApprovalRequests] = useState([])
   const [adminWithdrawals, setAdminWithdrawals] = useState([])
@@ -129,6 +130,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
         refundsRes,
         regRes,
         walletRes,
+        prizeLedgerRes,
         queueData,
         approvalData,
         withdrawalsRes,
@@ -151,6 +153,11 @@ export default function FinanceDashboardView({ tournaments = [] }) {
           .from('wallet_transactions')
           .select('*')
           .order('created_at', { ascending: false }),
+        supabase
+          .from('wallet_ledger')
+          .select('id, amount, transaction_type, direction, created_at')
+          .eq('transaction_type', 'PRIZE_CREDIT')
+          .eq('direction', 'CREDIT'),
         fetchPayoutQueue(),
         fetchPayoutApprovalRequests(),
         fetchAdminWithdrawals(),
@@ -173,6 +180,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
       setTournamentRefunds(refundsRes.data || [])
       setRegistrations(regRes.data || [])
       setWalletTxList(walletRes.data || [])
+      setWalletPrizeLedger(prizeLedgerRes?.data || [])
       setDbPayoutQueue(queueData || [])
       setDbApprovalRequests(approvalData || [])
       setAdminWithdrawals(normalizedWithdrawals)
@@ -247,6 +255,11 @@ export default function FinanceDashboardView({ tournaments = [] }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'wallet_withdrawals' },
+        () => fetchFinanceData({ showSpinner: false })
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'wallet_ledger' },
         () => fetchFinanceData({ showSpinner: false })
       )
       .subscribe()
@@ -370,18 +383,27 @@ export default function FinanceDashboardView({ tournaments = [] }) {
       grossGatewayCollection - cancelledGatewayRefundAmount
     )
 
-    // Strictly Prize Credits & Player Withdrawals (excluded from Entry-Fee Refunds)
-    let totalPrizeCredited = 0
+    // Strictly Prize Credits & Player Withdrawals (grounded in wallet_ledger & wallet_withdrawals)
+    const ledgerPrizeTotal = walletPrizeLedger.reduce(
+      (sum, entry) => sum + Number(entry.amount || 0),
+      0
+    )
+    const legacyPrizeTotal = walletTxList.reduce((sum, w) => {
+      if (w.type === 'Prize Credit' && w.status === 'Completed') {
+        return sum + Number(w.amount || 0)
+      }
+      return sum
+    }, 0)
+    const totalPrizeCredited = walletPrizeLedger.length > 0 ? ledgerPrizeTotal : legacyPrizeTotal
+
     let totalPendingWithdrawals = 0
     let totalApprovedWithdrawals = 0
-
-    walletTxList.forEach((w) => {
+    adminWithdrawals.forEach((w) => {
       const amt = Number(w.amount || 0)
-      if (w.type === 'Prize Credit' && w.status === 'Completed') {
-        totalPrizeCredited += amt
-      } else if (w.type === 'Withdrawal') {
-        if (w.status === 'Pending') totalPendingWithdrawals += amt
-        else if (w.status === 'Completed') totalApprovedWithdrawals += amt
+      if (w.status === 'PENDING' || w.status === 'APPROVED') {
+        totalPendingWithdrawals += amt
+      } else if (w.status === 'PAID') {
+        totalApprovedWithdrawals += amt
       }
     })
 
@@ -413,7 +435,7 @@ export default function FinanceDashboardView({ tournaments = [] }) {
       totalApprovedWithdrawals,
       pendingWithdrawalRequests,
     }
-  }, [gatewayOrders, refundLedger, walletTxList, adminWithdrawals, tournaments])
+  }, [gatewayOrders, refundLedger, walletTxList, walletPrizeLedger, adminWithdrawals, tournaments])
 
   // Tournament Revenue Table Calculations (grounded in real tournament_payments + tournament_refunds)
   const tournamentRevenueList = useMemo(() => {

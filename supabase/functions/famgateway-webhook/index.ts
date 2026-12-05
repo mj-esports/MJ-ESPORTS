@@ -451,7 +451,18 @@ serve(async (req: Request) => {
       console.warn('[famgateway-webhook] Error querying payment_orders registry:', regErr.message)
     }
 
-    const detectedCategory = registryOrder?.category || null
+    let detectedCategory = registryOrder?.category || null
+    if (!detectedCategory) {
+      const { data: fallbackTopup } = await supabaseAdmin
+        .from('wallet_topups')
+        .select('id')
+        .or(`provider_order_id.eq.${orderId},razorpay_order_id.eq.${orderId}`)
+        .maybeSingle()
+
+      if (fallbackTopup) {
+        detectedCategory = 'WALLET'
+      }
+    }
 
     // Keep the shared webhook's wallet callback parsing unchanged. Tournament events
     // use the stricter shared envelope extractor; generic success booleans remain ignored.

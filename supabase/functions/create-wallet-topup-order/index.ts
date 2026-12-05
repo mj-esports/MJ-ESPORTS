@@ -343,13 +343,40 @@ serve(async (req: Request) => {
       )
     }
 
-    payableAmount = orderData.payable_amount ? parseFloat(orderData.payable_amount) : numericAmount
+    const rawPayable = orderData.payable_amount ?? orderData.payableAmount ?? orderData.amount
+    let parsedPayable = numericAmount
+    if (rawPayable !== undefined && rawPayable !== null && rawPayable !== '') {
+      const num = Number(rawPayable)
+      if (!Number.isFinite(num) || isNaN(num) || num <= 0) {
+        return new Response(
+          JSON.stringify({
+            error: 'Payment gateway returned an invalid payable amount.',
+            error_code: 'GATEWAY_INVALID_AMOUNT',
+          }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        )
+      }
+      parsedPayable = num
+    }
+
+    if (Math.round(parsedPayable * 100) !== Math.round(numericAmount * 100)) {
+      console.error(`[create-wallet-topup-order] Gateway payable amount mismatch: expected ₹${numericAmount}, got ₹${parsedPayable}`)
+      return new Response(
+        JSON.stringify({
+          error: `Payment gateway amount mismatch: expected ₹${numericAmount}, received ₹${parsedPayable}.`,
+          error_code: 'GATEWAY_AMOUNT_MISMATCH',
+        }),
+        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    payableAmount = parsedPayable
     upiIntent = orderData.upi_intent || null
     qrUrl = orderData.qr_url || null
     checkoutUrl = orderData.checkout_url || null
     expiresAt = orderData.expires_at_ist || null
 
-    // 11. Register order in shared public.payment_orders registry (Phase 8J)
+    // 11. Register order in shared public.payment_orders registry (fail-closed)
     const { error: regError } = await supabaseAdmin
       .from('payment_orders')
       .upsert({
@@ -367,7 +394,14 @@ serve(async (req: Request) => {
       }, { onConflict: 'provider,provider_order_id' })
 
     if (regError) {
-      console.warn('[create-wallet-topup-order] Payment order registry notice:', regError.message)
+      console.error('[create-wallet-topup-order] CRITICAL: payment_orders registry persistence failed:', regError.message)
+      return new Response(
+        JSON.stringify({
+          error: 'Failed to record payment order in central registry. Please try again.',
+          error_code: 'PAYMENT_ORDERS_REGISTRY_FAILED',
+        }),
+        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
     // 12. Record PENDING top-up in public.wallet_topups
@@ -381,6 +415,7 @@ serve(async (req: Request) => {
         client_idempotency_key: cleanIdempotencyKey,
         provider: 'FAMGATEWAY',
         provider_order_id: orderId,
+        razorpay_order_id: orderId,
         status: 'PENDING',
         metadata: {
           payable_amount: payableAmount,

@@ -1280,6 +1280,112 @@ serve(async (req: Request) => {
       }
     }
 
+    // 5. Reconcile stale PENDING wallet top-up orders
+    let walletScannedCount = 0
+    let walletSettledCount = 0
+    let walletFailedCount = 0
+
+    const { data: pendingTopups, error: pendingTopupsErr } = await supabaseAdmin
+      .from('wallet_topups')
+      .select('id, user_id, wallet_id, amount, currency, provider, provider_order_id, status, created_at')
+      .eq('provider', 'FAMGATEWAY')
+      .eq('status', 'PENDING')
+      .lte('created_at', fiveMinutesAgo)
+      .gte('created_at', twentyFourHoursAgo)
+      .order('created_at', { ascending: true })
+      .limit(50)
+
+    if (pendingTopupsErr) {
+      console.error(`[${runId}] Error fetching pending wallet_topups:`, pendingTopupsErr.message)
+    } else if (pendingTopups && pendingTopups.length > 0) {
+      walletScannedCount = pendingTopups.length
+      for (const topup of pendingTopups) {
+        const topupOrderId = String(topup.provider_order_id || '').trim()
+        if (!topupOrderId || topupOrderId.startsWith('INTENT_')) continue
+
+        try {
+          const verifyEndpoint = famgatewayApiUrl.includes('/verify-order.php')
+            ? `${famgatewayApiUrl}?order_id=${encodeURIComponent(topupOrderId)}`
+            : `${famgatewayApiUrl.replace(/\/+$/, '')}/verify-order.php?order_id=${encodeURIComponent(topupOrderId)}`
+
+          const verifyRes = await fetch(verifyEndpoint, {
+            method: 'GET',
+            headers: {
+              'X-Api-Key': famgatewayApiKey,
+              'Content-Type': 'application/json',
+              'User-Agent': 'MJ-Esports-Reconciler/1.0',
+            },
+            signal: AbortSignal.timeout(8000),
+          })
+
+          if (!verifyRes.ok) continue
+          const verifyData = await verifyRes.json()
+          const gatewayStatus = extractFamGatewayStatus(verifyData) || ''
+          const gatewayFields = extractFamGatewayFields(verifyData)
+
+          if (isFamGatewaySuccessfulStatus(gatewayStatus)) {
+            const paidAmount = Number(gatewayFields.amount)
+            const expectedAmount = Number(topup.amount)
+            if (!Number.isFinite(paidAmount) || paidAmount <= 0 || Math.round(paidAmount * 100) !== Math.round(expectedAmount * 100)) {
+              auditLogs.push({ order_id: topupOrderId, action: 'WALLET_AMOUNT_MISMATCH', expected: expectedAmount, got: paidAmount })
+              continue
+            }
+
+            const paymentRef = getFamGatewaySettlementReference(gatewayFields)
+            if (!paymentRef) {
+              auditLogs.push({ order_id: topupOrderId, action: 'WALLET_MISSING_PAYMENT_REF' })
+              continue
+            }
+
+            const { data: settleRes, error: settleErr } = await supabaseAdmin.rpc('settle_wallet_topup_v2', {
+              p_topup_id: topup.id,
+              p_provider_payment_id: paymentRef,
+              p_provider_order_id: topupOrderId,
+              p_metadata: {
+                source: 'reconcile-famgateway-payments',
+                run_id: runId,
+                bank_utr: gatewayFields.bankUtr || null,
+                gateway_transaction_id: gatewayFields.gatewayTransactionId || null,
+              },
+            })
+
+            if (settleErr || !settleRes?.success) {
+              auditLogs.push({
+                order_id: topupOrderId,
+                action: 'WALLET_SETTLEMENT_REJECTED',
+                error: settleErr?.message || settleRes?.message,
+              })
+            } else {
+              walletSettledCount++
+              verifiedCount++
+              auditLogs.push({ order_id: topupOrderId, action: 'WALLET_TOPUP_SETTLED', topup_id: topup.id })
+            }
+          } else if (
+            FAMGATEWAY_EXPIRED_STATUSES.has(gatewayStatus) ||
+            FAMGATEWAY_FAILED_STATUSES.has(gatewayStatus) ||
+            FAMGATEWAY_CANCELLED_STATUSES.has(gatewayStatus)
+          ) {
+            await supabaseAdmin
+              .from('wallet_topups')
+              .update({ status: 'FAILED', updated_at: new Date().toISOString() })
+              .eq('id', topup.id)
+              .eq('status', 'PENDING')
+
+            await supabaseAdmin
+              .from('payment_orders')
+              .update({ status: 'FAILED', updated_at: new Date().toISOString() })
+              .eq('provider', 'FAMGATEWAY')
+              .eq('provider_order_id', topupOrderId)
+
+            walletFailedCount++
+            auditLogs.push({ order_id: topupOrderId, action: 'WALLET_TOPUP_FAILED', gateway_status: gatewayStatus })
+          }
+        } catch (walletEx: any) {
+          console.warn(`[${runId}] Exception reconciling wallet top-up ${topupOrderId}:`, walletEx?.message || walletEx)
+        }
+      }
+    }
+
     const durationMs = Date.now() - startTime
 
     return new Response(
@@ -1298,6 +1404,9 @@ serve(async (req: Request) => {
           orphans_reconciled: orphanReconciledCount,
           orphans_dismissed: orphanDismissedCount,
           orphans_held_for_review: orphanHeldForReviewCount,
+          wallet_topups_scanned: walletScannedCount,
+          wallet_topups_settled: walletSettledCount,
+          wallet_topups_failed: walletFailedCount,
         },
         audit_logs: auditLogs,
       }),

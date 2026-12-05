@@ -291,6 +291,7 @@ export default function WalletPage() {
           upiIntent: orderRes.upi_intent,
           qrUrl: orderRes.qr_url,
           checkoutUrl: orderRes.checkout_url,
+          expiresAt: orderRes.expires_at || null,
         })
         setTopupStatus('AWAITING_PAYMENT')
       }
@@ -353,6 +354,7 @@ export default function WalletPage() {
           setTopupStatus(null)
           setIsSubmittingTopup(false)
           setAmountInput('')
+          setTopupIdempotencyKey(null)
           syncWalletData()
           return
         }
@@ -401,6 +403,7 @@ export default function WalletPage() {
         setTopupStatus(null)
         setIsSubmittingTopup(false)
         setAmountInput('')
+        setTopupIdempotencyKey(null)
         syncWalletData()
       } else {
         showError(
