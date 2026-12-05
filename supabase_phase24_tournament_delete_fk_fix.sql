@@ -70,3 +70,33 @@ ALTER TABLE public.tournament_refunds
   FOREIGN KEY (payment_id)
   REFERENCES public.tournament_payments(id)
   ON DELETE SET NULL;
+
+DROP POLICY IF EXISTS "Admins delete tournament_payments" ON public.tournament_payments;
+CREATE POLICY "Admins delete tournament_payments"
+  ON public.tournament_payments
+  FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins delete payout_queue" ON public.payout_queue;
+CREATE POLICY "Admins delete payout_queue"
+  ON public.payout_queue
+  FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins update tournament_refunds" ON public.tournament_refunds;
+CREATE POLICY "Admins update tournament_refunds"
+  ON public.tournament_refunds
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "Admins update wallet_registration_reservations" ON public.wallet_registration_reservations;
+CREATE POLICY "Admins update wallet_registration_reservations"
+  ON public.wallet_registration_reservations
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
