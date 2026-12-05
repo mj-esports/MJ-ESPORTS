@@ -58,3 +58,15 @@ BEGIN
 END $$;
 
 NOTIFY pgrst, 'reload schema';
+
+ALTER TABLE public.tournament_refunds
+  ALTER COLUMN payment_id DROP NOT NULL;
+
+ALTER TABLE public.tournament_refunds
+  DROP CONSTRAINT IF EXISTS tournament_refunds_payment_id_fkey;
+
+ALTER TABLE public.tournament_refunds
+  ADD CONSTRAINT tournament_refunds_payment_id_fkey
+  FOREIGN KEY (payment_id)
+  REFERENCES public.tournament_payments(id)
+  ON DELETE SET NULL;
