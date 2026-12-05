@@ -15,6 +15,14 @@ serve(async (req: Request) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  return new Response(
+    JSON.stringify({
+      error: 'Wallet top-ups are temporarily paused',
+      error_code: 'WALLET_PAUSED',
+    }),
+    { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+  )
+
   try {
     const authHeader = req.headers.get('Authorization')
     if (!authHeader) {

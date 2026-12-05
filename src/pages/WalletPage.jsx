@@ -660,6 +660,22 @@ export default function WalletPage() {
           </div>
         </section>
 
+        {/* Wallet Maintenance / Paused Banner */}
+        <div
+          role="status"
+          className="p-4 rounded-none border border-[#f5c518]/40 bg-[#141414] text-white flex items-start gap-3 font-sans"
+        >
+          <AlertCircle className="w-5 h-5 shrink-0 text-[#f5c518] mt-0.5" />
+          <div className="space-y-0.5">
+            <p className="text-xs font-headline font-bold uppercase tracking-wider text-[#f5c518]">
+              Wallet Top-Ups &amp; Withdrawals Temporarily Paused
+            </p>
+            <p className="text-xs text-[#A3A3A3]">
+              Wallet top-ups and withdrawals are temporarily paused. Direct UPI tournament registration remains active.
+            </p>
+          </div>
+        </div>
+
         {/* Global Error Banner */}
         {walletError && (
           <div className="p-4 rounded-none border border-red-900/50 bg-red-950/20 text-red-400 flex items-center justify-between gap-3 font-sans">
@@ -743,22 +759,15 @@ export default function WalletPage() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setWithdrawAmountInput('')
-                  setUpiIdInput('')
-                  setBankAccountNumber('')
-                  setBankAccountConfirm('')
-                  setBankIfsc('')
-                  setBankAccountHolder('')
-                  setBankName('')
-                  setWithdrawalPayoutMethod('UPI')
-                  setWithdrawalIdempotencyKey(null)
-                  setIsWithdrawModalOpen(true)
-                }}
-                className="py-3 px-4 bg-[#f5c518] hover:bg-[#f29a38] text-[#090909] font-headline font-black uppercase tracking-wider rounded-none text-xs sm:text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer min-h-[44px]"
+                disabled
+                title="Withdrawals are temporarily paused."
+                className="py-3 px-4 bg-[#181818] text-[#71717A] border border-white/10 font-headline font-bold uppercase tracking-wider rounded-none text-xs sm:text-sm flex items-center justify-center gap-2 cursor-not-allowed opacity-70 min-h-[44px]"
               >
                 <ArrowUpRight className="w-4 h-4 shrink-0" />
-                <span>Withdraw Money</span>
+                <span>Request Withdrawal</span>
+                <span className="text-[9px] uppercase tracking-wider text-[#A3A3A3] bg-[#27272A] px-1.5 py-0.5 rounded-none font-mono">
+                  PAUSED
+                </span>
               </button>
             </div>
           </article>

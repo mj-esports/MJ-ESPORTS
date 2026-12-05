@@ -3474,58 +3474,24 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                     </span>
                   </div>
 
-                  {/* Selectable Wallet Option */}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPaymentMethod('wallet')}
-                    className={`w-full text-left p-2.5 bg-[#181818] rounded-none border transition-colors cursor-pointer space-y-1.5 ${selectedPaymentMethod === 'wallet'
-                      ? 'border-[#f5c518]'
-                      : 'border-white/10 hover:border-white/25'
-                      }`}
-                  >
+                  {/* Wallet Payment Temporarily Paused Notice */}
+                  <div className="w-full text-left p-2.5 bg-[#181818] rounded-none border border-white/10 space-y-1 opacity-80">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs text-[#a3a3a3] font-medium">Available MJ Wallet Balance:</span>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-white">
-                          {walletLoading ? 'Checking...' : `₹${userWalletBalance.toFixed(2)}`}
-                        </span>
-                        {selectedPaymentMethod === 'wallet' && (
-                          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-[#f5c518] text-[#090909]">
-                            Selected
-                          </span>
-                        )}
-                      </div>
+                      <span className="text-xs text-[#a3a3a3] font-medium">MJ Wallet Payments</span>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 bg-[#27272A] text-[#a3a3a3]">
+                        PAUSED
+                      </span>
                     </div>
-
-                    {hasSufficientWalletBalance ? (
-                      <div className="flex items-center gap-2 p-2 bg-[#10B981]/10 border border-[#10B981]/30 rounded-none text-[11px] text-[#10B981]">
-                        <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        <span>Wallet balance is sufficient. Pay directly from your wallet with zero gateway charges.</span>
-                      </div>
-                    ) : (
-                      <div className="space-y-1 p-2 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-none">
-                        <div className="flex items-center justify-between text-[11px] text-[#ef4444] font-semibold">
-                          <div className="flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span>Wallet Shortfall:</span>
-                          </div>
-                          <span className="font-mono font-bold">₹{walletShortfall.toFixed(2)}</span>
-                        </div>
-                        <p className="text-[10px] text-[#a3a3a3]">
-                          Your wallet has ₹{userWalletBalance.toFixed(2)}. Pay ₹{numericEntryFee.toFixed(2)} via UPI (FamGateway) or top up your wallet.
-                        </p>
-                      </div>
-                    )}
-                  </button>
+                    <p className="text-[10px] text-[#a3a3a3]">
+                      Wallet-based slot payments are temporarily paused. Please complete registration via UPI Direct Checkout below.
+                    </p>
+                  </div>
 
                   {/* Selectable FamGateway UPI Option */}
                   <button
                     type="button"
                     onClick={() => setSelectedPaymentMethod('upi')}
-                    className={`w-full text-left flex items-center justify-between p-2.5 bg-[#181818] border rounded-none transition-colors cursor-pointer ${selectedPaymentMethod === 'upi'
-                      ? 'border-[#f5c518]'
-                      : 'border-white/10 hover:border-white/25'
-                      }`}
+                    className="w-full text-left flex items-center justify-between p-2.5 bg-[#181818] border border-[#f5c518] rounded-none transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2">
                       <Smartphone className="w-4 h-4 text-[#f5c518]" />
@@ -3617,35 +3583,6 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   >
                     Complete Registration
                   </LoadingButton>
-                ) : hasSufficientWalletBalance ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <LoadingButton
-                      type="button"
-                      onClick={handleWalletPaymentSubmit}
-                      loading={isSubmitting && submittingStep.includes('Wallet')}
-                      loadingText={submittingStep || 'Debiting Wallet...'}
-                      disabled={!isFormValid || isSubmitting}
-                      className={`min-h-[44px] px-5 text-xs font-headline font-black uppercase tracking-wider transition-colors rounded-none flex items-center gap-2 cursor-pointer ${selectedPaymentMethod === 'wallet'
-                        ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38]'
-                        : 'text-[#f5c518] bg-[#181818] border border-[#f5c518]/50 hover:bg-[#f5c518] hover:text-[#090909]'
-                        }`}
-                    >
-                      {`Pay ₹${numericEntryFee.toFixed(2)} from Wallet`}
-                    </LoadingButton>
-
-                    <LoadingButton
-                      type="submit"
-                      loading={isSubmitting && !submittingStep.includes('Wallet')}
-                      loadingText={submittingStep || 'Opening UPI Payment...'}
-                      disabled={!isFormValid || isSubmitting}
-                      className={`min-h-[44px] px-4 text-xs font-headline font-bold uppercase tracking-wider transition-colors rounded-none cursor-pointer ${selectedPaymentMethod === 'upi'
-                        ? 'text-[#090909] bg-[#f5c518] hover:bg-[#ffdc4b] font-black'
-                        : 'text-[#a3a3a3] hover:text-white bg-[#181818] border border-white/15'
-                        }`}
-                    >
-                      Pay via UPI
-                    </LoadingButton>
-                  </div>
                 ) : (
                   <LoadingButton
                     type="submit"
