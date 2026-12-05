@@ -12,49 +12,6 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
-/**
- * Constant-time comparison between two ASCII/hex strings to prevent timing side-channel attacks.
- */
-function constantTimeCompare(a: string, b: string): boolean {
-  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
-  let mismatch = 0
-  for (let i = 0; i < a.length; i++) {
-    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i)
-  }
-  return mismatch === 0
-}
-
-/**
- * Computes HMAC-SHA256 and verifies against expected hex signature using constant-time comparison.
- */
-async function verifyHmacSha256(data: string, signature: string, secret: string): Promise<boolean> {
-  if (!secret || !secret.trim() || !signature || !signature.trim() || !data) return false
-  try {
-    const encoder = new TextEncoder()
-    const keyData = encoder.encode(secret.trim())
-    const cryptoKey = await crypto.subtle.importKey(
-      'raw',
-      keyData,
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    )
-    const signatureBuffer = await crypto.subtle.sign(
-      'HMAC',
-      cryptoKey,
-      encoder.encode(data)
-    )
-    const hashArray = Array.from(new Uint8Array(signatureBuffer))
-    const generatedHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('').toLowerCase()
-    const providedHex = signature.trim().toLowerCase()
-
-    return constantTimeCompare(generatedHex, providedHex)
-  } catch (err) {
-    console.error('[verify-wallet-topup HMAC Exception]:', err)
-    return false
-  }
-}
-
 serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -72,13 +29,24 @@ serve(async (req: Request) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || ''
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || ''
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
-    const razorpayKeySecret = (Deno.env.get('FAMGATEWAY_API_KEY') || Deno.env.get('RAZORPAY_KEY_SECRET') || '').trim()
-    const famgatewayApiKey = razorpayKeySecret
+    const famgatewayApiKey = (Deno.env.get('FAMGATEWAY_API_KEY') || '').trim()
     const famgatewayApiUrl = (Deno.env.get('FAMGATEWAY_API_URL') || 'https://famgateway.in/api').trim()
+    const famgatewayWalletEnabled = (Deno.env.get('FAMGATEWAY_WALLET_ENABLED') || 'false').trim().toLowerCase() === 'true'
+
+    // Guarded Feature Flag: Reject top-up verification when wallet top-up is disabled
+    if (!famgatewayWalletEnabled) {
+      return new Response(
+        JSON.stringify({
+          error: 'Online wallet top-up is currently undergoing compliance review and is temporarily disabled.',
+          error_code: 'WALLET_TOPUP_DISABLED',
+        }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
     // Fail-closed secret validation: Reject missing, empty, or whitespace-only keys
-    if (!razorpayKeySecret) {
-      console.error('[verify-wallet-topup] Gateway secret is not configured in Supabase Edge Function Secrets')
+    if (!famgatewayApiKey) {
+      console.error('[verify-wallet-topup] FAMGATEWAY_API_KEY is not configured in Supabase Edge Function Secrets')
       return new Response(
         JSON.stringify({
           error: 'Wallet top-up verification service is misconfigured (secret missing).',
@@ -129,7 +97,7 @@ serve(async (req: Request) => {
       )
     }
 
-    const { order_id, payment_id, signature } = body
+    const { order_id } = body
     const candidateOrderId = order_id || body.orderId
     if (!candidateOrderId || typeof candidateOrderId !== 'string' || candidateOrderId.trim().length === 0) {
       return new Response(
@@ -139,9 +107,12 @@ serve(async (req: Request) => {
     }
 
     const cleanOrderId = candidateOrderId.trim()
-    if (cleanOrderId.length > 128) {
+    if (!/^[A-Za-z0-9_-]{4,128}$/.test(cleanOrderId)) {
       return new Response(
-        JSON.stringify({ error: 'order_id exceeds allowable length limit' }),
+        JSON.stringify({
+          error: 'Invalid order_id format',
+          error_code: 'INVALID_ORDER_ID',
+        }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
     }
@@ -197,121 +168,112 @@ serve(async (req: Request) => {
       )
     }
 
-    // 6. Signature / Gateway Verification
-    let verifiedUtr: string = cleanOrderId
+    // 6. FamGateway Direct Server Verification: GET /verify-order.php?order_id={order_id}
+    let verifyEndpoint = `${famgatewayApiUrl.replace(/\/+$/, '')}/verify-order.php?order_id=${encodeURIComponent(cleanOrderId)}`
+    if (famgatewayApiUrl.includes('/verify-order.php')) {
+      verifyEndpoint = `${famgatewayApiUrl}?order_id=${encodeURIComponent(cleanOrderId)}`
+    }
 
-    // If HMAC signature is provided (legacy or webhook test simulation), verify signature
-    if (signature && typeof signature === 'string' && signature.trim().length > 0) {
-      const cleanPaymentId = String(payment_id || '').trim()
-      const signaturePayload = `${cleanOrderId}|${cleanPaymentId}`
-      const isValidHmac = await verifyHmacSha256(signaturePayload, signature.trim(), famgatewayApiKey)
-      if (!isValidHmac) {
-        console.warn(`[verify-wallet-topup] Invalid HMAC signature for order ${cleanOrderId}`)
-        return new Response(
-          JSON.stringify({ error: 'Invalid Razorpay cryptographic signature' }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-      verifiedUtr = cleanPaymentId || cleanOrderId
-    } else {
-      // FamGateway Direct Server Verification: GET /verify-order.php?order_id={order_id}
-      let verifyEndpoint = `${famgatewayApiUrl.replace(/\/+$/, '')}/verify-order.php?order_id=${encodeURIComponent(cleanOrderId)}`
-      if (famgatewayApiUrl.includes('/verify-order.php')) {
-        verifyEndpoint = `${famgatewayApiUrl}?order_id=${encodeURIComponent(cleanOrderId)}`
-      }
+    const verifyRes = await fetch(verifyEndpoint, {
+      method: 'GET',
+      headers: {
+        'X-Api-Key': famgatewayApiKey,
+        'Content-Type': 'application/json',
+        'User-Agent': 'MJ-Esports-Backend/1.0',
+      },
+    })
 
-      const verifyRes = await fetch(verifyEndpoint, {
-        method: 'GET',
-        headers: {
-          'X-Api-Key': famgatewayApiKey,
-          'Content-Type': 'application/json',
-          'User-Agent': 'MJ-Esports-Backend/1.0',
-        },
-      })
+    if (!verifyRes.ok) {
+      console.warn(`[verify-wallet-topup] FamGateway Verify HTTP ${verifyRes.status}`)
+      return new Response(
+        JSON.stringify({
+          success: false,
+          status: 'PENDING',
+          message: 'Payment verification in progress. Awaiting bank confirmation.',
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
-      if (!verifyRes.ok) {
-        console.warn(`[verify-wallet-topup] FamGateway Verify HTTP ${verifyRes.status}`)
-        return new Response(
-          JSON.stringify({
-            success: false,
-            status: 'PENDING',
-            message: 'Payment verification in progress. Awaiting bank confirmation.',
-          }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
+    const verifyData = await verifyRes.json()
+    const dataObj = (typeof verifyData?.data === 'object' && verifyData?.data !== null) ? verifyData.data : {}
+    const gatewayStatus = String(
+      dataObj.status ??
+      verifyData?.status ??
+      dataObj.payment_status ??
+      verifyData?.payment_status ??
+      ''
+    ).trim().toLowerCase()
 
-      const verifyData = await verifyRes.json()
-      const dataObj = (typeof verifyData?.data === 'object' && verifyData?.data !== null) ? verifyData.data : {}
-      const gatewayStatus = String(
-        dataObj.status ??
-        verifyData?.status ??
-        dataObj.payment_status ??
-        verifyData?.payment_status ??
-        ''
-      ).trim().toLowerCase()
+    if (!FAMGATEWAY_SUCCESS_STATUSES.has(gatewayStatus)) {
+      return new Response(
+        JSON.stringify({
+          success: false,
+          status: 'PENDING',
+          message: 'Payment confirmation pending with bank.',
+        }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
-      if (!FAMGATEWAY_SUCCESS_STATUSES.has(gatewayStatus)) {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            status: 'PENDING',
-            message: 'Payment confirmation pending with bank.',
-          }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
+    // Exact monetary equality check in integer paise
+    const rawGatewayAmount = dataObj.amount ?? verifyData?.amount
+    if (rawGatewayAmount === undefined || rawGatewayAmount === null || rawGatewayAmount === '') {
+      return new Response(
+        JSON.stringify({
+          error: 'Payment gateway returned missing payment amount',
+          error_code: 'INVALID_AMOUNT',
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
-      // Exact monetary equality check in integer paise
-      const rawGatewayAmount = dataObj.amount ?? verifyData?.amount
-      if (rawGatewayAmount === undefined || rawGatewayAmount === null || rawGatewayAmount === '') {
-        return new Response(
-          JSON.stringify({
-            error: 'Payment gateway returned missing payment amount',
-            error_code: 'INVALID_AMOUNT',
-          }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
+    const verifiedAmount = Number(rawGatewayAmount)
+    const expectedAmount = Number(topup.amount)
 
-      const verifiedAmount = Number(rawGatewayAmount)
-      const expectedAmount = Number(topup.amount)
+    if (!Number.isFinite(verifiedAmount) || isNaN(verifiedAmount) || verifiedAmount <= 0) {
+      return new Response(
+        JSON.stringify({
+          error: 'Payment gateway returned malformed payment amount',
+          error_code: 'INVALID_AMOUNT',
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
-      if (!Number.isFinite(verifiedAmount) || isNaN(verifiedAmount) || verifiedAmount <= 0) {
-        return new Response(
-          JSON.stringify({
-            error: 'Payment gateway returned malformed payment amount',
-            error_code: 'INVALID_AMOUNT',
-          }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
+    const verifiedPaise = Math.round(verifiedAmount * 100)
+    const expectedPaise = Math.round(expectedAmount * 100)
 
-      const verifiedPaise = Math.round(verifiedAmount * 100)
-      const expectedPaise = Math.round(expectedAmount * 100)
+    if (verifiedPaise !== expectedPaise) {
+      console.warn(`[verify-wallet-topup] Amount mismatch: Expected ₹${expectedAmount}, Gateway verified ₹${verifiedAmount}`)
+      return new Response(
+        JSON.stringify({
+          error: 'Payment amount mismatch between gateway and top-up order',
+          error_code: 'AMOUNT_MISMATCH',
+          expected_amount: expectedAmount,
+          verified_amount: verifiedAmount,
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
 
-      if (verifiedPaise !== expectedPaise) {
-        console.warn(`[verify-wallet-topup] Amount mismatch: Expected ₹${expectedAmount}, Gateway verified ₹${verifiedAmount}`)
-        return new Response(
-          JSON.stringify({
-            error: 'Payment amount mismatch between gateway and top-up order',
-            error_code: 'AMOUNT_MISMATCH',
-            expected_amount: expectedAmount,
-            verified_amount: verifiedAmount,
-          }),
-          { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        )
-      }
-
-      verifiedUtr = String(
-        dataObj.utr ||
-        verifyData?.utr ||
-        dataObj.transaction_id ||
-        verifyData?.transaction_id ||
-        dataObj.bank_rrn ||
-        verifyData?.bank_rrn ||
-        cleanOrderId
-      ).trim()
+    const rawSettlementRef =
+      dataObj.utr ||
+      verifyData?.utr ||
+      dataObj.transaction_id ||
+      verifyData?.transaction_id ||
+      dataObj.bank_rrn ||
+      verifyData?.bank_rrn ||
+      ''
+    const verifiedUtr = String(rawSettlementRef).trim()
+    if (!verifiedUtr || verifiedUtr === cleanOrderId) {
+      return new Response(
+        JSON.stringify({
+          error: 'Payment gateway confirmation missing valid settlement reference (UTR).',
+          error_code: 'MISSING_PAYMENT_REFERENCE',
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
     }
 
     // 7. Check global payment reference uniqueness across public.payment_settlements & public.wallet_topups (Phase 8J)
@@ -331,12 +293,26 @@ serve(async (req: Request) => {
       )
     }
 
-    const { data: existingPayment, error: paymentCheckError } = await supabaseAdmin
-      .from('wallet_topups')
-      .select('id')
-      .or(`provider_payment_id.eq.${verifiedUtr},razorpay_payment_id.eq.${verifiedUtr}`)
-      .neq('id', topup.id)
-      .maybeSingle()
+    const [
+      { data: existingProviderPayment, error: providerCheckError },
+      { data: existingLegacyPayment, error: legacyCheckError },
+    ] = await Promise.all([
+      supabaseAdmin
+        .from('wallet_topups')
+        .select('id')
+        .eq('provider_payment_id', verifiedUtr)
+        .neq('id', topup.id)
+        .maybeSingle(),
+      supabaseAdmin
+        .from('wallet_topups')
+        .select('id')
+        .eq('razorpay_payment_id', verifiedUtr)
+        .neq('id', topup.id)
+        .maybeSingle(),
+    ])
+
+    const paymentCheckError = providerCheckError || legacyCheckError
+    const existingPayment = existingProviderPayment || existingLegacyPayment
 
     if (paymentCheckError) {
       console.error('[verify-wallet-topup] Error checking payment uniqueness:', paymentCheckError)

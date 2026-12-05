@@ -187,11 +187,8 @@ function isTournamentRegistrationClosed(
 
   // 1. Authoritative lifecycle status check (matches frontend TournamentContext & SQL rules)
   if (tourney.status && typeof tourney.status === 'string') {
-    const normStatus = tourney.status.trim()
-    if (normStatus === 'Live' || normStatus === 'Completed' || normStatus === 'Cancelled') {
-      return true
-    }
-    if (!referenceTime && normStatus !== 'Registration Open') {
+    const normStatus = tourney.status.trim().toLowerCase()
+    if (normStatus !== 'registration open') {
       return true
     }
   }
@@ -213,6 +210,15 @@ function isTournamentRegistrationClosed(
   }
 
   return false
+}
+
+function constantTimeCompare(a: string, b: string): boolean {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false
+  let mismatch = 0
+  for (let i = 0; i < a.length; i++) {
+    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  }
+  return mismatch === 0
 }
 
 const corsHeaders = {
@@ -244,7 +250,7 @@ serve(async (req: Request) => {
       const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i)
       if (bearerMatch) {
         const token = bearerMatch[1].trim()
-        isServiceRole = token === supabaseServiceKey.trim()
+        isServiceRole = constantTimeCompare(token, supabaseServiceKey.trim())
       }
     }
 

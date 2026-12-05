@@ -181,11 +181,8 @@ function isTournamentRegistrationClosed(
 
   // 1. Authoritative lifecycle status check (matches frontend TournamentContext & SQL rules)
   if (tourney.status && typeof tourney.status === 'string') {
-    const normStatus = tourney.status.trim()
-    if (normStatus === 'Live' || normStatus === 'Completed' || normStatus === 'Cancelled') {
-      return true
-    }
-    if (!referenceTime && normStatus !== 'Registration Open') {
+    const normStatus = tourney.status.trim().toLowerCase()
+    if (normStatus !== 'registration open') {
       return true
     }
   }
@@ -492,9 +489,9 @@ serve(async (req: Request) => {
         amountValidationError = `Payment amount must be a positive finite number (received: ${rawAmount})`
       }
     }
-    const rawCurrency = activeFields.currency || 'INR'
+    const rawCurrency = useTournamentParser ? activeFields.currency : (activeFields.currency || 'INR')
     if (rawCurrency !== 'INR') {
-      amountValidationError = `Currency must be INR (received: ${rawCurrency})`
+      amountValidationError = `Currency must be INR (received: ${rawCurrency || 'missing'})`
     }
 
     let processingStatus = 'PROCESSED'
