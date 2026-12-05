@@ -25,6 +25,8 @@ import {
   markAllNotificationsAsRead,
   subscribeToUserNotifications,
   triggerBrowserNotification,
+  getBrowserNotificationPermission,
+  subscribeUserToWebPush,
 } from '../../services/notificationService'
 import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 import {
@@ -192,6 +194,10 @@ export default function Navbar() {
     }
 
     let isMounted = true
+
+    if (getBrowserNotificationPermission() === 'granted') {
+      subscribeUserToWebPush(user.id).catch(() => {})
+    }
 
     // 1. Initial fetch bounded to recent 30 items
     fetchUserNotifications(user.id, { limit: 30 })

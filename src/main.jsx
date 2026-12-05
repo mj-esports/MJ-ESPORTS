@@ -19,6 +19,14 @@ if (typeof window !== 'undefined') {
     }
     console.warn('[Global Unhandled Rejection Caught]:', message)
   })
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.warn('[ServiceWorker registration notice]:', err?.message || err)
+      })
+    })
+  }
 }
 
 createRoot(document.getElementById('root')).render(

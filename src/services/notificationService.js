@@ -274,21 +274,100 @@ export function getBrowserNotificationPermission() {
   return window.Notification.permission || 'default'
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/')
+  const rawData = window.atob(base64)
+  const outputArray = new Uint8Array(rawData.length)
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i)
+  }
+  return outputArray
+}
+
+/**
+ * Subscribes the current browser to Web Push (VAPID) and upserts the subscription
+ * in public.push_subscriptions for background delivery when the browser is closed.
+ *
+ * @param {string} userId
+ * @returns {Promise<PushSubscription|null>}
+ */
+export async function subscribeUserToWebPush(userId) {
+  if (!isSupabaseConfigured || !userId) return null
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return null
+  }
+
+  const vapidPublicKey = (import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim()
+  if (!vapidPublicKey) {
+    return null
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready
+    let subscription = await registration.pushManager.getSubscription()
+    if (!subscription) {
+      const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey)
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey,
+      })
+    }
+
+    const subJson = subscription?.toJSON ? subscription.toJSON() : null
+    if (!subJson?.endpoint || !subJson?.keys?.p256dh || !subJson?.keys?.auth) {
+      return subscription
+    }
+
+    const { error } = await supabase
+      .from('push_subscriptions')
+      .upsert(
+        {
+          user_id: userId,
+          endpoint: subJson.endpoint,
+          p256dh: subJson.keys.p256dh,
+          auth: subJson.keys.auth,
+          user_agent: navigator.userAgent || null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'endpoint' }
+      )
+
+    if (error) {
+      console.warn('[notificationService] push_subscriptions upsert warn:', error.message)
+    }
+
+    return subscription
+  } catch (err) {
+    console.warn('[notificationService] subscribeUserToWebPush warn:', err?.message || err)
+    return null
+  }
+}
+
 /**
  * Safely requests browser Notification permission inside a user gesture.
+ * When granted and userId is provided, registers the Web Push subscription.
  *
+ * @param {string} [userId]
  * @returns {Promise<'granted' | 'denied' | 'default' | 'unsupported'>}
  */
-export async function requestBrowserNotificationPermission() {
+export async function requestBrowserNotificationPermission(userId = null) {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported'
   }
   try {
-    if (window.Notification.permission === 'granted' || window.Notification.permission === 'denied') {
-      return window.Notification.permission
+    let permission = window.Notification.permission || 'default'
+    if (permission !== 'granted' && permission !== 'denied') {
+      permission = (await window.Notification.requestPermission()) || window.Notification.permission || 'default'
     }
-    const permission = await window.Notification.requestPermission()
-    return permission || window.Notification.permission || 'default'
+    if (permission === 'granted' && userId) {
+      await subscribeUserToWebPush(userId)
+    }
+    return permission
   } catch (err) {
     console.warn('[notificationService] requestBrowserNotificationPermission warn:', err)
     return window.Notification.permission || 'default'
@@ -301,13 +380,31 @@ export async function requestBrowserNotificationPermission() {
  *
  * @param {object} notif
  */
-export function triggerBrowserNotification(notif) {
+export async function triggerBrowserNotification(notif) {
   if (!notif || getBrowserNotificationPermission() !== 'granted') return null
+  const title = notif.title || 'MJ Esports Alert'
+  const options = {
+    body: notif.message || '',
+    icon: '/favicon.ico',
+    badge: '/favicon.ico',
+    tag: notif.id ? String(notif.id) : 'mj-esports-room',
+    renotify: true,
+    vibrate: [200, 100, 200],
+    data: { url: notif.link || '/' },
+  }
+
   try {
-    const title = notif.title || 'MJ Esports Alert'
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.ready
+      if (registration && typeof registration.showNotification === 'function') {
+        await registration.showNotification(title, options)
+        return registration
+      }
+    }
+
     const instance = new window.Notification(title, {
-      body: notif.message || '',
-      tag: notif.id ? String(notif.id) : undefined,
+      body: options.body,
+      tag: options.tag,
     })
     instance.onclick = () => {
       try {
