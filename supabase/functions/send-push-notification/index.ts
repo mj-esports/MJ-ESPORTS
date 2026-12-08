@@ -1,4 +1,4 @@
-// Supabase Edge Function: send-push-notification
+﻿// Supabase Edge Function: send-push-notification
 // Delivers background Web Push (VAPID) notifications on public.notifications INSERT webhook events
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -25,14 +25,19 @@ serve(async (req: Request) => {
 
   try {
     const webhookSecret = (Deno.env.get('SEND_PUSH_WEBHOOK_SECRET') || '').trim()
-    if (webhookSecret) {
-      const provided = (req.headers.get('x-webhook-secret') || '').trim()
-      if (provided !== webhookSecret) {
-        return new Response(JSON.stringify({ error: 'Unauthorized webhook request' }), {
-          status: 401,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        })
-      }
+    if (!webhookSecret) {
+      console.error('[send-push-notification] SEND_PUSH_WEBHOOK_SECRET is not configured')
+      return new Response(JSON.stringify({ error: 'Webhook secret not configured' }), {
+        status: 500,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const provided = (req.headers.get('x-webhook-secret') || '').trim()
+    if (provided !== webhookSecret) {
+      return new Response(JSON.stringify({ error: 'Unauthorized webhook request' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim()
@@ -142,3 +147,4 @@ serve(async (req: Request) => {
     )
   }
 })
+

@@ -1,8 +1,9 @@
-// Supabase Edge Function: verify-famgateway-payment
+﻿// Supabase Edge Function: verify-famgateway-payment
 // Server-side verification of FamGateway payments for tournament entry fees
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { enforceRateLimit, buildRateLimitResponse } from '../_shared/rateLimit.ts'
 import {
   extractFamGatewayFields,
   extractFamGatewayStatus,
@@ -346,6 +347,27 @@ serve(async (req: Request) => {
         .eq('tournament_id', cleanTournamentId)
         .maybeSingle(),
     ])
+
+    if (authError || !user) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized: invalid or expired session' }),
+        { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
+    const rateCheck = await enforceRateLimit(
+      supabaseAdmin,
+      `verify-famgateway-payment:user:${user.id}`,
+      15,
+      60
+    )
+    if (!rateCheck.allowed) {
+      return buildRateLimitResponse(
+        rateCheck.retryAfterSeconds,
+        corsHeaders,
+        'Too many payment verification attempts. Please wait a few seconds before checking again.'
+      )
+    }
 
     // Strict auth check FIRST before exposing any payment record outcome
     if (authError || !user) {
@@ -708,8 +730,8 @@ serve(async (req: Request) => {
         return new Response(
           JSON.stringify({
             error: isUnderpayment
-              ? `Paid amount (₹${verifiedAmount.toFixed(2)}) is less than required fee (₹${expectedAmount.toFixed(2)})`
-              : `Paid amount (₹${verifiedAmount.toFixed(2)}) exceeds required fee (₹${expectedAmount.toFixed(2)})`,
+              ? `Paid amount (â‚¹${verifiedAmount.toFixed(2)}) is less than required fee (â‚¹${expectedAmount.toFixed(2)})`
+              : `Paid amount (â‚¹${verifiedAmount.toFixed(2)}) exceeds required fee (â‚¹${expectedAmount.toFixed(2)})`,
             error_code: 'AMOUNT_MISMATCH',
             expected_amount: expectedAmount,
             verified_amount: verifiedAmount,
@@ -1007,4 +1029,5 @@ serve(async (req: Request) => {
     )
   }
 })
+
 

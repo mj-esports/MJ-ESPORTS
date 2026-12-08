@@ -1,8 +1,9 @@
-// Supabase Edge Function: create-famgateway-order
+﻿// Supabase Edge Function: create-famgateway-order
 // Authoritative creation of FamGateway API v2 orders for tournament entry fees
 
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { enforceRateLimit, buildRateLimitResponse } from '../_shared/rateLimit.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -186,6 +187,20 @@ serve(async (req: Request) => {
 
     // 3. Admin client for authoritative DB checks & payment recording
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
+
+    const orderRateCheck = await enforceRateLimit(
+      supabaseAdmin,
+      `create-famgateway-order:user:${user.id}`,
+      10,
+      60
+    )
+    if (!orderRateCheck.allowed) {
+      return buildRateLimitResponse(
+        orderRateCheck.retryAfterSeconds,
+        corsHeaders,
+        'Too many order creation attempts. Please wait a moment and try again.'
+      )
+    }
 
     const { data: tournament, error: tournError } = await supabaseAdmin
       .from('tournaments')
@@ -751,11 +766,11 @@ serve(async (req: Request) => {
     const expectedPaise = Math.round(numericFee * 100)
     const payablePaise = Math.round(parsedPayable * 100)
     if (payablePaise !== expectedPaise) {
-      console.error(`[create-famgateway-order] Gateway payable amount mismatch: expected ₹${numericFee}, got ₹${parsedPayable}`)
-      await markIntentFailed('GATEWAY_AMOUNT_MISMATCH', `Gateway amount ₹${parsedPayable} does not match tournament entry fee ₹${numericFee}`)
+      console.error(`[create-famgateway-order] Gateway payable amount mismatch: expected â‚¹${numericFee}, got â‚¹${parsedPayable}`)
+      await markIntentFailed('GATEWAY_AMOUNT_MISMATCH', `Gateway amount â‚¹${parsedPayable} does not match tournament entry fee â‚¹${numericFee}`)
       return new Response(
         JSON.stringify({
-          error: `Payment gateway amount mismatch: expected ₹${numericFee}, received ₹${parsedPayable}.`,
+          error: `Payment gateway amount mismatch: expected â‚¹${numericFee}, received â‚¹${parsedPayable}.`,
           error_code: 'GATEWAY_AMOUNT_MISMATCH',
         }),
         { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -948,3 +963,4 @@ serve(async (req: Request) => {
     )
   }
 })
+
