@@ -37,13 +37,21 @@ export default function TeamRosterList({
   const regularMembers = members.filter((m) => m.role === 'Member')
   const substitutes = members.filter((m) => m.role === 'Substitute')
 
-  const resolvedMaxMembers = maxMembers || (teamType === 'duo' ? 3 : 6)
+  const isDuo = teamType === 'duo'
+  const resolvedMaxMembers = maxMembers || (isDuo ? 3 : 6)
+  const maxStarters = isDuo ? 2 : 4
+  const maxSubstitutes = isDuo ? 1 : 2
+  const startersFilled = (captain ? 1 : 0) + regularMembers.length
+  const substitutesFilled = substitutes.length
   const totalFilled = members.length
   const emptySlotsCount = Math.max(0, resolvedMaxMembers - totalFilled)
+  const slotRuleSummary = isDuo
+    ? '2 Starters (1 Captain + 1 Player) + 1 Substitute'
+    : '4 Starters (1 Captain + 3 Players) + 2 Substitutes'
 
   return (
     <section aria-labelledby="roster-heading" className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 flex items-center justify-center text-[#f5c518] shrink-0">
             <Users className="w-4 h-4" />
@@ -53,17 +61,20 @@ export default function TeamRosterList({
               id="roster-heading"
               className="text-lg sm:text-xl font-['Barlow_Condensed',sans-serif] font-black uppercase tracking-[0.04em] text-white"
             >
-              Active Squad Roster
+              Active {isDuo ? 'Duo' : 'Squad'} Roster
             </h2>
-            <p className="text-xs text-[#A3A3A3]">
-              {resolvedMaxMembers}-Player competitive {teamType === 'duo' ? 'duo' : 'squad'} line-up
-            </p>
+            <p className="text-xs text-[#A3A3A3]">{slotRuleSummary}</p>
           </div>
         </div>
 
-        <span className="text-xs font-mono font-bold text-[#f5c518] bg-[#f5c518]/10 border border-[#f5c518]/30 px-2.5 py-1 rounded-none shrink-0 tabular-nums">
-          {totalFilled} / {resolvedMaxMembers} SLOTS
-        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] font-mono text-[#D4D4D8] bg-[#181818] border border-white/10 px-2.5 py-1 rounded-none tabular-nums">
+            Starters: {startersFilled}/{maxStarters} • Subs: {substitutesFilled}/{maxSubstitutes}
+          </span>
+          <span className="text-xs font-mono font-bold text-[#f5c518] bg-[#f5c518]/10 border border-[#f5c518]/30 px-2.5 py-1 rounded-none shrink-0 tabular-nums">
+            {totalFilled} / {resolvedMaxMembers} SLOTS
+          </span>
+        </div>
       </div>
 
       {/* Roster Cards Grid */}

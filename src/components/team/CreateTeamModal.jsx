@@ -6,21 +6,30 @@ import { createPlayerTeam } from '../../services/teamService'
  * Modal dialog for creating a permanent Free Fire India player squad.
  * Caller is authoritatively designated as Captain by the backend RPC.
  */
-export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGameUid = '' }) {
+export default function CreateTeamModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  defaultGameUid = '',
+  defaultTeamType = 'squad',
+}) {
   if (!isOpen) return null
+
+  const normalizedDefaultType = defaultTeamType === 'duo' ? 'duo' : 'squad'
 
   return (
     <CreateTeamModalBody
-      key={defaultGameUid || 'create-team'}
+      key={`${defaultGameUid || 'create-team'}-${normalizedDefaultType}`}
       onClose={onClose}
       onSuccess={onSuccess}
       defaultGameUid={defaultGameUid}
+      defaultTeamType={normalizedDefaultType}
     />
   )
 }
 
-function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
-  const [teamType, setTeamType] = useState('squad')
+function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid, defaultTeamType = 'squad' }) {
+  const [teamType, setTeamType] = useState(defaultTeamType === 'duo' ? 'duo' : 'squad')
   const [name, setName] = useState('')
   const [tag, setTag] = useState('')
   const [description, setDescription] = useState('')

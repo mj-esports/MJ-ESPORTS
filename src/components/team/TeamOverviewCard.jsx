@@ -7,6 +7,7 @@ import {
   LogOut,
   CheckCircle2,
   Radio,
+  Trash2,
 } from 'lucide-react'
 
 /**
@@ -19,6 +20,7 @@ export default function TeamOverviewCard({
   onOpenSettings,
   onOpenInvite,
   onLeaveTeam,
+  onDeleteTeam,
 }) {
   if (!team) return null
 
@@ -162,6 +164,18 @@ export default function TeamOverviewCard({
                 <UserPlus className="w-4 h-4" />
                 <span>Invite Player</span>
               </button>
+
+              {onDeleteTeam && (
+                <button
+                  type="button"
+                  onClick={onDeleteTeam}
+                  title={`Permanently delete ${formatBadgeLabel.toLowerCase()}`}
+                  className="flex-1 sm:flex-none min-h-[44px] px-4 py-2 rounded-none bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] hover:bg-[#EF4444]/20 hover:text-white text-xs font-headline font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete Team</span>
+                </button>
+              )}
             </>
           ) : (
             <button

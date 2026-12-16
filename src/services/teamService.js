@@ -48,16 +48,22 @@ function normalizeRpcResult(data, error, fallbackMsg = 'Request failed.') {
 }
 
 /**
- * 1. Fetches all squad portal data for the current authenticated player in a single round-trip.
- * Retrieves active team, 6 member slots, pending incoming invites, and pending outgoing invites (if captain).
+ * 1. Fetches all squad/duo portal data for the current authenticated player in a single round-trip.
+ * Retrieves active team for the requested format, squad_team, duo_team, member slots,
+ * pending incoming invites, and pending outgoing invites (if captain).
  *
- * @returns {Promise<{ success: boolean, has_team: boolean, team: object|null, members: Array, outgoing_invitations: Array, incoming_invitations: Array, is_captain: boolean, error?: string, error_code?: string }>}
+ * @param {'squad'|'duo'|null} [teamType=null] - Optional format filter ('squad' | 'duo' | null)
+ * @returns {Promise<{ success: boolean, has_team: boolean, team: object|null, squad_team?: object|null, duo_team?: object|null, members: Array, outgoing_invitations: Array, incoming_invitations: Array, is_captain: boolean, error?: string, error_code?: string }>}
  */
-export async function getMyTeamPortalData() {
+export async function getMyTeamPortalData(teamType = null) {
+  const normalizedType = teamType === 'duo' ? 'duo' : teamType === 'squad' ? 'squad' : null
+
   if (!isSupabaseConfigured) {
     const mockPortal = {
       has_team: false,
       team: null,
+      squad_team: null,
+      duo_team: null,
       members: [],
       outgoing_invitations: [],
       incoming_invitations: [],
@@ -71,7 +77,9 @@ export async function getMyTeamPortalData() {
   }
 
   try {
-    const { data, error } = await supabase.rpc('get_my_team_portal_data')
+    const { data, error } = await supabase.rpc('get_my_team_portal_data', {
+      p_team_type: normalizedType,
+    })
     return normalizeRpcResult(data, error, 'Failed to fetch squad portal data.')
   } catch (err) {
     console.error('[teamService] getMyTeamPortalData exception:', err)
@@ -565,6 +573,44 @@ export async function setTeamMemberRole(params = {}) {
     return {
       success: false,
       error: err.message || 'Update member role request failed.',
+      error_code: 'EXCEPTION',
+    }
+  }
+}
+
+/**
+ * 11. Permanently deletes a squad/duo (Captain only).
+ *
+ * @param {string} teamId - Target team UUID/ID
+ * @returns {Promise<{ success: boolean, message?: string, error?: string, error_code?: string }>}
+ */
+export async function deletePlayerTeam(teamId) {
+  if (!teamId) {
+    return {
+      success: false,
+      error: 'Team ID is required.',
+      error_code: 'VALIDATION_ERROR',
+    }
+  }
+
+  if (!isSupabaseConfigured) {
+    return {
+      success: true,
+      message: 'Mock team deleted successfully.',
+    }
+  }
+
+  try {
+    const { data, error } = await supabase.rpc('delete_player_team', {
+      p_team_id: String(teamId),
+    })
+
+    return normalizeRpcResult(data, error, 'Failed to delete team.')
+  } catch (err) {
+    console.error('[teamService] deletePlayerTeam exception:', err)
+    return {
+      success: false,
+      error: err.message || 'Delete team request failed.',
       error_code: 'EXCEPTION',
     }
   }

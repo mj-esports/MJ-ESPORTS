@@ -5,19 +5,36 @@ import { inviteTeamMember } from '../../services/teamService'
 /**
  * Modal dialog for inviting a player to join the squad by Free Fire UID, username, or email.
  */
-export default function TeamInviteModal({ isOpen, onClose, teamId, onSuccess }) {
+export default function TeamInviteModal({
+  isOpen,
+  onClose,
+  teamId,
+  teamType = 'squad',
+  members = [],
+  onSuccess,
+}) {
   if (!isOpen || !teamId) return null
 
   return (
     <TeamInviteModalContent
       onClose={onClose}
       teamId={teamId}
+      teamType={teamType}
+      members={members}
       onSuccess={onSuccess}
     />
   )
 }
 
-function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
+function TeamInviteModalContent({ onClose, teamId, teamType = 'squad', members = [], onSuccess }) {
+  const isDuo = teamType === 'duo'
+  const maxStarters = isDuo ? 2 : 4
+  const maxSubstitutes = isDuo ? 1 : 2
+  const startersFilled = members.filter((m) => m.role === 'Captain' || m.role === 'Member').length
+  const subsFilled = members.filter((m) => m.role === 'Substitute').length
+  const slotBreakdownText = isDuo
+    ? 'DUO (3 slots): 2 Starters (1 Captain + 1 Player) + 1 Substitute'
+    : 'SQUAD (6 slots): 4 Starters (1 Captain + 3 Players) + 2 Substitutes'
   const [inviteeIdentifier, setInviteeIdentifier] = useState('')
   const [role, setRole] = useState('Member')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -172,7 +189,9 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
                     {role === 'Member' && <div className="w-1.5 h-1.5 rounded-none bg-[#090909]" />}
                   </div>
                 </div>
-                <span className="text-[11px] mt-1 text-[#A3A3A3]">Main starter slot</span>
+                <span className="text-[11px] mt-1 text-[#A3A3A3]">
+                  Starter slot ({startersFilled}/{maxStarters} filled)
+                </span>
               </button>
 
               <button
@@ -194,7 +213,9 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
                     {role === 'Substitute' && <div className="w-1.5 h-1.5 rounded-none bg-[#090909]" />}
                   </div>
                 </div>
-                <span className="text-[11px] mt-1 text-[#A3A3A3]">Reserve squad slot</span>
+                <span className="text-[11px] mt-1 text-[#A3A3A3]">
+                  Reserve slot ({subsFilled}/{maxSubstitutes} filled)
+                </span>
               </button>
             </div>
           </div>
@@ -202,9 +223,12 @@ function TeamInviteModalContent({ onClose, teamId, onSuccess }) {
           {/* Info Notice */}
           <div className="p-3 rounded-none bg-[#181818] border border-white/10 flex items-start gap-2.5 text-xs text-[#A3A3A3]">
             <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
-            <p>
-              An atomic Realtime notification will be sent to the player. Invitations remain valid for 7 days unless cancelled.
-            </p>
+            <div className="space-y-1">
+              <p className="text-[11px] font-mono text-white">{slotBreakdownText}</p>
+              <p>
+                An atomic Realtime notification will be sent to the player. Invitations remain valid for 7 days unless cancelled.
+              </p>
+            </div>
           </div>
 
           {/* Actions */}
