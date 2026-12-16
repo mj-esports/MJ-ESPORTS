@@ -14,6 +14,8 @@ import {
  */
 export default function TeamRosterList({
   members = [],
+  maxMembers = 6,
+  teamType = 'squad',
   isCaptain = false,
   currentUserId = null,
   onRoleChange,
@@ -35,8 +37,9 @@ export default function TeamRosterList({
   const regularMembers = members.filter((m) => m.role === 'Member')
   const substitutes = members.filter((m) => m.role === 'Substitute')
 
+  const resolvedMaxMembers = maxMembers || (teamType === 'duo' ? 3 : 6)
   const totalFilled = members.length
-  const emptySlotsCount = Math.max(0, 6 - totalFilled)
+  const emptySlotsCount = Math.max(0, resolvedMaxMembers - totalFilled)
 
   return (
     <section aria-labelledby="roster-heading" className="space-y-4">
@@ -52,12 +55,14 @@ export default function TeamRosterList({
             >
               Active Squad Roster
             </h2>
-            <p className="text-xs text-[#A3A3A3]">6-Player competitive line-up</p>
+            <p className="text-xs text-[#A3A3A3]">
+              {resolvedMaxMembers}-Player competitive {teamType === 'duo' ? 'duo' : 'squad'} line-up
+            </p>
           </div>
         </div>
 
         <span className="text-xs font-mono font-bold text-[#f5c518] bg-[#f5c518]/10 border border-[#f5c518]/30 px-2.5 py-1 rounded-none shrink-0 tabular-nums">
-          {totalFilled} / 6 SLOTS
+          {totalFilled} / {resolvedMaxMembers} SLOTS
         </span>
       </div>
 

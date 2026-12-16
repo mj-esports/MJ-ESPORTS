@@ -97,10 +97,12 @@ export async function getMyTeamPortalData() {
  * @param {string} [params.tag] - Squad tag (2-5 uppercase chars)
  * @param {string} [params.description] - Squad motto/bio (<=250 chars)
  * @param {string} [params.gameUid] - 10-digit Free Fire India Character UID
+ * @param {'duo'|'squad'} [params.teamType='squad'] - Team format ('duo' | 'squad')
  * @returns {Promise<{ success: boolean, team?: object, message?: string, error?: string, error_code?: string }>}
  */
 export async function createPlayerTeam(params = {}) {
-  const { name, tag, description, gameUid } = params
+  const { name, tag, description, gameUid, teamType = 'squad' } = params
+  const normalizedTeamType = teamType === 'duo' ? 'duo' : 'squad'
 
   const cleanName = (name || '').trim()
   if (!cleanName || cleanName.length < 3 || cleanName.length > 30) {
@@ -139,7 +141,14 @@ export async function createPlayerTeam(params = {}) {
     return {
       success: true,
       message: 'Mock squad created successfully.',
-      team: { id: 'mock-team-id', name: cleanName, tag: tag || null, status: 'Verified' },
+      team: {
+        id: 'mock-team-id',
+        name: cleanName,
+        tag: tag || null,
+        team_type: normalizedTeamType,
+        max_members: normalizedTeamType === 'duo' ? 3 : 6,
+        status: 'Verified',
+      },
     }
   }
 
@@ -149,6 +158,7 @@ export async function createPlayerTeam(params = {}) {
       p_tag: tag ? tag.trim().toUpperCase() : null,
       p_description: description ? description.trim() : null,
       p_game_uid: gameUid ? gameUid.trim() : null,
+      p_team_type: normalizedTeamType,
     })
 
     return normalizeRpcResult(data, error, 'Failed to create squad.')

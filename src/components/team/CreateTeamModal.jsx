@@ -20,6 +20,7 @@ export default function CreateTeamModal({ isOpen, onClose, onSuccess, defaultGam
 }
 
 function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
+  const [teamType, setTeamType] = useState('squad')
   const [name, setName] = useState('')
   const [tag, setTag] = useState('')
   const [description, setDescription] = useState('')
@@ -27,6 +28,9 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [errorBanner, setErrorBanner] = useState(null)
   const [validationErrors, setValidationErrors] = useState({})
+
+  const isDuo = teamType === 'duo'
+  const formatLabel = isDuo ? 'Duo' : 'Squad'
 
   // Keyboard Escape handler
   useEffect(() => {
@@ -82,6 +86,7 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
         tag: tag.trim() ? tag.trim().toUpperCase() : null,
         description: description.trim() || null,
         gameUid: gameUid.trim(),
+        teamType,
       })
 
       if (res.success) {
@@ -119,9 +124,11 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
             </div>
             <div>
               <h2 id="create-team-title" className="text-lg sm:text-xl font-headline font-bold text-white tracking-wide">
-                Form Free Fire Squad
+                Form Free Fire {formatLabel}
               </h2>
-              <p className="text-xs text-[#A3A3A3]">Create your permanent esports squad roster</p>
+              <p className="text-xs text-[#A3A3A3]">
+                Create your permanent esports {isDuo ? 'duo' : 'squad'} roster
+              </p>
             </div>
           </div>
           <button
@@ -147,10 +154,56 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
             </div>
           )}
 
+          {/* Team Format Selector */}
+          <div className="space-y-1.5">
+            <span className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
+              Team Format <span className="text-[#f5c518]">*</span>
+            </span>
+            <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Team Format">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={teamType === 'squad'}
+                disabled={isSubmitting}
+                onClick={() => setTeamType('squad')}
+                className={`min-h-[44px] px-3.5 py-2.5 rounded-none border text-left transition-colors cursor-pointer disabled:opacity-50 ${
+                  teamType === 'squad'
+                    ? 'bg-[#f5c518]/15 border-[#f5c518] text-white'
+                    : 'bg-[#181818] border-white/15 text-[#A3A3A3] hover:border-white/30 hover:text-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-headline font-bold text-xs uppercase tracking-wider">SQUAD</span>
+                  <span className="text-[10px] font-mono text-[#f5c518] font-bold">6 SLOTS</span>
+                </div>
+                <p className="text-[10px] text-[#A3A3A3] mt-0.5">4 starters + 2 substitutes</p>
+              </button>
+
+              <button
+                type="button"
+                role="radio"
+                aria-checked={teamType === 'duo'}
+                disabled={isSubmitting}
+                onClick={() => setTeamType('duo')}
+                className={`min-h-[44px] px-3.5 py-2.5 rounded-none border text-left transition-colors cursor-pointer disabled:opacity-50 ${
+                  teamType === 'duo'
+                    ? 'bg-[#f5c518]/15 border-[#f5c518] text-white'
+                    : 'bg-[#181818] border-white/15 text-[#A3A3A3] hover:border-white/30 hover:text-white'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-headline font-bold text-xs uppercase tracking-wider">DUO</span>
+                  <span className="text-[10px] font-mono text-[#f5c518] font-bold">3 SLOTS</span>
+                </div>
+                <p className="text-[10px] text-[#A3A3A3] mt-0.5">2 starters + 1 substitute</p>
+              </button>
+            </div>
+          </div>
+
           {/* Squad Name */}
           <div className="space-y-1.5">
             <label htmlFor="team-name" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
-              Squad Name <span className="text-[#f5c518]">*</span>
+              {formatLabel} Name <span className="text-[#f5c518]">*</span>
             </label>
             <input
               id="team-name"
@@ -179,7 +232,7 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
             {/* Squad Tag */}
             <div className="space-y-1.5">
               <label htmlFor="team-tag" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
-                Squad Tag
+                {formatLabel} Tag
               </label>
               <input
                 id="team-tag"
@@ -236,7 +289,7 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="team-desc" className="block text-xs font-headline font-bold uppercase tracking-wider text-[#A3A3A3]">
-                Squad Motto / Bio
+                {formatLabel} Motto / Bio
               </label>
               <span className="text-[10px] text-[#A3A3A3]">{description.length}/250</span>
             </div>
@@ -250,7 +303,7 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
                 setDescription(e.target.value)
                 if (validationErrors.description) setValidationErrors((prev) => ({ ...prev, description: null }))
               }}
-              placeholder="Tell players about your squad, competitive goals, or recruitment criteria..."
+              placeholder={`Tell players about your ${isDuo ? 'duo' : 'squad'}, competitive goals, or recruitment criteria...`}
               className="w-full px-3.5 py-2.5 bg-[#181818] rounded-none border border-white/15 text-sm text-white placeholder-[#71717A] focus:outline-none focus:border-[#f5c518] focus:ring-1 focus:ring-[#f5c518] transition-all resize-none"
             />
             {validationErrors.description && (
@@ -262,7 +315,10 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
           <div className="p-3 rounded-none bg-[#181818] border border-white/10 flex items-start gap-2.5 text-xs text-[#A3A3A3]">
             <Info className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
             <p>
-              You will automatically become the squad <strong className="text-white">Captain</strong>. Roster capacity is set to 6 players (4 starters + 2 substitutes).
+              You will automatically become the {isDuo ? 'duo' : 'squad'} <strong className="text-white">Captain</strong>.{' '}
+              {isDuo
+                ? 'Roster capacity is set to 3 players (2 starters + 1 substitute).'
+                : 'Roster capacity is set to 6 players (4 starters + 2 substitutes).'}
             </p>
           </div>
 
@@ -284,12 +340,12 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid }) {
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Creating Squad...</span>
+                  <span>Creating {formatLabel}...</span>
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Establish Squad</span>
+                  <span>Establish {formatLabel}</span>
                 </>
               )}
             </button>

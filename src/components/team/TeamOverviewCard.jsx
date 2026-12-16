@@ -22,7 +22,9 @@ export default function TeamOverviewCard({
 }) {
   if (!team) return null
 
-  const maxMembers = team.max_members || 6
+  const normalizedType = team.team_type === 'duo' ? 'duo' : 'squad'
+  const formatBadgeLabel = normalizedType === 'duo' ? 'DUO' : 'SQUAD'
+  const maxMembers = team.max_members || (normalizedType === 'duo' ? 3 : 6)
   const isFull = membersCount >= maxMembers
   const isRecruiting = team.is_recruiting !== false
   const logoUrl = team.logo_url || null
@@ -82,6 +84,9 @@ export default function TeamOverviewCard({
               </h1>
               <span className="px-2 py-0.5 rounded-none bg-[#f5c518]/10 border border-[#f5c518]/30 text-[#f5c518] font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
                 [{tag}]
+              </span>
+              <span className="px-2 py-0.5 rounded-none bg-[#181818] border border-[#f5c518]/40 text-[#f5c518] font-mono text-[10px] font-bold uppercase tracking-wider">
+                {formatBadgeLabel}
               </span>
               {isVerifiedSquad && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] text-[10px] font-mono font-bold uppercase tracking-wider">
@@ -151,7 +156,7 @@ export default function TeamOverviewCard({
                 type="button"
                 onClick={onOpenInvite}
                 disabled={isFull}
-                title={isFull ? 'Squad roster has reached maximum capacity (6/6)' : 'Invite player'}
+                title={isFull ? `Squad roster has reached maximum capacity (${maxMembers}/${maxMembers})` : 'Invite player'}
                 className="flex-1 sm:flex-none min-h-[44px] px-5 py-2 rounded-none bg-[#f5c518] text-[#090909] hover:bg-[#ffdc4b] text-xs font-headline font-black uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />

@@ -520,6 +520,10 @@ export default function PlayerTeamPortalPage() {
             {/* 2. Squad Roster */}
             <TeamRosterList
               members={portalData.members}
+              maxMembers={
+                portalData.team.max_members || (portalData.team.team_type === 'duo' ? 3 : 6)
+              }
+              teamType={portalData.team.team_type || 'squad'}
               isCaptain={portalData.is_captain}
               currentUserId={user?.id}
               onRoleChange={handleRoleChange}
