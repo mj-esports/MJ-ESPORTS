@@ -26,7 +26,7 @@ import { useTournaments } from '../../contexts/TournamentContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { useToast } from '../../contexts/ToastContext'
 import { isSupabaseConfigured, rawSupabaseUrl, supabase } from '../../lib/supabase'
-import { uploadProfileProof } from '../../services/playerEvidenceService'
+import { uploadProfileProof, getPlayerProof } from '../../services/playerEvidenceService'
 import {
   fetchUserWallet,
   generateWalletRegistrationIdempotencyKey,
@@ -482,6 +482,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
   // Profile Proof Attachment State
   const [proofFile, setProofFile] = useState(null)
   const [proofPreview, setProofPreview] = useState('')
+  const [proofStoragePath, setProofStoragePath] = useState('')
+  const [proofSource, setProofSource] = useState('')
+  const proofClearedRef = useRef(false)
   const [showRulebook, setShowRulebook] = useState(false)
 
   // Phase 9.3: Wallet Payment State
@@ -578,18 +581,58 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     })
   }, [profile, user, userId])
 
+  // Auto-fill game profile image from player_identity_evidence or public.profiles.avatar_url
+  useEffect(() => {
+    if (!userId || proofFile || proofPreview || proofClearedRef.current) return
+    let cancelled = false
+
+    async function loadProfileImageDefaults() {
+      const profileAvatar = String(
+        profile?.avatar_url || user?.user_metadata?.avatar_url || user?.user_metadata?.avatarUrl || ''
+      ).trim()
+
+      try {
+        const latestProof = await getPlayerProof(userId)
+        if (cancelled || !isMountedRef.current || proofClearedRef.current) return
+        if (latestProof?.signedUrl || latestProof?.storage_path) {
+          setProofPreview(latestProof.signedUrl || profileAvatar)
+          setProofStoragePath(latestProof.storage_path || '')
+          setProofSource('profile')
+          return
+        }
+      } catch (err) {
+        console.warn('[SlotBookingModal] Profile proof preload notice:', err)
+      }
+
+      if (!cancelled && isMountedRef.current && !proofClearedRef.current && profileAvatar) {
+        setProofPreview(profileAvatar)
+        setProofStoragePath('')
+        setProofSource('profile')
+      }
+    }
+
+    loadProfileImageDefaults()
+    return () => {
+      cancelled = true
+    }
+  }, [profile?.avatar_url, proofFile, proofPreview, user?.user_metadata?.avatarUrl, user?.user_metadata?.avatar_url, userId])
+
   const handleFillFromProfile = useCallback(() => {
     if (!userId) {
       showError('Please sign in to fill details from your profile.', 'Authentication Required')
       return
     }
     const defaults = extractCaptainProfileDefaults(user, profile)
+    const profileAvatar = String(
+      profile?.avatar_url || user?.user_metadata?.avatar_url || user?.user_metadata?.avatarUrl || ''
+    ).trim()
     const hasAnyDetail = Boolean(
       defaults.playerIgn ||
       defaults.captainName ||
       defaults.email ||
       defaults.freeFireUid ||
-      defaults.whatsappNumber
+      defaults.whatsappNumber ||
+      profileAvatar
     )
     if (!hasAnyDetail) {
       showError(
@@ -607,17 +650,24 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       freeFireUid: defaults.freeFireUid || prev.freeFireUid,
       whatsappNumber: defaults.whatsappNumber || prev.whatsappNumber,
     }))
+    if (!proofFile && !proofPreview && profileAvatar) {
+      proofClearedRef.current = false
+      setProofPreview(profileAvatar)
+      setProofStoragePath('')
+      setProofSource('profile')
+    }
     setFieldErrors((prev) => {
       const next = { ...prev }
       delete next.playerIgn
       delete next.captainName
       delete next.email
       delete next.freeFireUid
+      delete next.proofFile
       delete next.whatsappNumber
       return next
     })
     showSuccess('Captain profile details restored from your account.')
-  }, [isSolo, profile, showError, showSuccess, user, userId])
+  }, [isSolo, profile, proofFile, proofPreview, showError, showSuccess, user, userId])
 
   // Automatic refund handler when verified payment encounters capacity saturation or duplicate registration
   const handleCapacitySaturationRefund = useCallback(
@@ -664,8 +714,11 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     clearRegistrationDraft(tournamentId, userId)
     hasSavedDraftRef.current = false
     setFormData(buildInitialFormData(user, tournament, profile))
+    proofClearedRef.current = false
     setProofFile(null)
     setProofPreview('')
+    setProofStoragePath('')
+    setProofSource('')
     setPopulatedTeamInfo(null)
     setFieldErrors({})
     setError(null)
@@ -2026,7 +2079,10 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
       return
     }
 
+    proofClearedRef.current = false
     setProofFile(file)
+    setProofStoragePath('')
+    setProofSource('upload')
     if (fieldErrors.proofFile) {
       setFieldErrors((prev) => ({ ...prev, proofFile: null }))
     }
@@ -2253,6 +2309,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             mode,
             teammates: activeTeammates,
             teammateIgns: activeTeammateIgns,
+            avatarUrl: profile?.avatar_url || null,
+            profileImageUrl: (!proofFile && proofPreview) ? proofPreview : (profile?.avatar_url || null),
+            profileStoragePath: proofStoragePath || null,
             userId: user.id,
             status: 'Approved',
             paymentStatus: 'Free',
@@ -2297,6 +2356,9 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           mode,
           teammates: activeTeammates,
           teammateIgns: activeTeammateIgns,
+          avatarUrl: profile?.avatar_url || null,
+          profileImageUrl: (!proofFile && proofPreview) ? proofPreview : (profile?.avatar_url || null),
+          profileStoragePath: proofStoragePath || null,
         }
 
         // FamGateway API v2 Exclusive Integration (Mobile UPI Intent / Dynamic QR)
@@ -3249,22 +3311,36 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                 </>
               )}
 
-              {/* Profile Screenshot Upload */}
+              {/* Profile Screenshot / Image Upload */}
               <div>
-                <label className="block text-xs font-semibold text-white/90 mb-1.5 font-sans">
-                  FREE FIRE PROFILE SCREENSHOT <span className="text-[#f5c518]">*</span>
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-semibold text-white/90 font-sans">
+                    FREE FIRE PROFILE SCREENSHOT <span className="text-[#f5c518]">*</span>
+                  </label>
+                  {proofSource === 'profile' && proofPreview && !proofFile && (
+                    <span className="px-2 py-0.5 bg-[#f5c518]/15 border border-[#f5c518]/40 text-[#f5c518] text-[10px] font-mono font-bold uppercase tracking-wider rounded-none">
+                      Loaded from Profile
+                    </span>
+                  )}
+                </div>
                 <div
-                  className={`flex items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${displayFieldErrors.proofFile
+                  className={`flex flex-wrap sm:flex-nowrap items-center gap-3 p-3 bg-[#181818] border border-dashed rounded-none transition-colors ${displayFieldErrors.proofFile
                     ? 'border-[#ef4444]'
                     : proofFile || proofPreview
                       ? 'border-[#10B981]/60'
                       : 'border-white/15 hover:border-[#f5c518]/60'
                     }`}
                 >
-                  <label className="min-h-[40px] px-4 text-xs font-headline font-bold uppercase tracking-wider bg-[#090909] border border-white/15 rounded-none text-[#f5c518] hover:bg-[#f5c518] hover:text-[#090909] hover:border-[#f5c518] transition-all flex items-center gap-2 cursor-pointer shrink-0">
+                  {proofPreview && (
+                    <img
+                      src={proofPreview}
+                      alt="Free Fire profile preview"
+                      className="w-12 h-12 rounded-none object-cover border border-[#f5c518]/40 bg-[#090909] shrink-0"
+                    />
+                  )}
+                  <label className="min-h-[44px] px-4 text-xs font-headline font-bold uppercase tracking-wider bg-[#090909] border border-white/15 rounded-none text-[#f5c518] hover:bg-[#f5c518] hover:text-[#090909] hover:border-[#f5c518] transition-all flex items-center gap-2 cursor-pointer shrink-0">
                     <Upload className="w-4 h-4" />
-                    <span>ATTACH PROFILE SCREENSHOT</span>
+                    <span>{proofFile || proofPreview ? 'Change / Upload New' : 'ATTACH PROFILE SCREENSHOT'}</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/jpg,image/webp"
@@ -3279,7 +3355,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       </span>
                     ) : proofPreview ? (
                       <span className="text-xs text-[#a3a3a3] font-mono truncate block">
-                        screenshot_attached.png
+                        {proofSource === 'profile' ? 'Using saved profile image' : 'screenshot_attached.png'}
                       </span>
                     ) : null}
                   </div>
@@ -3289,10 +3365,13 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                       <button
                         type="button"
                         onClick={() => {
+                          proofClearedRef.current = true
                           setProofFile(null)
                           setProofPreview('')
+                          setProofStoragePath('')
+                          setProofSource('')
                         }}
-                        className="text-[11px] text-red-400 hover:text-red-300 font-bold uppercase cursor-pointer"
+                        className="min-h-[44px] px-2 text-[11px] text-red-400 hover:text-red-300 font-bold uppercase cursor-pointer"
                       >
                         Remove
                       </button>
