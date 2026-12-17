@@ -319,7 +319,9 @@ export default function Home() {
           }
         }
 
-        statsMap[groupKey].matches += 1
+        if (hasScoredResult) {
+          statsMap[groupKey].matches += 1
+        }
         if (isWinner) statsMap[groupKey].wins += 1
         statsMap[groupKey].points += points
         statsMap[groupKey].kills += kills
@@ -327,6 +329,16 @@ export default function Home() {
     })
 
     return Object.values(statsMap)
+      .filter(
+        (item) =>
+          !(
+            item.points === 0 &&
+            item.kills === 0 &&
+            item.wins === 0 &&
+            item.matches === 0 &&
+            (item.payoutAmount || 0) === 0
+          )
+      )
       .sort(
         (a, b) =>
           b.points - a.points ||

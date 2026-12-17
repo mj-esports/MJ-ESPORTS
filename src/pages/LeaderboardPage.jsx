@@ -435,7 +435,9 @@ export default function LeaderboardPage() {
 
         const kills = Math.max(0, Number(team.kills || team.finishes || 0))
         const points = Number(team.points || team.score || 0)
-        const isWinner = team.rank === 1 || team.position === 1
+        const rank = Number(team.rank || team.position || 0)
+        const isWinner = rank === 1
+        const hasMatchActivity = kills > 0 || points > 0 || isWinner || rank > 0
 
         const playerKey = resolvedPlayer ? resolvedPlayer.toLowerCase().trim() : ''
         const teamKey = resolvedTeamName ? resolvedTeamName.toLowerCase().trim() : ''
@@ -472,7 +474,9 @@ export default function LeaderboardPage() {
           }
         }
 
-        statsMap[groupKey].matches += 1
+        if (hasMatchActivity) {
+          statsMap[groupKey].matches += 1
+        }
         if (isWinner) statsMap[groupKey].wins += 1
         statsMap[groupKey].points += points
         statsMap[groupKey].kills += kills
@@ -482,9 +486,20 @@ export default function LeaderboardPage() {
       })
     })
 
-    const sortedList = Object.values(statsMap).sort(
-      (a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills || a.team.localeCompare(b.team)
-    )
+    const sortedList = Object.values(statsMap)
+      .filter(
+        (item) =>
+          !(
+            item.points === 0 &&
+            item.kills === 0 &&
+            item.wins === 0 &&
+            item.matches === 0 &&
+            (item.payoutAmount || 0) === 0
+          )
+      )
+      .sort(
+        (a, b) => b.points - a.points || b.wins - a.wins || b.kills - a.kills || a.team.localeCompare(b.team)
+      )
 
     return sortedList.slice(0, 50).map((item, index) => {
       const rank = index + 1
