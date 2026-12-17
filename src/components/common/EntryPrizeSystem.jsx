@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   Trophy,
   IndianRupee,
@@ -59,20 +59,29 @@ export default function EntryPrizeSystem({
   const [localAllowWaitlist, setLocalAllowWaitlist] = useState(allowWaitlist)
   const [localMaxWaitlist, setLocalMaxWaitlist] = useState(() => parseNum(maxWaitlistSize, 10))
 
-  useEffect(() => {
+  const [prevMaxTeamsProp, setPrevMaxTeamsProp] = useState(maxTeams)
+  const [prevDefaultCapMax, setPrevDefaultCapMax] = useState(defaultCap.maxTeams)
+  if (maxTeams !== prevMaxTeamsProp || defaultCap.maxTeams !== prevDefaultCapMax) {
+    setPrevMaxTeamsProp(maxTeams)
+    setPrevDefaultCapMax(defaultCap.maxTeams)
     if (maxTeams !== undefined) {
       setLocalSlots(parseNum(maxTeams, defaultCap.maxTeams))
     }
-  }, [maxTeams, defaultCap.maxTeams])
+  }
 
-  useEffect(() => {
+  const [prevPaymentEnabled, setPrevPaymentEnabled] = useState(paymentEnabled)
+  const [prevEntryFee, setPrevEntryFee] = useState(entryFee)
+  if (paymentEnabled !== prevPaymentEnabled || entryFee !== prevEntryFee) {
+    setPrevPaymentEnabled(paymentEnabled)
+    setPrevEntryFee(entryFee)
     setLocalPaymentEnabled(Boolean(paymentEnabled))
-    if (paymentEnabled) {
-      setLocalEntryFee(parseNum(entryFee, 50))
-    } else {
-      setLocalEntryFee(0)
-    }
-  }, [paymentEnabled, entryFee])
+    setLocalEntryFee(paymentEnabled ? parseNum(entryFee, 50) : 0)
+  }
+
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
 
   const [localPrizeType, setLocalPrizeType] = useState(prizeType || 'placement')
   const [localPerKill, setLocalPerKill] = useState(() => parseNum(perKillReward, 30))
@@ -88,9 +97,9 @@ export default function EntryPrizeSystem({
 
   // Synchronize state back to parent form
   useEffect(() => {
-    if (onChange && !readOnly) {
+    if (onChangeRef.current && !readOnly) {
       const effectiveEntryFee = localPaymentEnabled ? localEntryFee : 0
-      onChange({
+      onChangeRef.current({
         paymentEnabled: localPaymentEnabled,
         entryFee: localPaymentEnabled && effectiveEntryFee > 0 ? `₹${effectiveEntryFee}` : 'Free',
         entryFeeNum: effectiveEntryFee,
@@ -104,7 +113,18 @@ export default function EntryPrizeSystem({
         prizes: localPrizes,
       })
     }
-  }, [localPaymentEnabled, localEntryFee, localSlots, localApproval, localAllowWaitlist, localMaxWaitlist, localPrizeType, localPerKill, localPrizes])
+  }, [
+    localPaymentEnabled,
+    localEntryFee,
+    localSlots,
+    localApproval,
+    localAllowWaitlist,
+    localMaxWaitlist,
+    localPrizeType,
+    localPerKill,
+    localPrizes,
+    readOnly,
+  ])
 
   // Calculate Live Estimated Total Prize Pool
   const calculateTotalPrize = () => {

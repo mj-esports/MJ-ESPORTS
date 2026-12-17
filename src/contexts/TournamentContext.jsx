@@ -226,7 +226,12 @@ export function TournamentProvider({ children }) {
 
   // Real-time synchronization: Target specific row changes without refetching the entire table
   useEffect(() => {
-    fetchTournaments()
+    let isMounted = true
+    Promise.resolve().then(() => {
+      if (isMounted) {
+        fetchTournaments()
+      }
+    })
 
     if (isSupabaseConfigured) {
       const channel = supabase
@@ -279,8 +284,13 @@ export function TournamentProvider({ children }) {
         .subscribe()
 
       return () => {
+        isMounted = false
         supabase.removeChannel(channel)
       }
+    }
+
+    return () => {
+      isMounted = false
     }
   }, [fetchTournaments])
 

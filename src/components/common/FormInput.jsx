@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 
 export default function FormInput({
@@ -22,8 +22,9 @@ export default function FormInput({
   autoComplete,
 }) {
   const [showPassword, setShowPassword] = useState(false)
+  const generatedId = useId()
   const inputType = isPassword ? (showPassword ? 'text' : 'password') : type
-  const inputId = id || name || `input-${Math.random().toString(36).substr(2, 9)}`
+  const inputId = id || name || `input-${generatedId}`
   const errorId = error ? `${inputId}-error` : undefined
 
   const currentLength = value !== undefined && value !== null ? String(value).length : 0

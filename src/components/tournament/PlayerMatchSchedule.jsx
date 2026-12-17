@@ -209,7 +209,15 @@ export default function PlayerMatchSchedule({ tournamentId, tournament, initialM
   }, [tournamentId, initialMatches])
 
   useEffect(() => {
-    loadMatches()
+    let isActive = true
+    Promise.resolve().then(() => {
+      if (isActive) {
+        loadMatches()
+      }
+    })
+    return () => {
+      isActive = false
+    }
   }, [loadMatches])
 
   // Identify next upcoming match index among non-completed, non-cancelled matches

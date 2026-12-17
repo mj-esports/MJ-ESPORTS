@@ -45,7 +45,7 @@ export default function EditProfilePage() {
   const navigate = useNavigate()
 
   // Load existing profile meta
-  const meta = user?.user_metadata || {}
+  const meta = useMemo(() => user?.user_metadata || {}, [user?.user_metadata])
 
   // Initial State derived authoritatively
   const initialFormState = useMemo(() => ({
@@ -57,28 +57,22 @@ export default function EditProfilePage() {
     bio: meta.bio || profile?.bio || '',
   }), [meta, profile, user?.email])
 
-  const [formData, setFormData] = useState(initialFormState)
+  const currentAvatar = meta.avatar_url || meta.avatarUrl || profile?.avatar_url || ''
 
-  const [avatarUrl, setAvatarUrl] = useState(
-    meta.avatar_url ||
-    meta.avatarUrl ||
-    profile?.avatar_url ||
-    ''
-  )
-  const [initialAvatarUrl, setInitialAvatarUrl] = useState(
-    meta.avatar_url ||
-    meta.avatarUrl ||
-    profile?.avatar_url ||
-    ''
-  )
+  const [formData, setFormData] = useState(initialFormState)
+  const [avatarUrl, setAvatarUrl] = useState(currentAvatar)
+  const [initialAvatarUrl, setInitialAvatarUrl] = useState(currentAvatar)
 
   // Sync if profile/user metadata updates after mount
-  useEffect(() => {
+  const [prevInitialFormState, setPrevInitialFormState] = useState(initialFormState)
+  const [prevCurrentAvatar, setPrevCurrentAvatar] = useState(currentAvatar)
+  if (prevInitialFormState !== initialFormState || prevCurrentAvatar !== currentAvatar) {
+    setPrevInitialFormState(initialFormState)
+    setPrevCurrentAvatar(currentAvatar)
     setFormData(initialFormState)
-    const currentAvatar = meta.avatar_url || meta.avatarUrl || profile?.avatar_url || ''
     setAvatarUrl(currentAvatar)
     setInitialAvatarUrl(currentAvatar)
-  }, [initialFormState, meta.avatar_url, meta.avatarUrl, profile?.avatar_url])
+  }
 
   // Profile Proof Evidence State
   const [proofEvidence, setProofEvidence] = useState(null)

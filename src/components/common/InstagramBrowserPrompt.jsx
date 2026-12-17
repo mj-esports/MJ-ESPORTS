@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
   ExternalLink,
@@ -16,7 +16,10 @@ const SESSION_STORAGE_DISMISS_KEY = 'mj_ig_browser_prompt_dismissed'
 
 export default function InstagramBrowserPrompt() {
   const location = useLocation()
-  const [context, setContext] = useState(() => getInAppBrowserContext())
+  const context = useMemo(() => {
+    void location
+    return getInAppBrowserContext()
+  }, [location])
   const [isDismissed, setIsDismissed] = useState(() => {
     try {
       if (typeof window === 'undefined' || !window.sessionStorage) return false
@@ -53,11 +56,6 @@ export default function InstagramBrowserPrompt() {
     }
   }, [])
 
-  // Dynamically update URL and intent URL on route changes
-  useEffect(() => {
-    const updated = getInAppBrowserContext()
-    setContext(updated)
-  }, [location])
 
   // If not running inside Instagram or already dismissed in this session, render nothing
   if (!context.isInstagram || isDismissed) {

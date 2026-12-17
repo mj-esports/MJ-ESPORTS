@@ -43,12 +43,18 @@ export default function SettingsPage() {
   const [isVerified, setIsVerified] = useState(false)
 
   useEffect(() => {
-    if (!user?.id) {
-      setIsVerified(false)
-      return
-    }
-
     let isMounted = true
+
+    if (!user?.id) {
+      Promise.resolve().then(() => {
+        if (isMounted) {
+          setIsVerified(false)
+        }
+      })
+      return () => {
+        isMounted = false
+      }
+    }
 
     async function checkVerification() {
       if (!isSupabaseConfigured) {

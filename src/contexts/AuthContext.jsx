@@ -22,10 +22,12 @@ export function AuthProvider({ children }) {
 
   // Use refs to track current user and role inside async callbacks without stale closures or re-subscription triggers
   const userRef = useRef(null)
-  userRef.current = user
-
   const roleRef = useRef(null)
-  roleRef.current = role
+
+  useEffect(() => {
+    userRef.current = user
+    roleRef.current = role
+  }, [user, role])
 
   const initialAuthDoneRef = useRef(false)
 
@@ -113,28 +115,33 @@ export function AuthProvider({ children }) {
     let isSubscribed = true
 
     if (!isSupabaseConfigured) {
-      if (typeof localStorage !== 'undefined') {
-        const storedSession = localStorage.getItem('mj_esports_mock_session')
-        if (storedSession) {
-          try {
-            const parsed = JSON.parse(storedSession)
-            if (isSubscribed) {
-              syncUserAndRole(parsed?.user ?? null, parsed, { isExplicit: true })
-              initialAuthDoneRef.current = true
-              return
+      Promise.resolve().then(() => {
+        if (!isSubscribed) return
+        if (typeof localStorage !== 'undefined') {
+          const storedSession = localStorage.getItem('mj_esports_mock_session')
+          if (storedSession) {
+            try {
+              const parsed = JSON.parse(storedSession)
+              if (isSubscribed) {
+                syncUserAndRole(parsed?.user ?? null, parsed, { isExplicit: true })
+                initialAuthDoneRef.current = true
+                return
+              }
+            } catch (e) {
+              console.error('[Mock Session Load Error]:', e)
             }
-          } catch (e) {
-            console.error('[Mock Session Load Error]:', e)
           }
         }
+        if (isSubscribed) {
+          setRole(null)
+          setRoleLoading(false)
+          setLoading(false)
+          initialAuthDoneRef.current = true
+        }
+      })
+      return () => {
+        isSubscribed = false
       }
-      if (isSubscribed) {
-        setRole(null)
-        setRoleLoading(false)
-        setLoading(false)
-        initialAuthDoneRef.current = true
-      }
-      return
     }
 
     // 1. Initial Session Fetch on Application Mount

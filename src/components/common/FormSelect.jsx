@@ -1,4 +1,4 @@
-import React from 'react'
+import { useId } from 'react'
 
 export default function FormSelect({
   label,
@@ -12,7 +12,8 @@ export default function FormSelect({
   disabled = false,
   icon: Icon,
 }) {
-  const selectId = id || name || `select-${Math.random().toString(36).substr(2, 9)}`
+  const generatedId = useId()
+  const selectId = id || name || `select-${generatedId}`
   const errorId = error ? `${selectId}-error` : undefined
 
   return (

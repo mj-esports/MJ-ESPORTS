@@ -41,13 +41,19 @@ export default function ProfilePage() {
   const [isWalletLoading, setIsWalletLoading] = useState(getAuthoritativeWalletBalance() === null)
 
   useEffect(() => {
-    if (!user?.id) {
-      setWalletBalance(null)
-      setIsWalletLoading(false)
-      return
-    }
-
     let isMounted = true
+
+    if (!user?.id) {
+      Promise.resolve().then(() => {
+        if (isMounted) {
+          setWalletBalance(null)
+          setIsWalletLoading(false)
+        }
+      })
+      return () => {
+        isMounted = false
+      }
+    }
 
     // Subscribe to shared authoritative balance changes
     const unsubscribe = subscribeToWalletBalance((updatedBalance) => {
@@ -84,12 +90,18 @@ export default function ProfilePage() {
   const [isVerified, setIsVerified] = useState(false)
 
   useEffect(() => {
-    if (!user?.id) {
-      setIsVerified(false)
-      return
-    }
-
     let isMounted = true
+
+    if (!user?.id) {
+      Promise.resolve().then(() => {
+        if (isMounted) {
+          setIsVerified(false)
+        }
+      })
+      return () => {
+        isMounted = false
+      }
+    }
 
     async function checkAuthoritativeVerification() {
       if (!isSupabaseConfigured) {
@@ -131,7 +143,7 @@ export default function ProfilePage() {
     return () => {
       isMounted = false
     }
-  }, [user?.id, profile?.verification_status])
+  }, [user?.id, profile?.verification_status, user?.user_metadata?.verification_status])
 
   // 3. User Identity Details (Strictly Free Fire India only)
   const meta = user?.user_metadata || {}
@@ -220,13 +232,19 @@ export default function ProfilePage() {
   const [hasEarningsData, setHasEarningsData] = useState(false)
 
   useEffect(() => {
-    if (!user?.id) {
-      setAuthoritativeEarnings(null)
-      setHasEarningsData(false)
-      return
-    }
-
     let isMounted = true
+
+    if (!user?.id) {
+      Promise.resolve().then(() => {
+        if (isMounted) {
+          setAuthoritativeEarnings(null)
+          setHasEarningsData(false)
+        }
+      })
+      return () => {
+        isMounted = false
+      }
+    }
 
     async function loadAuthoritativeEarnings() {
       try {
