@@ -26,7 +26,6 @@ export default function LeaderboardPage() {
   const [publicAvatarsList, setPublicAvatarsList] = useState([])
   const [registrationsList, setRegistrationsList] = useState([])
 
-  const [rankingMode, setRankingMode] = useState('tournament') // 'tournament' | 'global'
   const [selectedTournamentId, setSelectedTournamentId] = useState(null)
   const [formatFilter, setFormatFilter] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
@@ -248,10 +247,11 @@ export default function LeaderboardPage() {
     return map
   }, [profilesList, registrationsList, user, profile])
 
-  // Tournaments filtered by optional format pill
+  // Non-cancelled tournaments filtered by optional format pill
   const formatScopedTournaments = useMemo(() => {
-    if (formatFilter === 'All') return tournamentsList
-    return tournamentsList.filter((t) => {
+    const activeTournaments = tournamentsList.filter((t) => t && t.status !== 'Cancelled')
+    if (formatFilter === 'All') return activeTournaments
+    return activeTournaments.filter((t) => {
       const fmt = String(t.format || t.mode || '').toLowerCase()
       return fmt.includes(formatFilter.toLowerCase())
     })
@@ -259,16 +259,23 @@ export default function LeaderboardPage() {
 
   // Currently active/selected tournament
   const activeTournament = useMemo(() => {
-    const pool = formatScopedTournaments.length > 0 ? formatScopedTournaments : tournamentsList
+    const pool = formatScopedTournaments
+    if (pool.length === 0) return null
     if (selectedTournamentId) {
-      return pool.find((t) => t.id === selectedTournamentId) || pool[0] || null
+      const match = pool.find((t) => t.id === selectedTournamentId)
+      if (match) return match
     }
     const scoredTourn = pool.find((t) => {
       const teams = Array.isArray(t.teams_list) ? t.teams_list : Array.isArray(t.teamsList) ? t.teamsList : []
-      return teams.some((tm) => Number(tm.kills || 0) > 0 || Number(tm.points || 0) > 0)
+      return teams.some(
+        (tm) =>
+          Number(tm?.kills || tm?.finishes || 0) > 0 ||
+          Number(tm?.points || tm?.score || 0) > 0 ||
+          Number(tm?.rank || tm?.position || 0) > 0
+      )
     })
     return scoredTourn || pool[0] || null
-  }, [formatScopedTournaments, tournamentsList, selectedTournamentId])
+  }, [formatScopedTournaments, selectedTournamentId])
 
   const activePrizeType = useMemo(() => {
     if (!activeTournament) return 'placement'
@@ -374,14 +381,9 @@ export default function LeaderboardPage() {
     }
   }, [activeTournament, activePrizeType])
 
-  // Standings aggregated across selected tournament or global Free Fire India pool
+  // Standings aggregated for the selected tournament
   const standings = useMemo(() => {
-    const targetTournaments =
-      rankingMode === 'global'
-        ? formatScopedTournaments.filter((t) => t && t.status !== 'Cancelled')
-        : activeTournament
-          ? [activeTournament]
-          : []
+    const targetTournaments = activeTournament ? [activeTournament] : []
 
     if (targetTournaments.length === 0) return []
 
@@ -504,10 +506,9 @@ export default function LeaderboardPage() {
     return sortedList.slice(0, 50).map((item, index) => {
       const rank = index + 1
       const winRate = item.matches > 0 ? `${((item.wins / item.matches) * 100).toFixed(1)}%` : '0.0%'
-      const payoutResult =
-        rankingMode === 'tournament' && activeTournament
-          ? calculateTournamentTeamPayout(item, rank, activeTournament, prizePoolSummary)
-          : { formatted: '—', amount: 0, placementAmount: 0, killPayout: 0 }
+      const payoutResult = activeTournament
+        ? calculateTournamentTeamPayout(item, rank, activeTournament, prizePoolSummary)
+        : { formatted: '—', amount: 0, placementAmount: 0, killPayout: 0 }
 
       return {
         ...item,
@@ -519,7 +520,7 @@ export default function LeaderboardPage() {
         killPayout: payoutResult.killPayout || 0,
       }
     })
-  }, [rankingMode, formatScopedTournaments, activeTournament, prizePoolSummary, profileMap, playerNameMap])
+  }, [activeTournament, prizePoolSummary, profileMap, playerNameMap])
 
   const filteredStandings = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
@@ -535,31 +536,24 @@ export default function LeaderboardPage() {
   const handleDownloadCsv = () => {
     if (filteredStandings.length === 0) return
     const payoutCol =
-      rankingMode === 'global'
-        ? 'WinRate'
-        : activePrizeType === 'per_kill'
-          ? 'Earned'
-          : activePrizeType === 'placement_kill'
-            ? 'TotalPayout'
-            : activePrizeType === 'winner_takes_all'
-              ? 'Prize'
-              : 'Payout'
+      activePrizeType === 'per_kill'
+        ? 'Earned'
+        : activePrizeType === 'placement_kill'
+          ? 'TotalPayout'
+          : activePrizeType === 'winner_takes_all'
+            ? 'Prize'
+            : 'Payout'
 
     const headers = [`Rank,Team,Captain,Matches,Wins,Kills,TotalPoints,${payoutCol}\n`]
     const rows = filteredStandings.map(
       (s) =>
-        `${s.rank},"${s.team}","${s.player}",${s.matches},${s.wins},${s.kills},${s.points},"${
-          rankingMode === 'global' ? s.winRate : s.payout
-        }"\n`
+        `${s.rank},"${s.team}","${s.player}",${s.matches},${s.wins},${s.kills},${s.points},"${s.payout}"\n`
     )
     const blob = new Blob([...headers, ...rows], { type: 'text/csv' })
     const url = window.URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    const slug =
-      rankingMode === 'global'
-        ? 'Global_Standings'
-        : (activeTournament?.title || 'Standings').replace(/\s+/g, '_')
+    const slug = (activeTournament?.title || 'Standings').replace(/\s+/g, '_')
     a.download = `MJ_ESPORTS_${slug}_2026.csv`
     a.click()
   }
@@ -628,21 +622,17 @@ export default function LeaderboardPage() {
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/10">
                 <div className="min-w-0">
-                  <span className="text-[9px] font-mono uppercase text-[#71717A] block">SCOPE</span>
+                  <span className="text-[9px] font-mono uppercase text-[#71717A] block">TOURNAMENT</span>
                   <strong className="font-headline font-bold text-base text-white uppercase truncate block">
-                    {rankingMode === 'global'
-                      ? 'GLOBAL ARENA'
-                      : activeTournament?.title || 'ALL EVENTS'}
+                    {activeTournament?.title || 'NO EVENTS'}
                   </strong>
                 </div>
                 <div className="min-w-0 border-l border-white/10 pl-3">
                   <span className="text-[9px] font-mono uppercase text-[#71717A] block">
-                    {rankingMode === 'global' ? 'COMPETITORS' : 'PRIZE MODEL'}
+                    PRIZE MODEL
                   </span>
                   <strong className="font-headline font-bold text-base text-[#f5c518] truncate block">
-                    {rankingMode === 'global'
-                      ? `${standings.length} Ranked`
-                      : prizePoolSummary.totalFormatted}
+                    {prizePoolSummary.totalFormatted}
                   </strong>
                 </div>
               </div>
@@ -668,7 +658,7 @@ export default function LeaderboardPage() {
                 </h2>
               </div>
               <span className="text-[11px] font-mono uppercase tracking-wider text-[#71717A]">
-                {rankingMode === 'global' ? 'Cumulative Standings' : activeTournament?.title || 'Event Standings'}
+                {activeTournament?.title || 'Event Standings'}
               </span>
             </div>
 
@@ -769,10 +759,10 @@ export default function LeaderboardPage() {
                       </div>
                       <div>
                         <strong className="font-mono text-sm sm:text-base font-bold text-[#10b981] block truncate">
-                          {rankingMode === 'global' ? `${player.wins}W` : player.payout}
+                          {player.payout}
                         </strong>
                         <span className="text-[9px] font-mono uppercase text-[#71717A]">
-                          {rankingMode === 'global' ? 'WINS' : 'PAYOUT'}
+                          PAYOUT
                         </span>
                       </div>
                     </div>
@@ -803,29 +793,8 @@ export default function LeaderboardPage() {
           {/* Filter Strip */}
           <div className="bg-[#141414] border border-white/10 p-3.5 sm:p-4 rounded-none space-y-3">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              {/* Ranking Mode Switch + Format Filter */}
+              {/* Format Pills */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="flex items-center bg-[#090909] border border-white/10 p-1 rounded-none gap-1">
-                  {[
-                    { id: 'tournament', label: 'Tournament Ranking' },
-                    { id: 'global', label: 'Global Ranking' },
-                  ].map((modeOpt) => (
-                    <button
-                      type="button"
-                      key={modeOpt.id}
-                      onClick={() => setRankingMode(modeOpt.id)}
-                      className={`px-3.5 py-2 text-xs font-headline font-bold uppercase tracking-wider rounded-none transition-colors cursor-pointer min-h-[44px] sm:min-h-[40px] ${
-                        rankingMode === modeOpt.id
-                          ? 'bg-[#f5c518] text-[#090909]'
-                          : 'text-[#A3A3A3] hover:text-white'
-                      }`}
-                    >
-                      {modeOpt.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Format Pills */}
                 <div className="flex items-center gap-1.5 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                   {FORMAT_FILTERS.map((fmt) => (
                     <button
@@ -834,7 +803,7 @@ export default function LeaderboardPage() {
                       onClick={() => setFormatFilter(fmt)}
                       className={`px-3 py-2 text-[11px] font-headline font-bold uppercase tracking-wider rounded-none border transition-colors cursor-pointer min-h-[44px] sm:min-h-[40px] shrink-0 ${
                         formatFilter === fmt
-                          ? 'bg-[#181818] border-[#f5c518] text-[#f5c518]'
+                          ? 'bg-[#f5c518] border-[#f5c518] text-[#090909]'
                           : 'bg-[#090909] border-white/10 text-[#A3A3A3] hover:text-white'
                       }`}
                     >
@@ -858,29 +827,47 @@ export default function LeaderboardPage() {
               </div>
             </div>
 
-            {/* Horizontal Event Selector Pills when viewing Tournament Ranking */}
-            {rankingMode === 'tournament' && formatScopedTournaments.length > 1 && (
-              <div className="pt-2 border-t border-white/10 flex items-center gap-2 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                <span className="text-[10px] text-[#71717A] font-mono uppercase shrink-0 mr-1">
-                  EVENT:
-                </span>
-                {formatScopedTournaments.map((t) => {
-                  const isSelected = activeTournament?.id === t.id
-                  return (
-                    <button
-                      type="button"
-                      key={`tourn-tab-${t.id}`}
-                      onClick={() => setSelectedTournamentId(t.id)}
-                      className={`px-3 py-1.5 rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer min-h-[44px] sm:min-h-[38px] shrink-0 ${
-                        isSelected
-                          ? 'bg-[#f5c518] text-[#090909] font-extrabold'
-                          : 'bg-[#090909] text-[#A3A3A3] border border-white/10 hover:text-white hover:border-[#f5c518]/50'
-                      }`}
-                    >
-                      {t.title || 'Tournament'}
-                    </button>
-                  )
-                })}
+            {/* Prominent Tournament Selector */}
+            {formatScopedTournaments.length > 0 && (
+              <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <label
+                  htmlFor="tournament-selector"
+                  className="text-[10px] text-[#f5c518] font-mono uppercase tracking-wider font-bold shrink-0"
+                >
+                  SELECT TOURNAMENT:
+                </label>
+                <select
+                  id="tournament-selector"
+                  value={activeTournament?.id || ''}
+                  onChange={(e) => setSelectedTournamentId(e.target.value)}
+                  className="w-full sm:w-auto sm:min-w-[260px] bg-[#090909] border border-[#f5c518]/40 rounded-none px-3 py-2 text-xs font-headline font-bold uppercase tracking-wider text-white focus:border-[#f5c518] focus:outline-none min-h-[44px] cursor-pointer"
+                >
+                  {formatScopedTournaments.map((t) => (
+                    <option key={`tourn-opt-${t.id}`} value={t.id} className="bg-[#090909] text-white">
+                      {t.title || 'Tournament'} {t.format ? `(${t.format})` : ''}
+                    </option>
+                  ))}
+                </select>
+
+                <div className="flex items-center gap-2 overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {formatScopedTournaments.map((t) => {
+                    const isSelected = activeTournament?.id === t.id
+                    return (
+                      <button
+                        type="button"
+                        key={`tourn-tab-${t.id}`}
+                        onClick={() => setSelectedTournamentId(t.id)}
+                        className={`px-3 py-1.5 rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-colors whitespace-nowrap cursor-pointer min-h-[44px] sm:min-h-[38px] shrink-0 ${
+                          isSelected
+                            ? 'bg-[#f5c518] text-[#090909] font-extrabold'
+                            : 'bg-[#090909] text-[#A3A3A3] border border-white/10 hover:text-white hover:border-[#f5c518]/50'
+                        }`}
+                      >
+                        {t.title || 'Tournament'}
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -896,7 +883,9 @@ export default function LeaderboardPage() {
               sentence={
                 searchQuery.trim()
                   ? `No competitors matched "${searchQuery}".`
-                  : 'No leaderboard data available for this selection yet.'
+                  : activeTournament
+                    ? `No match results recorded for ${activeTournament.title} yet.`
+                    : 'No tournaments available for this format yet.'
               }
             />
           ) : (
@@ -910,7 +899,7 @@ export default function LeaderboardPage() {
                 <span className="text-center">WINS</span>
                 <span className="text-center">KILLS</span>
                 <span className="text-right">POINTS</span>
-                <span className="text-right">{rankingMode === 'global' ? 'WIN RATE' : 'PAYOUT'}</span>
+                <span className="text-right">PAYOUT</span>
               </div>
 
               <div className="divide-y divide-white/5">
@@ -962,14 +951,10 @@ export default function LeaderboardPage() {
                         </strong>
                         <span
                           className={`text-right font-mono font-bold ${
-                            rankingMode === 'global'
-                              ? 'text-[#A3A3A3]'
-                              : isRank1
-                                ? 'text-[#f5c518]'
-                                : 'text-[#10b981]'
+                            isRank1 ? 'text-[#f5c518]' : 'text-[#10b981]'
                           }`}
                         >
-                          {rankingMode === 'global' ? s.winRate : s.payout}
+                          {s.payout}
                         </span>
                       </div>
 
