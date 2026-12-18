@@ -15,11 +15,13 @@ import {
   Copy,
   Check,
   FileImage,
+  FileText,
   Shield
 } from 'lucide-react'
 import { supabase, isSupabaseConfigured, PROFILE_PROOFS_BUCKET } from '../../lib/supabase'
 import { useToast } from '../../contexts/ToastContext'
 import { reviewPlayerProof } from '../../services/playerEvidenceService'
+import { exportRegistrationsPdf } from '../../utils/exportRegistrationsPdf'
 
 export default function RegistrationQueueView({ tournaments = [] }) {
   const { showSuccess, showError, showInfo } = useToast()
@@ -32,6 +34,7 @@ export default function RegistrationQueueView({ tournaments = [] }) {
   const [liveRegistrations, setLiveRegistrations] = useState([])
   const [loading, setLoading] = useState(true)
   const [isSubmittingReview, setIsSubmittingReview] = useState(false)
+  const [isExportingPdf, setIsExportingPdf] = useState(false)
   const [copiedUid, setCopiedUid] = useState(false)
 
   // Evidence state for currently selected drawer registration
@@ -367,6 +370,43 @@ export default function RegistrationQueueView({ tournaments = [] }) {
     })
   }, [liveRegistrations, searchQuery, selectedTournamentFilter, activeQueueTab])
 
+  const handleExportPdf = async () => {
+    if (isExportingPdf || filteredRegistrations.length === 0) return
+
+    const selectedTournament =
+      selectedTournamentFilter === 'ALL'
+        ? null
+        : tournaments.find((t) => String(t.id) === String(selectedTournamentFilter))
+
+    const tournamentTitle =
+      selectedTournament?.title ||
+      (selectedTournamentFilter === 'ALL'
+        ? 'All Tournaments'
+        : filteredRegistrations[0]?.tournamentTitle || 'Tournament')
+
+    setIsExportingPdf(true)
+    showInfo(
+      `Generating PDF for ${filteredRegistrations.length} registration${filteredRegistrations.length === 1 ? '' : 's'}...`,
+      'Exporting PDF'
+    )
+
+    try {
+      const { fileName, count } = await exportRegistrationsPdf({
+        registrations: filteredRegistrations,
+        tournamentTitle,
+        supabase,
+        isSupabaseConfigured,
+        bucketName: PROFILE_PROOFS_BUCKET,
+      })
+      showSuccess(`Downloaded ${fileName} (${count} player${count === 1 ? '' : 's'}).`, 'PDF Exported')
+    } catch (err) {
+      console.error('[Export PDF Error]:', err)
+      showError(err?.message || 'Failed to generate registrations PDF.', 'Export Failed')
+    } finally {
+      setIsExportingPdf(false)
+    }
+  }
+
   // Is the selected detail for a free tournament?
   const isFreeTournament = useMemo(() => {
     if (!selectedDetail) return false
@@ -388,7 +428,7 @@ export default function RegistrationQueueView({ tournaments = [] }) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={fetchRegistrations}
             disabled={loading}
@@ -405,6 +445,24 @@ export default function RegistrationQueueView({ tournaments = [] }) {
           >
             <Download className="w-3.5 h-3.5 text-[#f5c518]" />
             <span>Export CSV</span>
+          </button>
+
+          <button
+            onClick={handleExportPdf}
+            disabled={filteredRegistrations.length === 0 || isExportingPdf}
+            className="min-h-[44px] px-3.5 py-2 bg-[#f5c518] hover:bg-[#eab308] text-[#090909] border border-[#f5c518] rounded-none text-xs font-headline font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {isExportingPdf ? (
+              <>
+                <MiniMJLoader size="sm" variant="dark" />
+                <span>Exporting...</span>
+              </>
+            ) : (
+              <>
+                <FileText className="w-3.5 h-3.5" />
+                <span>Export PDF</span>
+              </>
+            )}
           </button>
         </div>
       </div>
