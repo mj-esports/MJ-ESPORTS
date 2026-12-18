@@ -2,7 +2,12 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Headphones, ShieldCheck } from 'lucide-react'
 import { useToast } from '../../contexts/ToastContext'
-import { getInstagramUrl, getWhatsAppUrl } from '../../utils/socialLinks'
+import {
+  getInstagramUrl,
+  getWhatsAppUrl,
+  useSupportEmail,
+  ADMIN_SETTINGS_UPDATED_EVENT,
+} from '../../utils/socialLinks'
 
 function useSafeToast() {
   try {
@@ -20,6 +25,7 @@ function useSafeToast() {
  */
 export default function Footer() {
   const toast = useSafeToast()
+  const supportEmail = useSupportEmail()
   const [instagramUrl, setInstagramUrl] = useState(() => getInstagramUrl())
   const [whatsappUrl, setWhatsappUrl] = useState(() => getWhatsAppUrl())
 
@@ -32,9 +38,11 @@ export default function Footer() {
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', refreshLinks)
       window.addEventListener('focus', refreshLinks)
+      window.addEventListener(ADMIN_SETTINGS_UPDATED_EVENT, refreshLinks)
       return () => {
         window.removeEventListener('storage', refreshLinks)
         window.removeEventListener('focus', refreshLinks)
+        window.removeEventListener(ADMIN_SETTINGS_UPDATED_EVENT, refreshLinks)
       }
     }
   }, [])
@@ -113,12 +121,12 @@ export default function Footer() {
                 Rulebook &amp; Info
               </Link>
               <a
-                href="mailto:support.mjesports@gmail.com?subject=MJ%20ESPORTS%20Support%20Request"
+                href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Support%20Request`}
                 aria-label="Contact MJ ESPORTS Support via Email"
                 className="text-xs font-sans text-[#A3A3A3] hover:text-[#f5c518] transition-colors inline-flex items-center gap-2 py-0.5 cursor-pointer group/support"
               >
                 <Headphones className="w-4 h-4 text-[#f5c518] group-hover/support:scale-105 transition-transform" />
-                <span>Support (support.mjesports@gmail.com)</span>
+                <span>Support ({supportEmail})</span>
               </a>
             </nav>
 

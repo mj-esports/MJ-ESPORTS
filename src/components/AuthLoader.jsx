@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { motion } from "framer-motion";
+import { useSupportEmail } from "../utils/socialLinks";
 
 export default function AuthLoader({ statusText = "LOADING AUTHENTICATION..." }) {
+  const supportEmail = useSupportEmail();
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -37,12 +39,13 @@ export default function AuthLoader({ statusText = "LOADING AUTHENTICATION..." })
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          className="px-3.5 py-1.5 text-xs font-semibold tracking-wider text-zinc-300 border border-white/15 rounded bg-white/5"
+        <a
+          href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Support%20Request`}
+          aria-label="Contact MJ ESPORTS Support via Email"
+          className="px-3.5 py-1.5 text-xs font-semibold tracking-wider text-zinc-300 hover:text-amber-400 border border-white/15 hover:border-amber-400/50 rounded bg-white/5 transition-colors"
         >
           SUPPORT
-        </button>
+        </a>
       </header>
 
       {/* Center Animated Upright "F" Logo Sequence */}

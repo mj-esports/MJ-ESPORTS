@@ -1,7 +1,10 @@
+import { useState, useEffect } from 'react'
+
 /**
  * MJ ESPORTS — Social Media Link Resolution Utility
  *
- * Safely resolves and formats external community/social links (Instagram and WhatsApp).
+ * Safely resolves and formats external community/social links (Instagram and WhatsApp)
+ * as well as the admin-configured public support email.
  * Follows strict security standards (HTTPS, noopener noreferrer) and prevents fabricated URLs.
  *
  * Precedence:
@@ -11,6 +14,8 @@
  */
 
 const STORAGE_KEY = 'mj_esports_admin_settings'
+export const DEFAULT_SUPPORT_EMAIL = 'support.mjesports@gmail.com'
+export const ADMIN_SETTINGS_UPDATED_EVENT = 'mj_admin_settings_updated'
 
 function getAdminSettings() {
   if (typeof window === 'undefined') return {}
@@ -120,4 +125,88 @@ export function getWhatsAppUrl() {
   }
 
   return null
+}
+
+/**
+ * Resolves the configured public support email from admin settings,
+ * falling back to VITE_SUPPORT_EMAIL or DEFAULT_SUPPORT_EMAIL.
+ */
+export function getSupportEmail() {
+  const adminSettings = getAdminSettings()
+  if (adminSettings.supportEmail && typeof adminSettings.supportEmail === 'string' && adminSettings.supportEmail.trim()) {
+    return adminSettings.supportEmail.trim()
+  }
+
+  const envEmail = typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_SUPPORT_EMAIL
+    : ''
+  if (envEmail && typeof envEmail === 'string' && envEmail.trim()) {
+    return envEmail.trim()
+  }
+
+  return DEFAULT_SUPPORT_EMAIL
+}
+
+/**
+ * Broadcasts an in-tab settings update event so live listeners (Footer, AuthLayout, AboutPage)
+ * refresh immediately without requiring a page reload.
+ */
+export function notifyAdminSettingsUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ADMIN_SETTINGS_UPDATED_EVENT))
+  }
+}
+
+/**
+ * React hook returning the live-updated support email from admin settings.
+ */
+export function useSupportEmail() {
+  const [supportEmail, setSupportEmail] = useState(() => getSupportEmail())
+
+  useEffect(() => {
+    const refresh = () => setSupportEmail(getSupportEmail())
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', refresh)
+      window.addEventListener('focus', refresh)
+      window.addEventListener(ADMIN_SETTINGS_UPDATED_EVENT, refresh)
+      return () => {
+        window.removeEventListener('storage', refresh)
+        window.removeEventListener('focus', refresh)
+        window.removeEventListener(ADMIN_SETTINGS_UPDATED_EVENT, refresh)
+      }
+    }
+  }, [])
+
+  return supportEmail
+}
+
+/**
+ * React hook returning live-updated Instagram and WhatsApp URLs from env / admin settings.
+ */
+export function useSocialLinks() {
+  const [links, setLinks] = useState(() => ({
+    instagramUrl: getInstagramUrl(),
+    whatsappUrl: getWhatsAppUrl(),
+  }))
+
+  useEffect(() => {
+    const refresh = () => {
+      setLinks({
+        instagramUrl: getInstagramUrl(),
+        whatsappUrl: getWhatsAppUrl(),
+      })
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', refresh)
+      window.addEventListener('focus', refresh)
+      window.addEventListener(ADMIN_SETTINGS_UPDATED_EVENT, refresh)
+      return () => {
+        window.removeEventListener('storage', refresh)
+        window.removeEventListener('focus', refresh)
+        window.removeEventListener(ADMIN_SETTINGS_UPDATED_EVENT, refresh)
+      }
+    }
+  }, [])
+
+  return links
 }

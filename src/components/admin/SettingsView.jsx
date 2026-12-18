@@ -19,6 +19,7 @@ import {
 import AuthAlert from '../common/AuthAlert'
 import LoadingButton from '../common/LoadingButton'
 import { useToast } from '../../contexts/ToastContext'
+import { notifyAdminSettingsUpdated } from '../../utils/socialLinks'
 import {
   isValidEmail,
   isValidUrl,
@@ -201,6 +202,7 @@ export default function SettingsView() {
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
       setSavedSettings(payload)
+      notifyAdminSettingsUpdated()
 
       setTimeout(() => {
         setIsSaving(false)

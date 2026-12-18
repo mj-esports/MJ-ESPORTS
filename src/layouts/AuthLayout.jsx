@@ -1,9 +1,11 @@
 import { Suspense } from 'react'
 import { Outlet, Link } from 'react-router-dom'
 import AuthLoader from '../components/AuthLoader'
+import { useSupportEmail } from '../utils/socialLinks'
 
 
 export default function AuthLayout() {
+  const supportEmail = useSupportEmail()
   return (
     <div className="min-h-screen min-h-dvh bg-[#000000] text-[#ffffff] flex flex-col justify-between font-sans selection:bg-[#ffb900] selection:text-[#000000] overflow-x-hidden w-full">
 
@@ -32,7 +34,7 @@ export default function AuthLayout() {
 
           <div className="flex items-center gap-3 shrink-0">
             <a
-              href="mailto:support.mjesports@gmail.com?subject=MJ%20ESPORTS%20Support%20Request"
+              href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Support%20Request`}
               aria-label="Contact MJ ESPORTS Support via Email"
               className="font-headline text-xs font-bold text-[#A1A1AA] hover:text-[#FFB900] transition-colors uppercase tracking-wider px-3 py-1.5 rounded-none bg-[#111215] border border-[#27272A] hover:border-[#FFB900]/50"
             >

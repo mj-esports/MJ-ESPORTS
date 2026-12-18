@@ -1,8 +1,11 @@
 import { useState, useMemo } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { Swords, ShieldCheck, Trophy, Users, Mail, FileText, Lock } from 'lucide-react'
+import { useSupportEmail, useSocialLinks } from '../utils/socialLinks'
 
 export default function AboutPage({ defaultTab = 'about' }) {
+  const supportEmail = useSupportEmail()
+  const { instagramUrl, whatsappUrl } = useSocialLinks()
   const location = useLocation()
   const [searchParams] = useSearchParams()
 
@@ -291,10 +294,10 @@ export default function AboutPage({ defaultTab = 'about' }) {
                 <div className="p-3 bg-[#181818] rounded-none border border-white/10 inline-block">
                   <span className="text-[10px] uppercase font-bold text-[#a3a3a3] block">Official Privacy & Support Contact:</span>
                   <a
-                    href="mailto:support.mjesports@gmail.com?subject=MJ%20ESPORTS%20Privacy%20Request"
+                    href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Privacy%20Request`}
                     className="text-[#f5c518] font-mono font-bold hover:underline"
                   >
-                    support.mjesports@gmail.com
+                    {supportEmail}
                   </a>
                 </div>
               </div>
@@ -677,10 +680,10 @@ export default function AboutPage({ defaultTab = 'about' }) {
                 <div className="p-3.5 bg-[#181818] rounded-none border border-white/10 inline-block space-y-1">
                   <span className="text-[10px] uppercase font-bold text-[#a3a3a3] block">Official Support & Disputes Contact:</span>
                   <a
-                    href="mailto:support.mjesports@gmail.com?subject=MJ%20ESPORTS%20Support%20or%20Dispute"
+                    href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Support%20or%20Dispute`}
                     className="text-[#f5c518] font-mono font-bold hover:text-[#ffdc4b] hover:underline break-all"
                   >
-                    support.mjesports@gmail.com
+                    {supportEmail}
                   </a>
                 </div>
                 <p className="text-[11px] text-[#a3a3a3]">
@@ -718,29 +721,54 @@ export default function AboutPage({ defaultTab = 'about' }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="p-4 bg-[#181818] rounded-none border border-white/10 space-y-1">
                   <span className="text-[#a3a3a3] font-bold uppercase text-[10px] block">Support Email</span>
-                  <a href="mailto:support.mjesports@gmail.com?subject=MJ%20ESPORTS%20Support%20Request" className="text-[#f5c518] font-mono font-bold hover:text-[#ffdc4b] hover:underline break-all">
-                    support.mjesports@gmail.com
+                  <a href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Support%20Request`} className="text-[#f5c518] font-mono font-bold hover:text-[#ffdc4b] hover:underline break-all">
+                    {supportEmail}
                   </a>
                 </div>
 
                 <div className="p-4 bg-[#181818] rounded-none border border-white/10 space-y-1">
                   <span className="text-[#a3a3a3] font-bold uppercase text-[10px] block">Community & Disputes</span>
-                  <a href="mailto:support.mjesports@gmail.com?subject=MJ%20ESPORTS%20Match%20Dispute" className="text-[#f5c518] font-mono font-bold hover:text-[#ffdc4b] hover:underline break-all">
-                    support.mjesports@gmail.com
+                  <a href={`mailto:${supportEmail}?subject=MJ%20ESPORTS%20Match%20Dispute`} className="text-[#f5c518] font-mono font-bold hover:text-[#ffdc4b] hover:underline break-all">
+                    {supportEmail}
                   </a>
                 </div>
               </div>
               <div className="p-4 bg-[#181818] rounded-none border border-white/10 space-y-3">
                 <span className="text-[#a3a3a3] font-bold uppercase text-[10px] block">Official Social Channels</span>
                 <div className="flex flex-wrap items-center gap-3">
-                  <a href="https://instagram.com/mjesports.official" target="_blank" rel="noreferrer" className="px-3.5 py-2 bg-[#141414] border border-white/10 hover:border-[#f5c518] rounded-none flex items-center gap-2.5 text-xs font-mono text-white transition-colors">
-                    <img src="/images/INSTAGRAM.webp" alt="Instagram" className="w-6 h-6 object-contain shrink-0" />
-                    <span>Instagram</span>
-                  </a>
-                  <a href="https://whatsapp.com/channel/0029Vb" target="_blank" rel="noreferrer" className="px-3.5 py-2 bg-[#141414] border border-white/10 hover:border-[#f5c518] rounded-none flex items-center gap-2.5 text-xs font-mono text-white transition-colors">
-                    <img src="/images/whatsapp.webp" alt="WhatsApp" className="w-6 h-6 object-contain shrink-0" />
-                    <span>WhatsApp</span>
-                  </a>
+                  {instagramUrl ? (
+                    <a
+                      href={instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 bg-[#141414] border border-white/10 hover:border-[#f5c518] rounded-none flex items-center gap-2.5 text-xs font-mono text-white transition-colors min-h-[44px]"
+                    >
+                      <img src="/images/INSTAGRAM.webp" alt="Instagram" className="w-6 h-6 object-contain shrink-0" />
+                      <span>Instagram</span>
+                    </a>
+                  ) : (
+                    <span className="px-3.5 py-2 bg-[#141414] border border-white/10 rounded-none flex items-center gap-2.5 text-xs font-mono text-[#71717A] min-h-[44px]">
+                      <img src="/images/INSTAGRAM.webp" alt="Instagram" className="w-6 h-6 object-contain shrink-0 opacity-40" />
+                      <span>Instagram (Not Configured)</span>
+                    </span>
+                  )}
+
+                  {whatsappUrl ? (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 bg-[#141414] border border-white/10 hover:border-[#f5c518] rounded-none flex items-center gap-2.5 text-xs font-mono text-white transition-colors min-h-[44px]"
+                    >
+                      <img src="/images/whatsapp.webp" alt="WhatsApp" className="w-6 h-6 object-contain shrink-0" />
+                      <span>WhatsApp</span>
+                    </a>
+                  ) : (
+                    <span className="px-3.5 py-2 bg-[#141414] border border-white/10 rounded-none flex items-center gap-2.5 text-xs font-mono text-[#71717A] min-h-[44px]">
+                      <img src="/images/whatsapp.webp" alt="WhatsApp" className="w-6 h-6 object-contain shrink-0 opacity-40" />
+                      <span>WhatsApp (Not Configured)</span>
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
