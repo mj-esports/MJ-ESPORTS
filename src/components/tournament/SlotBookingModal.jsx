@@ -2283,17 +2283,30 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
     const refId = `REG-MJ-${Date.now().toString(36).toUpperCase()}`
 
     try {
-      // If proof screenshot is attached, record profile evidence in background
+      let resolvedStoragePath = proofStoragePath || null
+      let resolvedProfileImageUrl = (!proofFile && proofPreview) ? proofPreview : (profile?.avatar_url || null)
+
+      // If proof screenshot is attached, await evidence upload so storage path & URL are included in payload
       if (proofFile && user?.id) {
-        uploadProfileProof(proofFile, {
-          userId: user.id,
-          gameUid: sanitizeString(formData.freeFireUid),
-          gameIgn: toCanonicalIgn(formData.captainName),
-          tournamentId: tournament.id,
-          fallbackDataUrl: proofPreview,
-        }).catch((proofErr) => {
+        try {
+          const proofResult = await uploadProfileProof(proofFile, {
+            userId: user.id,
+            gameUid: sanitizeString(formData.freeFireUid),
+            gameIgn: toCanonicalIgn(formData.captainName),
+            tournamentId: tournament.id,
+            fallbackDataUrl: proofPreview,
+          })
+          const uploadedPath = proofResult?.evidence?.storage_path || proofResult?.evidence?.storagePath || null
+          if (uploadedPath) {
+            resolvedStoragePath = uploadedPath
+            setProofStoragePath(uploadedPath)
+          }
+          if (proofResult?.signedUrl && !String(proofResult.signedUrl).startsWith('data:')) {
+            resolvedProfileImageUrl = proofResult.signedUrl
+          }
+        } catch (proofErr) {
           console.warn('[Profile Proof Upload Notice]:', proofErr)
-        })
+        }
       }
 
       if (isFreeTournament) {
@@ -2311,8 +2324,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
             teammates: activeTeammates,
             teammateIgns: activeTeammateIgns,
             avatarUrl: profile?.avatar_url || null,
-            profileImageUrl: (!proofFile && proofPreview) ? proofPreview : (profile?.avatar_url || null),
-            profileStoragePath: proofStoragePath || null,
+            profileImageUrl: resolvedProfileImageUrl,
+            profileStoragePath: resolvedStoragePath,
             userId: user.id,
             status: 'Approved',
             paymentStatus: 'Free',
@@ -2346,11 +2359,18 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           throw new Error('You must be logged in to register for a paid tournament.')
         }
 
+        const resolvedTeamName = isSolo
+          ? (toCanonicalIgn(formData.teamName || formData.captainName) || 'Solo Player')
+          : sanitizeString(formData.teamName)
+        const resolvedCaptainName = toCanonicalIgn(formData.captainName)
+
         setSubmittingStep('Creating Payment Order...')
         const registrationPayload = {
           refId,
-          name: isSolo ? (toCanonicalIgn(formData.teamName || formData.captainName) || 'Solo Player') : sanitizeString(formData.teamName),
-          captain: toCanonicalIgn(formData.captainName),
+          name: resolvedTeamName,
+          teamName: resolvedTeamName,
+          captain: resolvedCaptainName,
+          captainName: resolvedCaptainName,
           email: sanitizeString(formData.email),
           freeFireUid: sanitizeString(formData.freeFireUid),
           whatsappNumber: sanitizeString(formData.whatsappNumber),
@@ -2358,8 +2378,8 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
           teammates: activeTeammates,
           teammateIgns: activeTeammateIgns,
           avatarUrl: profile?.avatar_url || null,
-          profileImageUrl: (!proofFile && proofPreview) ? proofPreview : (profile?.avatar_url || null),
-          profileStoragePath: proofStoragePath || null,
+          profileImageUrl: resolvedProfileImageUrl,
+          profileStoragePath: resolvedStoragePath,
         }
 
         // FamGateway API v2 Exclusive Integration (Mobile UPI Intent / Dynamic QR)

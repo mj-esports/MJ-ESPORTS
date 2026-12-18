@@ -50,7 +50,16 @@ export async function createFamgatewayOrder(tournamentId, registrationData = {})
   })
 
   if (error) {
-    throw new Error(error.message || 'Failed to initialize payment session with server.')
+    let detailedMessage = null
+    try {
+      const parsedError = await error.context?.json?.()
+      if (parsedError?.error) {
+        detailedMessage = parsedError.error
+      }
+    } catch {
+      // Ignore JSON parsing failure on non-JSON error responses
+    }
+    throw new Error(detailedMessage || error.message || 'Failed to initialize payment session with server.')
   }
 
   if (data?.error) {
