@@ -82,6 +82,25 @@ class SlotModalErrorBoundary extends Component {
     console.error('[SlotBookingModal] Chunk loading failed:', error, errorInfo)
   }
 
+  handleRetry = () => {
+    const err = this.state.error
+    const message = String(err?.message || err || '')
+    const name = String(err?.name || '')
+    const isChunkFailure =
+      name === 'ChunkLoadError' ||
+      message.includes('Failed to fetch dynamically imported module') ||
+      message.includes('Importing a module script failed') ||
+      message.includes('Loading chunk') ||
+      message.includes('ChunkLoadError')
+
+    if (isChunkFailure && typeof window !== 'undefined') {
+      window.location.reload()
+      return
+    }
+
+    this.props.onRetry?.()
+  }
+
   render() {
     if (this.state.hasError) {
       return (
@@ -115,7 +134,7 @@ class SlotModalErrorBoundary extends Component {
             <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={this.props.onRetry}
+                onClick={this.handleRetry}
                 className="flex-1 px-4 py-2.5 bg-[#ef4444] hover:bg-[#ef4444]/90 text-white font-mono text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 rounded-none min-h-[44px] cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />

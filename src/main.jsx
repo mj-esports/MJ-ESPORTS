@@ -6,6 +6,22 @@ import App from './App.jsx'
 
 // Phase 16: Global Unhandled Rejection & Runtime Diagnostics Safeguard
 if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      const storageKey = 'mj_vite_preload_reload_at'
+      const now = Date.now()
+      const lastReload = Number(window.sessionStorage?.getItem(storageKey) || '0')
+      if (!Number.isFinite(lastReload) || now - lastReload > 10000) {
+        window.sessionStorage?.setItem(storageKey, String(now))
+        event?.preventDefault?.()
+        window.location.reload()
+      }
+    } catch {
+      event?.preventDefault?.()
+      window.location.reload()
+    }
+  })
+
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event?.reason
     const message = reason?.message || String(reason || '')
