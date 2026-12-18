@@ -729,6 +729,19 @@ export default function AboutPage({ defaultTab = 'about' }) {
                   </a>
                 </div>
               </div>
+              <div className="p-4 bg-[#181818] rounded-none border border-white/10 space-y-3">
+                <span className="text-[#a3a3a3] font-bold uppercase text-[10px] block">Official Social Channels</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <a href="https://instagram.com/mjesports.official" target="_blank" rel="noreferrer" className="px-3.5 py-2 bg-[#141414] border border-white/10 hover:border-[#f5c518] rounded-none flex items-center gap-2.5 text-xs font-mono text-white transition-colors">
+                    <img src="/images/INSTAGRAM.webp" alt="Instagram" className="w-6 h-6 object-contain shrink-0" />
+                    <span>Instagram</span>
+                  </a>
+                  <a href="https://whatsapp.com/channel/0029Vb" target="_blank" rel="noreferrer" className="px-3.5 py-2 bg-[#141414] border border-white/10 hover:border-[#f5c518] rounded-none flex items-center gap-2.5 text-xs font-mono text-white transition-colors">
+                    <img src="/images/whatsapp.webp" alt="WhatsApp" className="w-6 h-6 object-contain shrink-0" />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+              </div>
             </div>
           )}
         </div>
