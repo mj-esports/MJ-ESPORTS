@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { X, UserPlus, AlertCircle, Loader2, Send, Info } from 'lucide-react'
+import { X, UserPlus, AlertCircle, Send, Info } from 'lucide-react'
 import { inviteTeamMember } from '../../services/teamService'
+import { MiniMJLoader } from '../AuthLoader'
 
 /**
  * Modal dialog for inviting a player to join the squad by Free Fire UID, username, or email.
@@ -248,7 +249,7 @@ function TeamInviteModalContent({ onClose, teamId, teamType = 'squad', members =
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <MiniMJLoader size="sm" variant="dark" label="Dispatching invite" />
                   <span>Dispatching...</span>
                 </>
               ) : (

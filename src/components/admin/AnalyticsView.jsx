@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { MiniMJLoader } from '../AuthLoader'
 import {
   TrendingUp,
   Users,
@@ -227,7 +228,7 @@ export default function AnalyticsView({ tournaments = [] }) {
 
       {loading ? (
         <div className="bg-[#141414] border border-white/10 rounded-none p-12 text-center space-y-2 text-[#a3a3a3] font-mono text-xs">
-          <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto" />
+          <MiniMJLoader size="lg" variant="amber" className="mx-auto" label="Loading analytics" />
           <span>Loading settlement & participation analytics...</span>
         </div>
       ) : !hasActivity ? (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import AuthLoader from '../components/AuthLoader'
 import { useTournaments } from '../contexts/TournamentContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { fetchAllUserPrizeCredits } from '../services/walletService'
@@ -436,26 +437,9 @@ export default function TournamentHistoryPage() {
     )
   }
 
-  // Loading State Skeleton
+  // Loading State
   if (authLoading || tournamentsLoading) {
-    return (
-      <div className="bg-[#000000] text-white min-h-screen pb-20 antialiased font-mono">
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-          <div className="h-6 w-36 bg-[#18181B] rounded-none animate-pulse" />
-          <div className="h-28 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-          <div className="grid grid-cols-3 gap-3">
-            <div className="h-20 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-            <div className="h-20 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-            <div className="h-20 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-          </div>
-          <div className="space-y-3">
-            <div className="h-24 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-            <div className="h-24 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-            <div className="h-24 bg-[#111215] border border-[#27272A] rounded-none animate-pulse" />
-          </div>
-        </main>
-      </div>
-    )
+    return <AuthLoader statusText="LOADING TOURNAMENT HISTORY..." />
   }
 
   // Error State fallback if tournaments data failed to load

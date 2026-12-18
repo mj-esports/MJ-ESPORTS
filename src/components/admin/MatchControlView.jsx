@@ -30,8 +30,8 @@ import {
   Swords,
   MapPin,
   Plus,
-  Loader2,
 } from 'lucide-react'
+import { MiniMJLoader } from '../AuthLoader'
 import { useToast } from '../../contexts/ToastContext'
 import { useTournaments } from '../../contexts/TournamentContext'
 import { useAuth } from '../../contexts/AuthContext'
@@ -1251,7 +1251,7 @@ export default function MatchControlView({ tournaments = [], setActiveTab, initi
           {/* Loading state for match list */}
           {isMatchesLoading && (
             <div className="p-4 bg-[#181818] rounded-none border border-white/10 flex items-center justify-center gap-2 text-xs text-[#a3a3a3] font-body">
-              <Loader2 className="w-4 h-4 text-[#f5c518] animate-spin" />
+              <MiniMJLoader size="sm" variant="amber" label="Loading scheduled tournament matches" />
               <span>Loading scheduled tournament matches...</span>
             </div>
           )}
@@ -2114,7 +2114,7 @@ export default function MatchControlView({ tournaments = [], setActiveTab, initi
               >
                 {isStatusUpdating ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <MiniMJLoader className="w-3.5 h-3.5" variant="white" label="Ending Match" />
                     <span>Ending Match...</span>
                   </>
                 ) : (
@@ -2163,7 +2163,7 @@ export default function MatchControlView({ tournaments = [], setActiveTab, initi
               >
                 {isBroadcasting ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <MiniMJLoader className="w-3.5 h-3.5" variant="dark" label="Sending Broadcast" />
                     <span>Sending...</span>
                   </>
                 ) : (

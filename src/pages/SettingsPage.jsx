@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { MiniMJLoader } from '../components/AuthLoader'
 import {
   User,
   Shield,
@@ -485,9 +486,16 @@ export default function SettingsPage() {
                   <button
                     type="submit"
                     disabled={isChangingPassword}
-                    className="px-5 py-2.5 bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-black rounded-none text-xs uppercase tracking-wider transition-all shadow-none cursor-pointer disabled:opacity-50 min-h-[40px]"
+                    className="px-5 py-2.5 bg-[#f5c518] hover:bg-[#ffdc4b] active:bg-[#f29a38] text-[#090909] font-headline font-black rounded-none text-xs uppercase tracking-wider transition-all shadow-none cursor-pointer disabled:opacity-50 min-h-[40px] inline-flex items-center justify-center gap-2"
                   >
-                    {isChangingPassword ? 'Updating...' : 'Update Password'}
+                    {isChangingPassword ? (
+                      <>
+                        <MiniMJLoader size="sm" variant="dark" label="Updating password" />
+                        <span>Updating...</span>
+                      </>
+                    ) : (
+                      'Update Password'
+                    )}
                   </button>
                 </form>
 

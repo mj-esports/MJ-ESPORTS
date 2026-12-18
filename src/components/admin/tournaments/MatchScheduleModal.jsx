@@ -11,8 +11,8 @@ import {
   ChevronDown,
   Layers,
   Sparkles,
-  Loader2,
 } from 'lucide-react'
+import { MiniMJLoader } from '../../AuthLoader'
 import {
   fetchTournamentMatches,
   scheduleTournamentMatches,
@@ -680,7 +680,7 @@ export default function MatchScheduleModal({
         <main className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 pb-32 sm:pb-36 space-y-4">
           {isLoading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-[#a3a3a3]">
-              <Loader2 className="w-8 h-8 text-[#f5c518] animate-spin" />
+              <MiniMJLoader size="xl" variant="amber" label="Loading tournament match schedule" />
               <p className="text-xs font-mono">Loading tournament match schedule...</p>
             </div>
           ) : (
@@ -736,7 +736,7 @@ export default function MatchScheduleModal({
                           className="p-2 text-[#a3a3a3] hover:text-red-400 hover:bg-red-950/20 border border-transparent hover:border-red-500/30 rounded-none transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed min-h-[44px] min-w-[44px] flex items-center justify-center"
                         >
                           {deletingId === match.id ? (
-                            <Loader2 className="w-4 h-4 text-red-400 animate-spin" />
+                            <MiniMJLoader size="sm" variant="rose" label="Deleting match" />
                           ) : (
                             <Trash2 className="w-4 h-4" />
                           )}
@@ -953,7 +953,7 @@ export default function MatchScheduleModal({
             >
               {isSaving ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <MiniMJLoader size="sm" variant="dark" label="Saving schedule" />
                   <span>Saving Schedule...</span>
                 </>
               ) : (

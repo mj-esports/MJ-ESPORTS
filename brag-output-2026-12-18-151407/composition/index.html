@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1080, height=1920, initial-scale=1.0" />
+  <title>MJ ESPORTS — Brand Introduction</title>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0px !important; }
+    html, body {
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background-color: #090909;
+    }
+    #composition {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      background-color: #090909;
+      overflow: hidden;
+    }
+    .edge-rule-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 540px;
+      height: 4px;
+      background: #f5c518;
+      z-index: 20;
+    }
+    .edge-rule-bottom {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      width: 360px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.25);
+      z-index: 20;
+    }
+    .clip {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+    }
+  </style>
+</head>
+<body>
+  <div id="composition" class="clip" data-composition-id="mj-esports-intro" data-start="0" data-duration="20" data-fps="30" data-width="1080" data-height="1920">
+    <div class="edge-rule-top" aria-hidden="true"></div>
+    <div class="edge-rule-bottom" aria-hidden="true"></div>
+
+    <div id="clip-scene-1" class="clip" data-composition-id="scene-1" data-composition-src="compositions/scene-1.html" data-start="0" data-duration="4"></div>
+    <div id="clip-scene-2" class="clip" data-composition-id="scene-2" data-composition-src="compositions/scene-2.html" data-start="4" data-duration="5"></div>
+    <div id="clip-scene-3" class="clip" data-composition-id="scene-3" data-composition-src="compositions/scene-3.html" data-start="9" data-duration="6.5"></div>
+    <div id="clip-scene-4" class="clip" data-composition-id="scene-4" data-composition-src="compositions/scene-4.html" data-start="15.5" data-duration="4.5"></div>
+
+    <!-- AUDIO LAYERS -->
+    <audio id="bg-music" data-start="0" data-duration="20" data-track-index="10" data-volume="0.32" data-fade-out="2" src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3"></audio>
+    <audio id="sfx-s1-lock" data-start="1.55" data-duration="0.18" data-track-index="11" data-volume="0.55" src="assets/sfx/impact/impactSoft_medium_001.ogg"></audio>
+    <audio id="sfx-s2-1" data-start="4.75" data-duration="0.01" data-track-index="12" data-volume="0.45" src="assets/sfx/interface/click_003.ogg"></audio>
+    <audio id="sfx-s2-2" data-start="5.35" data-duration="0.01" data-track-index="13" data-volume="0.45" src="assets/sfx/interface/click_003.ogg"></audio>
+    <audio id="sfx-s2-3" data-start="5.95" data-duration="0.01" data-track-index="14" data-volume="0.45" src="assets/sfx/interface/click_003.ogg"></audio>
+    <audio id="sfx-s3-1" data-start="9.00" data-duration="0.01" data-track-index="15" data-volume="0.45" src="assets/sfx/interface/click_003.ogg"></audio>
+    <audio id="sfx-s3-2" data-start="10.50" data-duration="0.01" data-track-index="16" data-volume="0.45" src="assets/sfx/interface/click_003.ogg"></audio>
+    <audio id="sfx-s3-3" data-start="12.10" data-duration="0.01" data-track-index="17" data-volume="0.45" src="assets/sfx/interface/click_003.ogg"></audio>
+    <audio id="sfx-s4-settle" data-start="17.85" data-duration="0.12" data-track-index="18" data-volume="0.40" src="assets/sfx/interface/bong_001.ogg"></audio>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    window.__timelines['mj-esports-intro'] = gsap.timeline({ paused: true });
+  </script>
+</body>
+</html>

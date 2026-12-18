@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import AuthLoader from '../components/AuthLoader'
 import { useTournaments } from '../contexts/TournamentContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import {
@@ -390,26 +391,9 @@ export default function AchievementsPage() {
     })
   }, [achievements, filterTab])
 
-  // Loading State Skeleton
+  // Loading State
   if (authLoading || tournamentsLoading || isHydrating) {
-    return (
-      <div className="bg-[#090909] text-white min-h-screen pb-24 antialiased font-mono">
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-          <div className="h-6 w-36 bg-[#181818] rounded-none animate-pulse" />
-          <div className="h-28 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="h-20 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-            <div className="h-20 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-            <div className="h-20 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-            <div className="h-20 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="h-36 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-            <div className="h-36 bg-[#141414] border border-white/10 rounded-none animate-pulse" />
-          </div>
-        </main>
-      </div>
-    )
+    return <AuthLoader statusText="LOADING ACHIEVEMENTS..." />
   }
 
   // Error State fallback if tournaments data failed to load

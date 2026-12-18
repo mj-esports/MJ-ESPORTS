@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { MiniMJLoader } from '../AuthLoader'
 import {
   ClipboardList,
   CheckCircle2,
@@ -466,7 +467,7 @@ export default function RegistrationQueueView({ tournaments = [] }) {
       <div className="bg-[#141414] border border-white/10 rounded-none overflow-hidden shadow-xl">
         {loading ? (
           <div className="p-12 text-center text-[#a3a3a3] space-y-2">
-            <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto"></div>
+            <MiniMJLoader size="lg" variant="amber" className="mx-auto" label="Synchronizing queue" />
             <span className="text-xs">Synchronizing queue...</span>
           </div>
         ) : filteredRegistrations.length === 0 ? (
@@ -885,7 +886,7 @@ export default function RegistrationQueueView({ tournaments = [] }) {
             <div className="flex-1 overflow-auto p-4 flex items-center justify-center bg-[#090909] min-h-[260px]">
               {loadingProof ? (
                 <div className="p-8 text-center text-[#a3a3a3] space-y-2">
-                  <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto"></div>
+                  <MiniMJLoader size="lg" variant="amber" className="mx-auto" label="Generating preview" />
                   <p className="text-xs">Generating secure signed preview URL...</p>
                 </div>
               ) : proofEvidence?.signedUrl && !proofImageError ? (

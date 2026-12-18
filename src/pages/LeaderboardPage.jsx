@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Trophy, Download, Swords, User, Search, Crown, Medal } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js'
 import { useAuth } from '../contexts/AuthContext'
-import { TableSkeleton } from '../components/common/SkeletonLoader.jsx'
+import AuthLoader from '../components/AuthLoader'
 import EmptyState from '../components/common/EmptyState.jsx'
 import {
   isPerKillTournament,
@@ -874,9 +874,7 @@ export default function LeaderboardPage() {
 
           {/* Standings Table & Mobile Rows */}
           {loading ? (
-            <div className="p-4 bg-[#141414] rounded-none border border-white/10">
-              <TableSkeleton rows={5} />
-            </div>
+            <AuthLoader statusText="LOADING LEADERBOARD..." />
           ) : filteredStandings.length === 0 ? (
             <EmptyState
               type="leaderboard"

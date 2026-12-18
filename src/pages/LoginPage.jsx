@@ -6,6 +6,7 @@ import { useToast } from '../contexts/ToastContext'
 import FormInput from '../components/common/FormInput'
 import AuthAlert from '../components/common/AuthAlert'
 import LoadingButton from '../components/common/LoadingButton'
+import { MiniMJLoader } from '../components/AuthLoader'
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js'
 import { isValidEmail, sanitizeString } from '../utils/validationUtils'
 import TurnstileWidget from '../components/common/TurnstileWidget'
@@ -257,16 +258,15 @@ export default function LoginPage() {
           {/* Left Column Top: 2026 Figma Emblem & Branding */}
           <div className="relative z-10 space-y-6">
             <div className="flex items-center gap-3.5">
-              <span
-                className="relative w-12 h-12 grid place-items-center bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black text-2xl leading-none tracking-[-2px] text-[#f5c518] shrink-0 rounded-none shadow-[0_0_20px_rgba(245,197,24,0.18)]"
-                aria-hidden="true"
-              >
-                <span className="absolute -left-[4px] bottom-[6px] w-[3px] h-6 bg-[#f5c518]" />
-                <span className="inline-flex items-center skew-x-6 select-none">
-                  <span>M</span>
-                  <span className="text-white -ml-[2px]">J</span>
-                </span>
-              </span>
+              <picture className="shrink-0 flex items-center justify-center">
+                <source type="image/webp" srcSet="/mj-esports-logo.webp" />
+                <img
+                  src="/mj-esports-logo.png"
+                  alt="MJ ESPORTS"
+                  style={{ borderRadius: '50%' }}
+                  className="w-12 h-12 rounded-full object-cover mix-blend-screen shrink-0"
+                />
+              </picture>
               <div className="flex flex-col leading-none">
                 <span className="text-[10px] font-mono font-bold text-[#f5c518] tracking-[0.22em] uppercase bg-[#f5c518]/10 px-2 py-0.5 rounded-none border border-[#f5c518]/25 inline-block w-fit">
                   COMPETITIVE ARENA
@@ -438,7 +438,7 @@ export default function LoginPage() {
             >
               {isGoogleSubmitting ? (
                 <div className="flex items-center gap-2.5">
-                  <div className="w-4 h-4 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin" />
+                  <MiniMJLoader className="w-4 h-4" variant="amber" label="Connecting to Google" />
                   <span className="text-xs sm:text-sm">Connecting to Google...</span>
                 </div>
               ) : (

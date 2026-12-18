@@ -4,10 +4,10 @@ import {
   CheckCircle2,
   Clock,
   Send,
-  Loader2,
   X,
   Inbox,
 } from 'lucide-react'
+import { MiniMJLoader } from '../AuthLoader'
 
 /**
  * Invitations tray presenting incoming invitations (available to all players)
@@ -137,7 +137,7 @@ export default function TeamInvitationsTray({
                         className="flex-1 sm:flex-none min-h-[44px] px-4 py-1.5 rounded-none bg-[#10B981] text-[#090909] hover:bg-[#34D399] text-xs font-headline font-black uppercase transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                       >
                         {isOperating ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <MiniMJLoader className="w-3.5 h-3.5" variant="dark" label="Accepting invitation" />
                         ) : (
                           <CheckCircle2 className="w-3.5 h-3.5" />
                         )}
@@ -252,7 +252,7 @@ export default function TeamInvitationsTray({
                       className="w-full sm:w-auto min-h-[44px] px-3.5 py-1.5 rounded-none border border-[#EF4444]/40 bg-[#EF4444]/10 text-[#EF4444] hover:text-white hover:bg-[#EF4444]/20 text-xs font-headline font-bold uppercase flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
                     >
                       {isOperating ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <MiniMJLoader className="w-3.5 h-3.5" variant="rose" label="Cancelling invitation" />
                       ) : (
                         <X className="w-3.5 h-3.5" />
                       )}

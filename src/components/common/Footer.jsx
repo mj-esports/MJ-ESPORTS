@@ -52,16 +52,15 @@ export default function Footer() {
           {/* Column 1: Brand Block */}
           <div className="md:col-span-5 flex flex-col items-start">
             <Link to="/" className="inline-flex items-center gap-3 group" aria-label="MJ ESPORTS Home">
-              <span
-                className="relative w-10 h-10 grid place-items-center bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black text-xl leading-none tracking-[-2px] text-[#f5c518] shrink-0 group-hover:border-[#f5c518] transition-colors rounded-none"
-                aria-hidden="true"
-              >
-                <span className="absolute -left-[4px] bottom-[5px] w-[3px] h-5 bg-[#f5c518]" />
-                <span className="inline-flex items-center skew-x-6 select-none">
-                  <span>M</span>
-                  <span className="text-white -ml-[2px]">J</span>
-                </span>
-              </span>
+              <picture className="shrink-0 flex items-center justify-center">
+                <source type="image/webp" srcSet="/mj-esports-logo.webp" />
+                <img
+                  src="/mj-esports-logo.png"
+                  alt="MJ ESPORTS"
+                  style={{ borderRadius: '50%' }}
+                  className="w-10 h-10 rounded-full object-cover mix-blend-screen shrink-0 group-hover:scale-105 transition-transform duration-200"
+                />
+              </picture>
               <div className="flex flex-col leading-none">
                 <span className="font-headline text-xl font-extrabold tracking-[1.5px] text-white uppercase leading-none">
                   MJ <span className="text-[#f5c518]">ESPORTS</span>

@@ -4,6 +4,7 @@ import FormInput from '../common/FormInput'
 import AuthAlert from '../common/AuthAlert'
 import LoadingButton from '../common/LoadingButton'
 import EmptyState from '../common/EmptyState'
+import { MiniMJLoader } from '../AuthLoader'
 import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 import { createNotification } from '../../services/notificationService'
 
@@ -347,7 +348,7 @@ export default function AdminNotificationsView() {
 
           {loading ? (
             <div className="bg-[#141414] border border-white/10 rounded-none p-10 text-center space-y-2 text-[#a3a3a3] font-mono text-xs">
-              <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto" />
+              <MiniMJLoader size="lg" variant="amber" className="mx-auto" label="Loading notification history" />
               <p>Loading notification history...</p>
             </div>
           ) : filteredLogs.length === 0 ? (

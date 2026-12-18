@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, Bookmark, Rocket, Loader2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bookmark, Rocket } from 'lucide-react'
+import { MiniMJLoader } from '../../../AuthLoader'
 
 export default function WizardFooterActions({
   currentStep = 0,
@@ -83,7 +84,7 @@ export default function WizardFooterActions({
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <MiniMJLoader size="sm" variant="dark" label="Publishing tournament" />
                   <span>Publishing...</span>
                 </>
               ) : (

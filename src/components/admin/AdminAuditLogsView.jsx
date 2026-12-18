@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Shield, Search, Clock, User, RefreshCw, ArrowDownToLine } from 'lucide-react'
 import EmptyState from '../common/EmptyState'
+import { MiniMJLoader } from '../AuthLoader'
 import { supabase, isSupabaseConfigured } from '../../lib/supabase'
 
 function inferSeverity(action = '') {
@@ -256,7 +257,7 @@ export default function AdminAuditLogsView() {
       {/* Audit Log Table / Cards */}
       {loading ? (
         <div className="bg-[#141414] border border-white/10 rounded-none p-10 text-center space-y-2 text-[#a3a3a3] font-mono text-xs">
-          <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto" />
+          <MiniMJLoader size="lg" variant="amber" className="mx-auto" label="Loading database audit logs" />
           <p>Loading database audit logs...</p>
         </div>
       ) : filteredLogs.length === 0 ? (

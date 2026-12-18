@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { Outlet, Link } from 'react-router-dom'
-import PageFallback from '../components/common/PageFallback'
+import AuthLoader from '../components/AuthLoader'
 
 
 export default function AuthLayout() {
@@ -16,7 +16,8 @@ export default function AuthLayout() {
               <img
                 src="/mj-esports-logo.png"
                 alt="MJ ESPORTS"
-                className="w-8 h-8 xs:w-9 xs:h-9 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-none object-contain shrink-0 group-hover:scale-105 transition-transform duration-200 shadow-sm"
+                style={{ borderRadius: '50%' }}
+                className="w-8 h-8 xs:w-9 xs:h-9 sm:w-12 sm:h-12 md:w-14 md:h-14 rounded-full object-cover mix-blend-screen shrink-0 group-hover:scale-105 transition-transform duration-200"
               />
             </picture>
             <div className="min-w-0 flex flex-col justify-center">
@@ -43,7 +44,7 @@ export default function AuthLayout() {
 
       {/* Main Authentication Arena Content */}
       <main className="flex-1 flex flex-col items-center justify-center w-full min-w-0 overflow-x-hidden px-4 py-6 sm:py-10">
-        <Suspense fallback={<PageFallback message="Loading Authentication..." />}>
+        <Suspense fallback={<AuthLoader statusText="LOADING AUTHENTICATION..." />}>
           <Outlet />
         </Suspense>
       </main>

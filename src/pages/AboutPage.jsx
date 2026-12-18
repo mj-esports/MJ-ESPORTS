@@ -41,7 +41,8 @@ export default function AboutPage({ defaultTab = 'about' }) {
               <img
                 src="/mj-esports-logo.png"
                 alt="MJ ESPORTS"
-                className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-none object-contain border border-[#27272A] bg-[#141414] p-1"
+                style={{ borderRadius: '50%' }}
+                className="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-full object-cover mix-blend-screen shrink-0"
               />
             </picture>
           </div>

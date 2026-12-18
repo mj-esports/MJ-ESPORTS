@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTournaments } from '../contexts/TournamentContext'
 import { useAuth } from '../contexts/AuthContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase.js'
-import SkeletonLoader from '../components/common/SkeletonLoader'
+import AuthLoader from '../components/AuthLoader'
 import {
   Trophy,
   ArrowRight,
@@ -710,7 +710,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <SkeletonLoader type="card" count={3} />
+            <AuthLoader statusText="LOADING ARENA..." />
           ) : featuredTournaments.length === 0 ? (
             <div className="bg-[#141414] border border-white/10 rounded-none p-8 sm:p-12 text-center space-y-3">
               <Calendar className="w-9 h-9 text-[#f5c518] mx-auto" />

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
+import AuthLoader from '../components/AuthLoader'
 import {
   Shield,
   Plus,
@@ -367,28 +368,10 @@ export default function PlayerTeamPortalPage() {
   }
 
   // ==========================================================================
-  // RENDER: LOADING SKELETON
+  // RENDER: LOADING STATE
   // ==========================================================================
   if (isLoading) {
-    return (
-      <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased selection:bg-[#f5c518]/30 selection:text-white">
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 animate-pulse">
-          {/* Breadcrumb Skeleton */}
-          <div className="h-6 w-48 bg-[#181818] rounded-none" />
-
-          {/* Hero Overview Skeleton */}
-          <div className="h-44 sm:h-48 bg-[#141414] rounded-none border border-white/10" />
-
-          {/* Roster Skeleton */}
-          <div className="space-y-3">
-            <div className="h-6 w-36 bg-[#181818] rounded-none" />
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-16 bg-[#181818] rounded-none border border-white/10" />
-            ))}
-          </div>
-        </main>
-      </div>
-    )
+    return <AuthLoader statusText="LOADING TEAM PORTAL..." />
   }
 
   const defaultUid = profile?.game_uid || user?.user_metadata?.game_uid || ''

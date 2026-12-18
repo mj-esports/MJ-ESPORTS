@@ -69,11 +69,11 @@ const AdminFinancePage = lazy(() => import('../pages/AdminFinancePage'))
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'))
 const ServerErrorPage = lazy(() => import('../pages/ServerErrorPage'))
 
-import PageFallback from '../components/common/PageFallback'
+import AuthLoader from '../components/AuthLoader'
 
 export default function AppRoutes() {
   return (
-    <Suspense fallback={<PageFallback />}>
+    <Suspense fallback={<AuthLoader statusText="LOADING ARENA..." />}>
       <Routes>
         {/* Tier 1: Dedicated Standalone Auth Layout (Login, Register, Reset Password) */}
         <Route element={<AuthLayout />}>

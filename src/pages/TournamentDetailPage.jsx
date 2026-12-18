@@ -31,7 +31,7 @@ import {
 import { useTournaments } from '../contexts/TournamentContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
-import { DetailSkeleton } from '../components/common/SkeletonLoader'
+import AuthLoader from '../components/AuthLoader'
 import { getTournamentImage } from '../utils/tournamentImageUtils'
 import {
   formatTournamentPrize,
@@ -136,57 +136,6 @@ class SlotModalErrorBoundary extends Component {
 
     return this.props.children
   }
-}
-
-function SlotModalFallback({ onClose }) {
-  return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose?.()
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm animate-fadeIn"
-      role="dialog"
-      aria-modal="true"
-      aria-busy="true"
-      aria-label="Loading Registration Portal"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="bg-[#141414] border border-white/15 border-t-2 border-t-[#f5c518] max-w-xl w-full shadow-[0_24px_60px_rgba(0,0,0,0.9)] relative rounded-none overflow-hidden"
-      >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#090909]">
-          <div className="space-y-1.5 animate-pulse">
-            <div className="h-2.5 w-24 bg-[#181818] rounded-none" />
-            <div className="h-5 w-44 bg-[#181818] rounded-none" />
-          </div>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-11 h-11 min-h-[44px] min-w-[44px] flex items-center justify-center text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors rounded-none cursor-pointer"
-              aria-label="Close Registration Modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          )}
-        </div>
-        <div className="grid grid-cols-3 border-b border-white/10 bg-[#141414] animate-pulse">
-          <div className="h-8 border-r border-white/10 bg-[#181818]/60" />
-          <div className="h-8 border-r border-white/10" />
-          <div className="h-8" />
-        </div>
-        <div className="p-5 sm:p-6 space-y-4 animate-pulse">
-          <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
-            <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
-          </div>
-          <div className="h-11 bg-[#181818] border border-white/10 rounded-none" />
-          <div className="h-11 bg-[#f5c518]/20 border border-[#f5c518]/30 rounded-none" />
-        </div>
-      </div>
-    </div>
-  )
 }
 
 function SectionTitle({ number, title, badge }) {
@@ -605,11 +554,7 @@ export default function TournamentDetailPage() {
   }, [registeredSquads])
 
   if (loading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 bg-[#090909] min-h-screen">
-        <DetailSkeleton />
-      </div>
-    )
+    return <AuthLoader statusText="LOADING TOURNAMENT..." />
   }
 
   if (!tournament) {
@@ -1820,16 +1765,7 @@ export default function TournamentDetailPage() {
           }}
           onRetry={() => setModalRetryKey((k) => k + 1)}
         >
-          <Suspense
-            fallback={
-              <SlotModalFallback
-                onClose={() => {
-                  setShowSlotModal(false)
-                  if (refreshUserTournamentState) refreshUserTournamentState()
-                }}
-              />
-            }
-          >
+          <Suspense fallback={<AuthLoader statusText="LOADING REGISTRATION PORTAL..." />}>
             <LazySlotBookingModal
               tournament={tournament}
               onClose={() => {

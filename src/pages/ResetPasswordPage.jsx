@@ -4,6 +4,7 @@ import { KeyRound, Lock, CheckCircle2, ArrowRight } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import FormInput from '../components/common/FormInput'
 import AuthAlert from '../components/common/AuthAlert'
+import { MiniMJLoader } from '../components/AuthLoader'
 import { isStrongPassword } from '../utils/validationUtils'
 
 export default function ResetPasswordPage() {
@@ -152,7 +153,7 @@ export default function ResetPasswordPage() {
               >
                 {isSubmitting ? (
                   <>
-                    <div className="w-4 h-4 border-2 border-[#090909] border-t-transparent rounded-none animate-spin"></div>
+                    <MiniMJLoader className="w-4 h-4" variant="dark" label="Updating Password" />
                     <span>Updating Password...</span>
                   </>
                 ) : (

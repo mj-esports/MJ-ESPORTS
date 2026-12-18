@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import AuthLoader from '../components/AuthLoader'
 import { useTournaments } from '../contexts/TournamentContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import { fetchAllUserPrizeCredits } from '../services/walletService'
@@ -376,22 +377,9 @@ export default function StatisticsPage() {
     }
   }, [selectedScoresheetId, completedTournaments, resolvedResultByTournamentId, hydratedHistory.prizeCredits])
 
-  // 7. Loading Skeleton State
+  // 7. Loading State
   if ((authLoading || tournamentsLoading) && !user) {
-    return (
-      <div className="bg-[#000000] text-white font-body min-h-screen pb-20 antialiased font-mono">
-        <main className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6 animate-pulse">
-          <div className="h-6 w-36 bg-[#111215] rounded-none border border-[#27272A]"></div>
-          <div className="h-28 bg-[#111215] rounded-none border border-[#27272A]"></div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-24 bg-[#111215] rounded-none border border-[#27272A]"></div>
-            ))}
-          </div>
-          <div className="h-48 bg-[#111215] rounded-none border border-[#27272A]"></div>
-        </main>
-      </div>
-    )
+    return <AuthLoader statusText="LOADING STATISTICS..." />
   }
 
   return (

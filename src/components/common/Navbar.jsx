@@ -87,6 +87,7 @@ export default function Navbar() {
   const { showSuccess, showError, showWarning } = useToast()
 
   const dropdownRef = useRef(null)
+  const mobileDropdownRef = useRef(null)
   const notifRef = useRef(null)
   const [profileAvatar, setProfileAvatar] = useState(null)
   const [profileUsername, setProfileUsername] = useState(null)
@@ -225,18 +226,20 @@ export default function Navbar() {
     }
   }, [isAuthenticated, user?.id])
 
-  // Click outside listener for dropdowns
+  // Click/tap outside listener for dropdowns
   useEffect(() => {
     function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      const inDesktopDropdown = dropdownRef.current && dropdownRef.current.contains(event.target)
+      const inMobileDropdown = mobileDropdownRef.current && mobileDropdownRef.current.contains(event.target)
+      if (!inDesktopDropdown && !inMobileDropdown) {
         setUserDropdownPath(null)
       }
       if (notifRef.current && !notifRef.current.contains(event.target)) {
         setNotificationsPath(null)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    document.addEventListener('pointerdown', handleClickOutside)
+    return () => document.removeEventListener('pointerdown', handleClickOutside)
   }, [])
 
   // Lock body scroll when logout confirmation dialog is open
@@ -376,19 +379,18 @@ export default function Navbar() {
           {/* Logo (LEFT) */}
           <Link
             to="/"
-            className={`flex items-center gap-2.5 sm:gap-3 group shrink min-w-0 flex-1 ${isAuthenticated ? 'max-w-[calc(100%-56px)]' : 'max-w-[calc(100%-132px)] sm:max-w-full'} md:flex-initial md:max-w-none md:justify-self-start`}
+            className={`flex items-center gap-2.5 sm:gap-3 group shrink min-w-0 flex-1 ${isAuthenticated ? 'max-w-[calc(100%-72px)]' : 'max-w-[calc(100%-132px)] sm:max-w-full'} md:flex-initial md:max-w-none md:justify-self-start`}
             aria-label="MJ ESPORTS Home"
           >
-            <span
-              className="relative w-9 h-9 sm:w-11 sm:h-11 grid place-items-center bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black text-xl sm:text-[23px] leading-none tracking-[-2px] text-[#f5c518] shrink-0 group-hover:border-[#f5c518] transition-colors rounded-none"
-              aria-hidden="true"
-            >
-              <span className="absolute -left-[4px] bottom-[5px] w-[3px] h-5 sm:h-6 bg-[#f5c518]" />
-              <span className="inline-flex items-center skew-x-6 select-none">
-                <span>M</span>
-                <span className="text-white -ml-[2px]">J</span>
-              </span>
-            </span>
+            <picture className="shrink-0 flex items-center justify-center">
+              <source type="image/webp" srcSet="/mj-esports-logo.webp" />
+              <img
+                src="/mj-esports-logo.png"
+                alt="MJ ESPORTS"
+                style={{ borderRadius: '50%' }}
+                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover mix-blend-screen shrink-0 group-hover:scale-105 transition-transform duration-200"
+              />
+            </picture>
             <div className="min-w-0 flex flex-col justify-center leading-none">
               <span className="font-headline text-base sm:text-xl font-extrabold tracking-[1.5px] text-white truncate block uppercase leading-none">
                 MJ <span className="text-[#f5c518]">ESPORTS</span>
@@ -551,7 +553,6 @@ export default function Navbar() {
                   {/* Dropdown Menu overlay */}
                   {userDropdownOpen && (
                     <div className="absolute right-0 mt-2.5 w-52 rounded-none bg-[#141414] border border-[#27272A] shadow-2xl p-2 z-50 text-xs font-label-bold backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
-                      
                       <Link
                         to="/profile"
                         onClick={() => setUserDropdownOpen(false)}
@@ -621,7 +622,6 @@ export default function Navbar() {
                         <LogOut className="w-4 h-4 text-[#f29a38] group-hover:text-[#f5c518] transition-colors shrink-0" />
                         <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
                       </button>
-
                     </div>
                   )}
                 </div>
@@ -665,20 +665,123 @@ export default function Navbar() {
             </div>
           )}
 
-          {/* Dedicated Mobile Header Logout Button (RIGHT - Mobile Only, Authenticated Only) */}
+          {/* Mobile Profile Dropdown (RIGHT - Mobile Only, Authenticated Only) */}
           {isAuthenticated && (
-            <div className="flex md:hidden items-center shrink-0 ml-2">
+            <div className="relative flex md:hidden items-center shrink-0 ml-2" ref={mobileDropdownRef}>
               <button
                 type="button"
-                onClick={() => setShowLogoutConfirm(true)}
-                disabled={isSigningOut}
-                className="p-2 rounded-none bg-[#111215] border border-[#27272A] text-[#FFB900] hover:bg-[#141414] hover:text-white hover:border-[#f5c518] focus:outline-none focus:ring-2 focus:ring-[#f5c518] transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0 active:scale-95 shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-                aria-label="Log Out of MJ ESPORTS"
-                title="Log Out"
-                id="mobile-header-logout-btn"
+                onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+                className={`flex items-center gap-1.5 px-2 py-1.5 rounded-none border transition-all duration-200 shadow-sm cursor-pointer min-h-[44px] ${
+                  userDropdownOpen
+                    ? 'bg-[#f5c518]/10 border-[#f5c518]/60'
+                    : 'bg-[#141414] border-[#27272A] hover:border-[#f5c518]/50'
+                }`}
+                aria-label="Open player menu"
+                aria-expanded={userDropdownOpen}
+                id="mobile-header-profile-btn"
               >
-                <LogOut className="w-5 h-5 text-[#f5c518] shrink-0" />
+                <div className="w-6 h-6 rounded-none bg-[#f5c518]/15 border border-[#f5c518]/40 overflow-hidden flex items-center justify-center shrink-0">
+                  {userAvatarUrl && !avatarError ? (
+                    <img
+                      src={userAvatarUrl}
+                      alt={`${userDisplayName} profile photo`}
+                      className="w-full h-full object-cover rounded-none"
+                      onError={() => setAvatarErrorUrl(userAvatarUrl)}
+                    />
+                  ) : (
+                    <span className="text-[11px] font-headline font-bold text-[#f5c518] uppercase leading-none select-none" aria-hidden="true">
+                      {userInitial}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown className={`w-3.5 h-3.5 text-[#A3A3A3] transition-transform duration-200 ${userDropdownOpen ? 'rotate-180 text-[#f5c518]' : ''}`} />
               </button>
+
+              {userDropdownOpen && (
+                <div className="absolute right-0 top-full mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-none bg-[#141414] border border-[#27272A] shadow-2xl p-2 z-50 text-xs font-label-bold backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div className="px-3 py-2 border-b border-[#27272A] mb-1">
+                    <span className="text-[10px] font-mono text-[#A3A3A3] uppercase tracking-wider block">
+                      Signed in as
+                    </span>
+                    <span className="text-xs font-headline font-bold text-white uppercase truncate block">
+                      {userDisplayName}
+                    </span>
+                  </div>
+
+                  <Link
+                    to="/profile"
+                    onClick={() => setUserDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#A3A3A3] hover:text-[#f5c518] hover:bg-[#181818] transition-colors uppercase tracking-wider"
+                  >
+                    <User className="w-4 h-4 text-[#f5c518] shrink-0" />
+                    <span>My Profile</span>
+                  </Link>
+
+                  <Link
+                    to="/profile/team"
+                    onClick={() => setUserDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#A3A3A3] hover:text-[#f5c518] hover:bg-[#181818] transition-colors uppercase tracking-wider"
+                  >
+                    <Users className="w-4 h-4 text-[#f5c518] shrink-0" />
+                    <span>My Team</span>
+                  </Link>
+
+                  <Link
+                    to="/profile/history"
+                    onClick={() => setUserDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#A3A3A3] hover:text-[#f5c518] hover:bg-[#181818] transition-colors uppercase tracking-wider"
+                  >
+                    <Trophy className="w-4 h-4 text-[#f5c518] shrink-0" />
+                    <span>My Matches</span>
+                  </Link>
+
+                  <Link
+                    to="/wallet"
+                    onClick={() => setUserDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#A3A3A3] hover:text-[#10b981] hover:bg-[#181818] transition-colors uppercase tracking-wider"
+                  >
+                    <Wallet className="w-4 h-4 text-[#10b981] shrink-0" />
+                    <span>Wallet Ledger</span>
+                  </Link>
+
+                  <Link
+                    to="/settings"
+                    onClick={() => setUserDropdownOpen(false)}
+                    className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors uppercase tracking-wider"
+                  >
+                    <Settings className="w-4 h-4 text-[#A3A3A3] shrink-0" />
+                    <span>Settings</span>
+                  </Link>
+
+                  {/* Strict Admin-Only Guard */}
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setUserDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#f29a38] hover:text-[#f5c518] hover:bg-[#f29a38]/10 border border-[#f29a38]/25 my-1 transition-colors uppercase tracking-wider"
+                    >
+                      <Shield className="w-4 h-4 text-[#f29a38] shrink-0" />
+                      <span>Admin Console</span>
+                    </Link>
+                  )}
+
+                  <div className="border-t border-[#27272A] my-1"></div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserDropdownOpen(false)
+                      setShowLogoutConfirm(true)
+                    }}
+                    disabled={isSigningOut}
+                    className="w-full flex items-center gap-2.5 px-3 min-h-[44px] rounded-none text-[#A3A3A3] hover:text-white hover:bg-[#181818] transition-colors uppercase tracking-wider font-bold text-xs cursor-pointer group disabled:opacity-50 disabled:cursor-not-allowed"
+                    aria-label="Log Out of MJ ESPORTS"
+                  >
+                    <LogOut className="w-4 h-4 text-[#f29a38] group-hover:text-[#f5c518] transition-colors shrink-0" />
+                    <span>{isSigningOut ? 'Logging Out...' : 'Log Out'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

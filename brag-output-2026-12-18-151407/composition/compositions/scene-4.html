@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Scene 4 — Outro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; border-radius: 0px !important; }
+    html, body {
+      width: 1080px; height: 1920px; overflow: hidden;
+      background: #090909; color: #ffffff;
+      font-family: "Inter", sans-serif;
+    }
+    #root {
+      position: relative; width: 1080px; height: 1920px;
+      background: #090909;
+      display: flex; flex-direction: column; justify-content: center;
+      padding: 250px 175px 480px 124px;
+    }
+    .tactical-grid {
+      position: absolute; inset: 0; pointer-events: none; opacity: 0.12;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.08) 1px, transparent 1px);
+      background-size: 72px 72px;
+    }
+    .bracket-frame { position: relative; padding: 24px; }
+    .bracket-tr {
+      position: absolute; top: 0; right: 0; width: 48px; height: 48px;
+      border-top: 3px solid #f5c518; border-right: 3px solid #f5c518;
+    }
+    .bracket-bl {
+      position: absolute; bottom: 0; left: 0; width: 48px; height: 48px;
+      border-bottom: 3px solid rgba(255,255,255,0.45); border-left: 3px solid rgba(255,255,255,0.45);
+    }
+    .outro-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 26px; }
+    .outro-logo {
+      width: 148px; height: 148px; object-fit: contain;
+      background: #141414; border: 1px solid rgba(255,255,255,0.22); padding: 14px;
+    }
+    .outro-brand {
+      font-family: "Barlow Condensed", sans-serif; font-weight: 900; font-size: 92px;
+      line-height: 0.9; letter-spacing: 0.04em; text-transform: uppercase; color: #ffffff;
+    }
+    .outro-tagline {
+      font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: 50px;
+      letter-spacing: 0.06em; text-transform: uppercase; color: #f5c518;
+    }
+    .gold-divider { width: 180px; height: 4px; background: #f5c518; }
+    .outro-follow {
+      padding: 16px 24px; background: #141414;
+      border: 1px solid rgba(255,255,255,0.22); border-left: 4px solid #f5c518;
+      font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 28px;
+      letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div id="root" data-composition-id="scene-4" data-start="0" data-duration="4.5">
+    <div class="tactical-grid" aria-hidden="true"></div>
+    <div class="bracket-frame">
+      <span class="bracket-tr" aria-hidden="true"></span>
+      <span class="bracket-bl" aria-hidden="true"></span>
+
+      <div class="outro-wrap">
+        <img id="s4-logo" class="outro-logo" src="../assets/images/mj-esports-logo.webp" alt="MJ ESPORTS Logo" />
+        <div id="s4-brand" class="outro-brand">MJ ESPORTS</div>
+        <div id="s4-tagline" class="outro-tagline">COMPETE &bull; PLAY &bull; WIN.</div>
+        <div id="s4-rule" class="gold-divider"></div>
+        <div id="s4-follow" class="outro-follow">FOLLOW FOR TOURNAMENT UPDATES.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.from('#s4-logo', { opacity: 0, y: 20, duration: 0.5, ease: 'power3.out' }, 0.0)
+      .from('#s4-brand', { opacity: 0, y: 20, duration: 0.45, ease: 'power3.out' }, 0.35)
+      .from('#s4-tagline', { opacity: 0, y: 18, duration: 0.45, ease: 'power3.out' }, 0.95)
+      .from('#s4-rule', { opacity: 0, x: -36, duration: 0.4, ease: 'power3.out' }, 1.35)
+      // beat-locked: 17.91s (2.41s local)
+      .from('#s4-follow', { opacity: 0, y: 16, duration: 0.55, ease: 'power3.out' }, 1.85);
+    window.__timelines['scene-4'] = tl;
+  </script>
+</body>
+</html>

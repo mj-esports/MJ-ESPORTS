@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { X, Settings, AlertCircle, Loader2, Save, Info } from 'lucide-react'
+import { X, Settings, AlertCircle, Save, Info } from 'lucide-react'
 import { updatePlayerTeam } from '../../services/teamService'
+import { MiniMJLoader } from '../AuthLoader'
 
 /**
  * Modal dialog for editing squad profile settings (Captain or Admin only).
@@ -279,7 +280,7 @@ function TeamSettingsModalBody({ onClose, team, onSuccess }) {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <MiniMJLoader size="sm" variant="dark" label="Saving settings" />
                   <span>Saving Changes...</span>
                 </>
               ) : (

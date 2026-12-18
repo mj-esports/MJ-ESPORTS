@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import AuthLoader from '../components/AuthLoader'
 import { useToast } from '../contexts/ToastContext'
 import { useTournaments } from '../contexts/TournamentContext'
 import { supabase, isSupabaseConfigured } from '../lib/supabase'
 import {
   fetchUserWallet,
-  fetchWalletLedger,
   fetchAllUserPrizeCredits,
   subscribeToWalletBalance,
   getAuthoritativeWalletBalance,
@@ -298,26 +298,9 @@ export default function ProfilePage() {
     setTimeout(() => setCopied(false), 2000)
   }
 
-  // 7. Loading Skeleton
+  // 7. Loading State
   if (authLoading && !user) {
-    return (
-      <div className="bg-[#090909] text-white font-body min-h-screen pb-20 antialiased">
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 animate-pulse">
-          <div className="h-11 bg-[#141414] rounded-none border border-white/10"></div>
-          <div className="h-44 bg-[#141414] rounded-none border border-white/10"></div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-20 bg-[#141414] rounded-none border border-white/10"></div>
-            ))}
-          </div>
-          <div className="space-y-3">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-16 bg-[#141414] rounded-none border border-white/10"></div>
-            ))}
-          </div>
-        </main>
-      </div>
-    )
+    return <AuthLoader statusText="LOADING PROFILE..." />
   }
 
   return (

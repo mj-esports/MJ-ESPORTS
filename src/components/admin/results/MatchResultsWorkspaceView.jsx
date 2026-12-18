@@ -24,10 +24,10 @@ import {
   Activity,
   Swords,
   MapPin,
-  Loader2,
   Check,
   ExternalLink,
 } from 'lucide-react'
+import { MiniMJLoader } from '../../AuthLoader'
 import { useToast } from '../../../contexts/ToastContext'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useTournaments } from '../../../contexts/TournamentContext'
@@ -1299,7 +1299,7 @@ export default function MatchResultsWorkspaceView({
         {/* Multi-Match / Round Selector Strip */}
         {isMatchesLoading ? (
           <div className="p-3 bg-[#181818] border border-white/10 rounded-none flex items-center gap-2 text-xs text-[#a3a3a3]">
-            <Loader2 className="w-4 h-4 text-[#f5c518] animate-spin" />
+            <MiniMJLoader size="sm" variant="amber" label="Loading tournament rounds" />
             <span>Loading tournament rounds & submitted scorecards...</span>
           </div>
         ) : matches.length > 0 ? (
@@ -2208,7 +2208,7 @@ export default function MatchResultsWorkspaceView({
             <div className="bg-[#181818] border border-white/10 rounded-none p-3 min-h-[180px] flex flex-col items-center justify-center">
               {isLoadingEvidence ? (
                 <div className="flex flex-col items-center gap-2 text-xs text-[#a3a3a3]">
-                  <Loader2 className="w-6 h-6 text-[#f5c518] animate-spin" />
+                  <MiniMJLoader size="lg" variant="amber" label="Signing scorecard evidence URL" />
                   <span>Signing scorecard evidence URL...</span>
                 </div>
               ) : evidencePreviewUrl ? (

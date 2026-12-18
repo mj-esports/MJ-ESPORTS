@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
-import { X, Shield, AlertCircle, Loader2, Sparkles, Info } from 'lucide-react'
+import { X, Shield, AlertCircle, Sparkles, Info } from 'lucide-react'
 import { createPlayerTeam } from '../../services/teamService'
+import { MiniMJLoader } from '../AuthLoader'
 
 /**
  * Modal dialog for creating a permanent Free Fire India player squad.
@@ -348,7 +349,7 @@ function CreateTeamModalBody({ onClose, onSuccess, defaultGameUid, defaultTeamTy
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <MiniMJLoader size="sm" variant="dark" label={`Creating ${formatLabel}`} />
                   <span>Creating {formatLabel}...</span>
                 </>
               ) : (

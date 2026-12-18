@@ -1,9 +1,9 @@
-import React from 'react'
+import { MiniMJLoader } from '../AuthLoader'
 
 /**
- * Free Fire India themed SVG/CSS Loading Spinner Component
+ * Compact inline MJ ESPORTS upright "F" loading emblem.
  * Sizes: sm (16px), md (20px), lg (24px), xl (32px)
- * Variants: amber (#FFB900), orange (#FF6200), emerald (#10b981), rose (#FF0000), dark (#000000), white (#ffffff)
+ * Variants: amber (#FFC107), orange (#FF8C00), emerald (#10b981), rose (#ef4444), dark (#090909), white (#ffffff)
  */
 export default function LoadingSpinner({
   size = 'md',
@@ -11,33 +11,13 @@ export default function LoadingSpinner({
   className = '',
   label,
 }) {
-  const sizeClasses = {
-    sm: 'w-4 h-4 border-2',
-    md: 'w-5 h-5 border-2',
-    lg: 'w-6 h-6 border-2',
-    xl: 'w-8 h-8 border-3',
-  }
-
-  const colorClasses = {
-    amber: 'border-[#FFB900] border-t-transparent',
-    cyan: 'border-[#FFB900] border-t-transparent',
-    orange: 'border-[#FF8C00] border-t-transparent',
-    emerald: 'border-[#10b981] border-t-transparent',
-    rose: 'border-[#ef4444] border-t-transparent',
-    dark: 'border-[#000000] border-t-transparent',
-    white: 'border-white border-t-transparent',
-  }
-
   const spinnerEl = (
-    <div
-      className={`rounded-none animate-spin shrink-0 ${sizeClasses[size] || sizeClasses.md} ${
-        colorClasses[variant] || colorClasses.cyan
-      } ${className}`}
-      role="status"
-      aria-label={label || 'Loading'}
-    >
-      <span className="sr-only">{label || 'Loading...'}</span>
-    </div>
+    <MiniMJLoader
+      size={size}
+      variant={variant}
+      label={label}
+      className={className}
+    />
   )
 
   if (label) {

@@ -173,16 +173,15 @@ export default function RegisterPage() {
 
           <div className="relative z-10 text-center space-y-6 max-w-sm">
             <div className="flex flex-col items-center gap-3">
-              <span
-                className="relative w-14 h-14 grid place-items-center bg-[#141414] border border-[#f5c518]/70 -skew-x-6 font-headline font-black text-3xl leading-none tracking-[-2px] text-[#f5c518] shrink-0 rounded-none shadow-[0_0_24px_rgba(245,197,24,0.18)]"
-                aria-hidden="true"
-              >
-                <span className="absolute -left-[4px] bottom-[7px] w-[3px] h-7 bg-[#f5c518]" />
-                <span className="inline-flex items-center skew-x-6 select-none">
-                  <span>M</span>
-                  <span className="text-white -ml-[2px]">J</span>
-                </span>
-              </span>
+              <picture className="shrink-0 flex items-center justify-center">
+                <source type="image/webp" srcSet="/mj-esports-logo.webp" />
+                <img
+                  src="/mj-esports-logo.png"
+                  alt="MJ ESPORTS"
+                  style={{ borderRadius: '50%' }}
+                  className="w-14 h-14 rounded-full object-cover mix-blend-screen shrink-0"
+                />
+              </picture>
               <span className="text-[10px] font-mono font-bold text-[#f5c518] tracking-[0.22em] uppercase bg-[#f5c518]/10 px-2.5 py-0.5 rounded-none border border-[#f5c518]/25">
                 FREE FIRE INDIA ARENA
               </span>

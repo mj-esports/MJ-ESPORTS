@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { MiniMJLoader } from '../AuthLoader'
 import {
   Shield,
   Search,
@@ -304,7 +305,7 @@ export default function TeamsView({ tournaments = [] }) {
       {/* 4. TEAM CARDS GRID */}
       {loading ? (
         <div className="bg-[#181818]/60 backdrop-blur-md border border-white/10 rounded-none p-12 text-center text-[#a3a3a3] font-mono text-xs space-y-3 shadow-xl">
-          <div className="w-7 h-7 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto"></div>
+          <MiniMJLoader size="lg" variant="amber" className="mx-auto" label="Loading team rosters" />
           <span>Loading team rosters and competitive records...</span>
         </div>
       ) : filteredTeams.length === 0 ? (

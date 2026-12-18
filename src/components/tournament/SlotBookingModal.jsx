@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { MiniMJLoader } from '../AuthLoader'
 import {
   X,
   Users,
@@ -2659,7 +2660,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
         <div className="overflow-y-auto max-h-[82vh]">
           {isCheckingRecovery && (
             <div className="mx-5 mt-4 p-3 bg-[#181818] border border-[#f5c518]/35 rounded-none flex items-center gap-2.5 text-xs font-mono text-[#f5c518]">
-              <div className="w-3.5 h-3.5 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin shrink-0" />
+              <MiniMJLoader className="w-3.5 h-3.5" variant="amber" label="Checking registration status" />
               <span>Checking existing registration &amp; payment settlement status...</span>
             </div>
           )}
@@ -2819,7 +2820,7 @@ export default function SlotBookingModal({ tournament, onClose, onRegistered }) 
                   className="p-3 bg-[#181818] border border-[#f5c518]/35 border-l-4 border-l-[#f5c518] rounded-none flex items-start gap-2.5 text-xs animate-fadeIn"
                 >
                   {pendingStatusBanner.isCheckingSettlement ? (
-                    <div className="w-3.5 h-3.5 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin shrink-0 mt-0.5" />
+                    <MiniMJLoader className="w-3.5 h-3.5 mt-0.5" variant="amber" label="Checking UPI settlement" />
                   ) : (
                     <Clock className="w-4 h-4 text-[#f5c518] shrink-0 mt-0.5" />
                   )}

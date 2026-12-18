@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { MiniMJLoader } from '../AuthLoader'
 import {
   FileText,
   Download,
@@ -423,7 +424,7 @@ export default function ReportsView({ tournaments = [] }) {
       <div className="bg-[#141414] border border-white/10 rounded-none overflow-hidden shadow-2xl">
         {loading ? (
           <div className="p-12 text-center text-[#a3a3a3] space-y-2">
-            <div className="w-6 h-6 border-2 border-[#f5c518] border-t-transparent rounded-none animate-spin mx-auto mb-2"></div>
+            <MiniMJLoader size="lg" variant="amber" className="mx-auto mb-2" label="Compiling reports" />
             <span>Compiling grounded operational reports from database...</span>
           </div>
         ) : activeDatasetCount === 0 ? (

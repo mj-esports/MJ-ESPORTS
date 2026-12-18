@@ -3,7 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import Navbar from '../components/common/Navbar'
 import Footer from '../components/common/Footer'
 import BottomNavigation from '../components/common/BottomNavigation'
-import PageFallback from '../components/common/PageFallback'
+import AuthLoader from '../components/AuthLoader'
 
 export default function MainLayout() {
   const location = useLocation()
@@ -16,7 +16,7 @@ export default function MainLayout() {
 
       {/* Main Public Page Content */}
       <main id="main-content" tabIndex={-1} className={`flex-1 w-full overflow-x-hidden outline-none ${isProfilePage ? 'pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0' : ''}`}>
-        <Suspense fallback={<PageFallback message="Loading Arena..." />}>
+        <Suspense fallback={<AuthLoader statusText="LOADING ARENA..." />}>
           <Outlet />
         </Suspense>
       </main>

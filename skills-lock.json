@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "brag": {
+      "commit": "9768adf0ed262f6459ef9e824b56534385733a5f",
+      "computedHash": "7b86117cd1b0f800b2f9e64f293998b92e84a937441bc0efa3b6ad1e3c309b1d",
+      "skillPath": "skills/brag/SKILL.md",
+      "source": "latent-spaces/brag",
+      "sourceType": "github"
+    },
+    "gravitas": {
+      "commit": "ca5f32249b2c0b352fc9bcfcb488167dfcc287d2",
+      "computedHash": "1590653ccc374bc3d1309d49751d70273a58e51b029ab9808582e0e89a148b66",
+      "skillPath": "skills/gravitas/SKILL.md",
+      "source": "udaysharmadev/Gravitas",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Search, Clock, Users, Calendar, ArrowRight, RefreshCw, CheckCircle2 } from 'lucide-react'
 import { useTournaments } from '../contexts/TournamentContext'
 import { useAuth } from '../contexts/AuthContext'
-import { CardSkeleton } from '../components/common/SkeletonLoader'
+import AuthLoader from '../components/AuthLoader'
 import EmptyState from '../components/common/EmptyState'
 import { useDebounce } from '../hooks/useDebounce'
 import { getTournamentImage } from '../utils/tournamentImageUtils'
@@ -637,7 +637,7 @@ export default function TournamentsPage() {
 
         {/* 4. TOURNAMENT CARDS GRID */}
         {loading ? (
-          <CardSkeleton count={6} />
+          <AuthLoader statusText="LOADING TOURNAMENTS..." />
         ) : filteredTournaments.length === 0 ? (
           (() => {
             const emptyProps = searchQuery.trim()
